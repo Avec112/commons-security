@@ -126,9 +126,9 @@ NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `
 [IMPORTANT]
 .Data from 0.9.0
 ====
-`0.10.0` introduces new data formats. It can not decrypt AES or hybrid data from `0.9.0`, or verify ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys. Decrypt such data with `0.9.0` before upgrading.
+`0.10.0` introduces new data formats. It can not decrypt AES, hybrid or ECIES data from `0.9.0`, or verify ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys. Decrypt such data with `0.9.0` before upgrading.
 
-The AES and hybrid formats are versioned. Data created by `0.10.0` will remain readable in later versions.
+The AES, hybrid and ECIES formats are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
 == Asymmetric Encryption
@@ -227,7 +227,7 @@ KeyPair ecKeys = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP384R1);
 
 ==== ECIES Encryption
 
-ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption. It's the ECC equivalent of RSA-OAEP.
+ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption. It is implemented with __HPKE__footnote:[https://www.rfc-editor.org/rfc/rfc9180], the modern standard for this kind of encryption. The data is encrypted with `AES-256-GCM`. The key is derived with HKDF, using `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
 
 [source,java]
 .ECIES encryption using `CryptoUtil`
@@ -250,7 +250,9 @@ CipherText cipherText = EciesCipher.encrypt(new PlainText("Secret message"), key
 PlainText plainText = EciesCipher.decrypt(cipherText, keyPair.getPrivate());
 ----
 
-TIP: ECIES provides built-in integrity protection (MAC) and uses smaller keys than RSA for the same security level.
+The format is `v1.<data>`, where the data is the Base64 encoded ephemeral public key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`.
+
+TIP: ECIES detects altered data and uses smaller keys than RSA for the same security level. Unlike RSA, it has no practical limit to the size of the data.
 
 == Symmetric Encryption
 

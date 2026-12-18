@@ -104,7 +104,7 @@ public class CryptoUtil {
 
     /**
      * Encrypts plain text using ECIES (Elliptic Curve Integrated Encryption Scheme).
-     * ECIES is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption.
+     * A key is agreed with ECC, and the data is encrypted with AES-256-GCM, as specified by HPKE (RFC 9180).
      *
      * @param plainText the plain text to encrypt
      * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)

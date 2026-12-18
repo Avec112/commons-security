@@ -16,6 +16,10 @@ import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -86,12 +90,72 @@ class EciesCipherTest {
         assertEquals(expected, EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
     }
 
+    /** The encoded data is the same in both variants. Only the version is written differently. */
     @Test
-    void cipherTextIsTheBase64EncodedBytes() throws Exception {
+    void textAndBytesShareTheSameFormat() throws Exception {
         byte[] bytes = EciesCipher.encrypt(testPlaintext.getBytes(StandardCharsets.UTF_8), keyPair256.getPublic());
-        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(bytes));
+        byte[] withoutVersion = Arrays.copyOfRange(bytes, 1, bytes.length);
+        CipherText cipherText = new CipherText("v1." + EncodingUtil.base64Encode(withoutVersion));
 
+        assertEquals(1, bytes[0]);
         assertEquals(new PlainText(testPlaintext), EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
+    }
+
+    @Test
+    void cipherTextStartsWithTheVersion() throws Exception {
+        CipherText cipherText = EciesCipher.encrypt(new PlainText(testPlaintext), keyPair256.getPublic());
+
+        assertTrue(cipherText.getValue().startsWith("v1."));
+    }
+
+    @Test
+    void unknownVersionIsRejected() throws Exception {
+        String value = EciesCipher.encrypt(new PlainText(testPlaintext), keyPair256.getPublic())
+                .getValue();
+        byte[] bytes = EciesCipher.encrypt(new byte[] {1, 2, 3}, keyPair256.getPublic());
+        bytes[0] = 2;
+
+        for (String unknown : List.of(value.replace("v1.", "v2."), value.substring(3), "v1.")) {
+            assertThrows(
+                    BadCipherTextException.class,
+                    () -> EciesCipher.decrypt(new CipherText(unknown), keyPair256.getPrivate()));
+        }
+        assertThrows(BadCipherTextException.class, () -> EciesCipher.decryptToBytes(bytes, keyPair256.getPrivate()));
+        assertThrows(
+                BadCipherTextException.class, () -> EciesCipher.decryptToBytes(new byte[0], keyPair256.getPrivate()));
+    }
+
+    @Test
+    void everyAlteredByteIsDetected() throws Exception {
+        byte[] bytes = EciesCipher.encrypt(new byte[] {1, 2, 3}, keyPair256.getPublic());
+
+        for (int i = 0; i < bytes.length; i++) {
+            byte[] altered = bytes.clone();
+            altered[i] ^= 1;
+            assertThrows(
+                    BadCipherTextException.class,
+                    () -> EciesCipher.decryptToBytes(altered, keyPair256.getPrivate()),
+                    "byte " + i);
+        }
+    }
+
+    @Test
+    void emptyBytesRoundTrip() throws Exception {
+        byte[] bytes = EciesCipher.encrypt(new byte[0], keyPair256.getPublic());
+
+        assertEquals(0, EciesCipher.decryptToBytes(bytes, keyPair256.getPrivate()).length);
+    }
+
+    /** secp256k1 has the same size as secp256r1, but is another curve. */
+    @Test
+    void unsupportedCurveIsReportedAsBadConfiguration() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC", "BC");
+        generator.initialize(new ECGenParameterSpec("secp256k1"));
+        KeyPair keyPair = generator.generateKeyPair();
+
+        assertThrows(
+                BadCipherConfigurationException.class,
+                () -> EciesCipher.encrypt(new PlainText(testPlaintext), keyPair.getPublic()));
     }
 
     @Test
@@ -105,7 +169,7 @@ class EciesCipherTest {
     @ParameterizedTest
     @ValueSource(ints = {1, 64, 65, 70, 100})
     void invalidCipherTextIsReportedAsBadCipherText(int length) {
-        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(new byte[length]));
+        CipherText cipherText = new CipherText("v1." + EncodingUtil.base64Encode(new byte[length]));
 
         assertThrows(BadCipherTextException.class, () -> EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
     }
