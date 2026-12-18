@@ -18,6 +18,8 @@ import io.github.avec112.security.crypto.shamir.Shamir;
 import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.shamir.Shares;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -182,7 +184,74 @@ public class CryptoUtil {
         return Shamir.getSecret(shares);
     }
 
+    /**
+     * Splits a secret that is not text, such as a key, into multiple shares.
+     *
+     * @param secret the secret to be divided into shares
+     * @param keysTotal the total number of shares to generate
+     * @param keysMinimum the minimum number of shares required to reconstruct the secret
+     * @return a {@code Shares} object containing the generated shares
+     */
+    public static Shares getShamirShares(byte[] secret, int keysTotal, int keysMinimum) {
+        return Shamir.getShares(secret, keysTotal, keysMinimum);
+    }
+
+    /**
+     * Reconstructs a secret that is not text, such as a key, from the provided shares.
+     *
+     * @param shares the shares to be combined to reconstruct the secret
+     * @return the reconstructed secret
+     */
+    public static byte[] getShamirSecretAsBytes(Share... shares) {
+        return Shamir.getSecretAsBytes(shares);
+    }
+
     // ========== Digest Methods ==========
+
+    /**
+     * Creates a SHA-512/256 digest of the given bytes.
+     *
+     * @param data the data to digest, can be empty
+     * @return the digest as a byte array
+     * @throws GeneralSecurityException if an error occurs during digesting
+     */
+    public static byte[] digest(byte[] data) throws GeneralSecurityException {
+        return DigestUtil.digest(data);
+    }
+
+    /**
+     * Creates a SHA-512/256 digest of a stream, such as a large file. The stream is not closed.
+     *
+     * @param data the data to digest, can be empty
+     * @return the digest as a byte array
+     * @throws IOException if reading fails
+     * @throws GeneralSecurityException if an error occurs during digesting
+     */
+    public static byte[] digest(InputStream data) throws IOException, GeneralSecurityException {
+        return DigestUtil.digest(data);
+    }
+
+    /**
+     * Creates a SHA-512/256 digest of the given bytes, encoded as Base64.
+     *
+     * @param data the data to digest, can be empty
+     * @return the Base64-encoded digest
+     * @throws GeneralSecurityException if an error occurs during digesting
+     */
+    public static String base64Digest(byte[] data) throws GeneralSecurityException {
+        return DigestUtil.base64Digest(data);
+    }
+
+    /**
+     * Creates a SHA-512/256 digest of the given bytes, encoded as hexadecimal.
+     *
+     * @param data the data to digest, can be empty
+     * @return the hex-encoded digest
+     * @throws GeneralSecurityException if an error occurs during digesting
+     */
+    public static String hexDigest(byte[] data) throws GeneralSecurityException {
+        return DigestUtil.hexDigest(data);
+    }
 
     /**
      * Creates a SHA-512/256 digest of the given data.

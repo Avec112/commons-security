@@ -87,7 +87,7 @@ The `CryptoUtil` facade provides convenient methods for:
 * **ECIES encryption/decryption** - `eciesEncrypt()` / `eciesDecrypt()` (ECC-based, smaller keys than RSA)
 * **AES encryption/decryption** - `aesEncrypt()` / `aesDecrypt()`
 * **Hybrid encryption/decryption** - `hybridEncrypt()` / `hybridDecrypt()`
-* **Shamir's Secret Sharing** - `getShamirShares()` / `getShamirSecret()`
+* **Shamir's Secret Sharing** - `getShamirShares()` / `getShamirSecret()` / `getShamirSecretAsBytes()`
 * **Digest (hashing)** - `digest()` / `base64Digest()` / `hexDigest()`
 * **Digital signatures** - `sign()` / `verify()` (the key decides the algorithm), `signRsa()` / `verifyRsa()` (RSA), `signEd25519()` / `verifyEd25519()` (ECC), `signEcdsa()` / `verifyEcdsa()` (ECC)
 * **Password encoding** - `encodePassword()` / `matchesPassword()` / `needsPasswordUpgrade()` / `upgradePassword()`
@@ -505,6 +505,15 @@ Share alice = shares.get(1);
 Secret reconstructed = Shamir.getSecret(bob, alice);
 ----
 
+[source,java]
+.Split a key or another secret that is not text
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+
+Shares shares = CryptoUtil.getShamirShares(key.getEncoded(), 5, 2);
+byte[] reconstructed = CryptoUtil.getShamirSecretAsBytes(shares.get(0), shares.get(1));
+----
+
 === Shamir example
 A bank has a vault full of money. The bank's policy requires that nobody should be able to open the vault alone.
 Five employees are selected to have access to the vault and there must be at least two (2) employees at any time when opening the vault.
@@ -546,6 +555,17 @@ final String base64Digest = CryptoUtil.base64Digest("My data");
 
 // Hex encoded
 final String hexDigest = CryptoUtil.hexDigest("My data");
+----
+
+[source,java]
+.Digest of a file
+----
+final String fileDigest = CryptoUtil.hexDigest(Files.readAllBytes(Path.of("report.pdf")));
+
+// Large files do not have to be kept in memory
+try (InputStream in = Files.newInputStream(Path.of("backup.zip"))) {
+    final byte[] largeFileDigest = CryptoUtil.digest(in);
+}
 ----
 
 [source,java]
@@ -970,7 +990,7 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-`AesCipher`, `HybridCipher`, `EciesCipher` and `SignatureUtil` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty.
+`AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
 .Sign and encrypt binary data

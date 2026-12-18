@@ -3,7 +3,10 @@ package io.github.avec112.security.demo.crypto;
 import io.github.avec112.security.crypto.shamir.Secret;
 import io.github.avec112.security.crypto.shamir.Shamir;
 import io.github.avec112.security.crypto.shamir.Shares;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -18,14 +21,25 @@ public class ShamirSplitCommand implements Callable<Integer> {
     @Spec
     private CommandSpec spec;
 
-    @Option(
-            names = {"--secret", "-s"},
-            required = true,
-            interactive = true,
-            arity = "0..1",
-            prompt = "Secret: ",
-            description = "The secret to split. Leave out the value to be asked for it.")
-    private String secret;
+    @ArgGroup(multiplicity = "1")
+    private Input input;
+
+    static class Input {
+        @Option(
+                names = {"--secret", "-s"},
+                required = true,
+                interactive = true,
+                arity = "0..1",
+                prompt = "Secret: ",
+                description = "The secret to split. Leave out the value to be asked for it.")
+        private String secret;
+
+        @Option(
+                names = {"--in", "-i"},
+                required = true,
+                description = "A file to split instead, such as a key.")
+        private Path file;
+    }
 
     @Option(
             names = {"--shares", "-n"},
@@ -42,7 +56,9 @@ public class ShamirSplitCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         // Alternative CryptoUtil.getShamirShares(secret, total, threshold);
-        Shares shares = Shamir.getShares(new Secret(secret), total, threshold);
+        Shares shares = input.file == null
+                ? Shamir.getShares(new Secret(input.secret), total, threshold)
+                : Shamir.getShares(Files.readAllBytes(input.file), total, threshold);
         shares.forEach(share -> spec.commandLine().getOut().println(share.getValue()));
         return 0;
     }

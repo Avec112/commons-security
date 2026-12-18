@@ -59,7 +59,19 @@ public class Shamir {
      * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
      */
     public static Shares getShares(Secret secret, int n, int k) {
-        byte[] value = secret.getValue().getBytes(StandardCharsets.UTF_8);
+        return getShares(secret.getValue().getBytes(StandardCharsets.UTF_8), n, k);
+    }
+
+    /**
+     * Splits a secret that is not text, such as a key. The shares have the same format as for text.
+     *
+     * @param value the secret to split; cannot be empty
+     * @param n total number of shares to generate
+     * @param k threshold number of shares required to recover the secret
+     * @return a {@link Shares} collection containing the generated shares
+     * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
+     */
+    public static Shares getShares(byte[] value, int n, int k) {
         Validate.isTrue(value.length > 0, "The secret cannot be empty");
 
         byte[] splitId = RandomUtil.randomBytes(ShareContent.SPLIT_ID_LENGTH);
@@ -93,25 +105,33 @@ public class Shamir {
      *                                  together, or a share is damaged or has an invalid format
      */
     public static Secret getSecret(Share... shares) {
+        return new Secret(new String(getSecretAsBytes(shares), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Reconstructs a secret that is not text, such as a key. Otherwise the same as {@link #getSecret(Share...)}.
+     *
+     * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold
+     * @return the reconstructed secret
+     * @throws IllegalArgumentException if {@code shares} is {@code null}, there are too few shares, they do not belong
+     *                                  together, or a share is damaged or has an invalid format
+     */
+    public static byte[] getSecretAsBytes(Share... shares) {
         Validate.notNull(shares, "Shares cannot be null");
         if (shares.length < 2) {
             throw new IllegalArgumentException("Argument Share must have at least two shares");
         }
 
         long supported = Arrays.stream(shares).filter(ShareContent::isSupported).count();
-        byte[] secret;
         if (supported == 0) {
-            secret = joinUnversioned(shares);
-        } else if (supported == shares.length) {
-            secret = join(shares);
-        } else {
-            // Also covers a share that is not in any known format
-            Arrays.stream(shares)
-                    .filter(share -> !ShareContent.isSupported(share))
-                    .forEach(Shamir::decodeUnversioned);
-            throw new IllegalArgumentException("The shares do not belong together");
+            return joinUnversioned(shares);
         }
-        return new Secret(new String(secret, StandardCharsets.UTF_8));
+        if (supported == shares.length) {
+            return join(shares);
+        }
+        // Also covers a share that is not in any known format
+        Arrays.stream(shares).filter(share -> !ShareContent.isSupported(share)).forEach(Shamir::decodeUnversioned);
+        throw new IllegalArgumentException("The shares do not belong together");
     }
 
     private static byte[] join(Share[] shares) {
