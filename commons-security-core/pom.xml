@@ -25,7 +25,6 @@
         <commons-lang.version>3.22.0</commons-lang.version>
         <commons-logging.version>1.4.0</commons-logging.version>
         <lombok.version>1.18.48</lombok.version>
-        <shamir.version>0.7.0</shamir.version>
         <spring-security-crypto.version>7.2.1</spring-security-crypto.version>
         <gson.version>2.15.0</gson.version>
         <equalsverifier.version>4.5.2</equalsverifier.version>
@@ -38,11 +37,6 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
             <version>${spring-security-crypto.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.codahale</groupId>
-            <artifactId>shamir</artifactId>
-            <version>${shamir.version}</version>
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>

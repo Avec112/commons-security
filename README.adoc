@@ -400,7 +400,7 @@ distributed way, most often to secure other encryption keys. These shares are us
 To unlock the secret via Shamir's Secret Sharing, a minimum number of shares are needed. This is called the
 threshold, and is used to denote the minimum number of shares needed to unlock the secret.
 
-This implementation is based on the work of __Coda Hale__footnote:[https://github.com/codahale] and his project __Shamir__footnote:[https://github.com/codahale/shamir].
+The secret is split byte by byte over the field GF(2^8^), so a secret can have at most 255 shares. Fewer shares than the threshold reveal nothing but the length of the secret.
 
 [source,java]
 .Shamir's Secret Sharing using `CryptoUtil`
