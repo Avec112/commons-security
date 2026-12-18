@@ -877,7 +877,7 @@ Five employees are selected to have access to the vault and there must be at lea
 |The key has the wrong type or is too weak for the signature or HMAC.
 
 |`IllegalArgumentException`
-|An argument is not valid, such as blank text, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
+|An argument is not valid, such as a blank password, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
 
 |`NullPointerException`
 |An argument is missing.
@@ -885,7 +885,7 @@ Five employees are selected to have access to the vault and there must be at lea
 
 The first three are all `GeneralSecurityException`, so it is enough to catch that one.
 
-NOTE: Blank text is rejected with an exception by AES, RSA, ECIES and hybrid encryption, digests, signatures and password encoding.
+NOTE: Empty and blank text can be encrypted, but is rejected with an exception by digests, HMAC, signatures and password encoding. Shamir's Secret Sharing only rejects empty secrets. Blank passwords are always rejected when encrypting.
 
 NOTE: Other public classes, such as `AesUtil`, `RsaUtil` and `Validate`, are internal helpers. They may change without notice.
 
@@ -916,7 +916,7 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-In `CryptoUtil`, AES with a key, `sign()`, `verify()`, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty, except for Shamir's Secret Sharing.
+In `CryptoUtil`, AES with a key, `sign()`, `verify()`, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
 .Encrypt and sign binary data using `CryptoUtil`

@@ -6,7 +6,6 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
@@ -82,7 +81,7 @@ public final class HybridCipher {
     /**
      * Encrypts the plain text for the owner of the public key.
      *
-     * @param plainText the text to encrypt, cannot be blank
+     * @param plainText the text to encrypt, can be empty
      * @param publicKey the RSA public key of the recipient
      * @return the encrypted data together with what is needed to decrypt it
      * @throws BadCipherConfigurationException if encryption fails, for example because the key is not an RSA key
@@ -90,7 +89,7 @@ public final class HybridCipher {
     public HybridEncryptionResult encrypt(PlainText plainText, PublicKey publicKey)
             throws BadCipherConfigurationException {
         Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
+        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
 
         return encrypt(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);
     }

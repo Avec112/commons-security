@@ -6,7 +6,6 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingKeyException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
@@ -110,14 +109,14 @@ public final class AesCipher {
     /**
      * Encrypts the plain text.
      *
-     * @param plainText the text to encrypt, cannot be blank
+     * @param plainText the text to encrypt, can be empty
      * @param password  the password the key is derived from, cannot be blank
      * @return the encrypted data
      * @throws BadCipherConfigurationException if the cipher cannot be set up
      */
     public CipherText encrypt(PlainText plainText, Password password) throws BadCipherConfigurationException {
         Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
+        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
         requirePassword(password);
 
         byte[] data = seal(plainText.getValue().getBytes(StandardCharsets.UTF_8), password);
@@ -198,14 +197,14 @@ public final class AesCipher {
      * Encrypts the plain text with an AES key. The IV is random, so the same key should not be used for more than about
      * four billion (2^32) encryptions.
      *
-     * @param plainText the text to encrypt, cannot be blank
+     * @param plainText the text to encrypt, can be empty
      * @param key       the AES key
      * @return the encrypted data
      * @throws BadCipherConfigurationException if the key is not a valid AES key
      */
     public CipherText encrypt(PlainText plainText, SecretKey key) throws BadCipherConfigurationException {
         Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
+        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
         requireAesKey(key);
 
         byte[] data = plainText.getValue().getBytes(StandardCharsets.UTF_8);

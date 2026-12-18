@@ -6,7 +6,6 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
@@ -96,14 +95,14 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
     /**
      * Encrypts plain text with the recipient's public key.
      *
-     * @param plainText the text to encrypt, cannot be blank
+     * @param plainText the text to encrypt, can be empty
      * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
      * @return the encrypted data
      * @throws BadCipherConfigurationException if encryption fails, for example because of the key type
      */
     public CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
         Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
+        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
 
         byte[] data = seal(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);
         return new CipherText(TEXT_HEADER + EncodingUtil.base64Encode(data));

@@ -8,7 +8,6 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
@@ -203,8 +202,6 @@ class EciesCipherTest {
 
         assertThrows(MissingPlainTextException.class, () -> EciesCipher.withDefaults()
                 .encrypt((PlainText) null, keyPair256.getPublic()));
-        assertThrows(BlankPlainTextException.class, () -> EciesCipher.withDefaults()
-                .encrypt(new PlainText(" "), keyPair256.getPublic()));
         assertThrows(MissingPublicKeyException.class, () -> EciesCipher.withDefaults()
                 .encrypt(plainText, null));
         assertThrows(MissingCipherTextException.class, () -> EciesCipher.withDefaults()

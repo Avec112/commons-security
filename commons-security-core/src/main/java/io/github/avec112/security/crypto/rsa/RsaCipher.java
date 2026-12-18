@@ -5,7 +5,6 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
@@ -50,7 +49,7 @@ public final class RsaCipher {
     /**
      * Encrypts the provided plain text using the given public key.
      *
-     * @param plainText  the plain text to be encrypted, cannot be blank
+     * @param plainText  the plain text to be encrypted, can be empty
      * @param publicKey  the public key used for encryption
      * @return the encrypted cipher text
      * @throws BadCipherConfigurationException if the key has the wrong type or less than 2048 bits
@@ -58,7 +57,7 @@ public final class RsaCipher {
      */
     public CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
         Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
+        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
         Validate.nonNull(publicKey, MissingPublicKeyException::new);
 
         byte[] encrypted = RsaUtil.encrypt(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);

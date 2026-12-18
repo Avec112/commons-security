@@ -102,7 +102,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
 
     @ParameterizedTest
     @ValueSource(strings = {"Blåbærsyltetøy", "€ 100", "日本語", "A", "a\u0000b"})
-    void encryptAndDecryptAnyNonBlankText(String text) throws Exception {
+    void encryptAndDecryptAnyText(String text) throws Exception {
         KeyPairGenerator keyGen = KeyPairGenerator.getInstance("RSA");
         keyGen.initialize(RsaKeySize.BIT_2048.getKeySize());
         KeyPair keyPair = keyGen.generateKeyPair();

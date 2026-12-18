@@ -8,7 +8,6 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
@@ -65,7 +64,6 @@ class AesCipherTest {
         CipherText cipherText = new CipherText("abc");
 
         assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, PASSWORD));
-        assertThrows(BlankPlainTextException.class, () -> cipher.encrypt(new PlainText(" "), PASSWORD));
         assertThrows(NullPointerException.class, () -> cipher.encrypt(PLAIN_TEXT, (Password) null));
         assertThrows(IllegalArgumentException.class, () -> cipher.encrypt(PLAIN_TEXT, new Password(" ")));
         assertThrows(MissingCipherTextException.class, () -> cipher.decrypt(null, PASSWORD));

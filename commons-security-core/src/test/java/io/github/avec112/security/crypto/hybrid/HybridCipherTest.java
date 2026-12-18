@@ -7,7 +7,6 @@ import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
@@ -135,7 +134,6 @@ class HybridCipherTest {
         HybridEncryptionResult result = cipher.encrypt(PLAIN_TEXT, keyPair.getPublic());
 
         assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, keyPair.getPublic()));
-        assertThrows(BlankPlainTextException.class, () -> cipher.encrypt(new PlainText(" "), keyPair.getPublic()));
         assertThrows(MissingPublicKeyException.class, () -> cipher.encrypt(PLAIN_TEXT, null));
         assertThrows(NullPointerException.class, () -> cipher.decrypt(null, keyPair.getPrivate()));
         assertThrows(MissingPrivateKeyException.class, () -> cipher.decrypt(result, null));
