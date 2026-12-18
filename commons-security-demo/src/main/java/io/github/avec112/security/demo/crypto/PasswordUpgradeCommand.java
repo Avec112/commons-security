@@ -32,7 +32,7 @@ public class PasswordUpgradeCommand implements Callable<Integer> {
             spec.commandLine().getOut().println("No upgrade needed");
             return 0;
         }
-        String upgraded = CryptoUtil.upgradePassword(password.toPassword().getValue(), encoded);
+        String upgraded = CryptoUtil.upgradePassword(password.toPassword(), encoded);
         spec.commandLine().getOut().println("Encoded: " + upgraded);
         return 0;
     }

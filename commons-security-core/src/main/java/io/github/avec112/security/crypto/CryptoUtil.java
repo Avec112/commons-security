@@ -315,7 +315,7 @@ public class CryptoUtil {
      * @param rawPassword the raw password to encode
      * @return the encoded password string
      */
-    public static String encodePassword(String rawPassword) {
+    public static String encodePassword(Password rawPassword) {
         return PasswordEncoderUtil.encode(rawPassword);
     }
 
@@ -323,12 +323,12 @@ public class CryptoUtil {
      * Matches a raw password against an encoded password.
      * Automatically detects the encoder type from the {id} prefix in the encoded password.
      *
-     * @param rawPassword     the raw password to check
+     * @param rawPassword     the raw password to check; a blank password never matches
      * @param encodedPassword the encoded password to match against
      * @return true if the passwords match, false otherwise
      * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
      */
-    public static boolean matchesPassword(String rawPassword, String encodedPassword) {
+    public static boolean matchesPassword(Password rawPassword, String encodedPassword) {
         return PasswordEncoderUtil.matches(rawPassword, encodedPassword);
     }
 
@@ -337,6 +337,7 @@ public class CryptoUtil {
      *
      * @param encodedPassword the currently encoded password
      * @return true if the password should be re-encoded with ARGON2
+     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
      */
     public static boolean needsPasswordUpgrade(String encodedPassword) {
         return PasswordEncoderUtil.needsUpgrade(encodedPassword);
@@ -352,7 +353,7 @@ public class CryptoUtil {
      * @return the newly encoded password with ARGON2
      * @throws IllegalArgumentException if the raw password does not match the old encoded password
      */
-    public static String upgradePassword(String rawPassword, String oldEncodedPassword) {
+    public static String upgradePassword(Password rawPassword, String oldEncodedPassword) {
         return PasswordEncoderUtil.upgradePassword(rawPassword, oldEncodedPassword);
     }
 

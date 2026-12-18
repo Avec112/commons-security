@@ -107,8 +107,7 @@ class CompatibilityTest {
     @ParameterizedTest
     @ValueSource(strings = {"password.argon2", "password.bcrypt", "password.scrypt", "password.pbkdf2"})
     void encodedPassword(String name) {
-        assertThat(CryptoUtil.matchesPassword(PASSWORD.getValue(), sample(name)))
-                .isTrue();
+        assertThat(CryptoUtil.matchesPassword(PASSWORD, sample(name))).isTrue();
     }
 
     @Test

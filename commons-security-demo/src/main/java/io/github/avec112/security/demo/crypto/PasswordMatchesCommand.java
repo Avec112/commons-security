@@ -28,7 +28,7 @@ public class PasswordMatchesCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        boolean matches = CryptoUtil.matchesPassword(password.toPassword().getValue(), encoded);
+        boolean matches = CryptoUtil.matchesPassword(password.toPassword(), encoded);
         spec.commandLine().getOut().println(matches ? "The password matches" : "The password does NOT match");
         return matches ? 0 : 1;
     }

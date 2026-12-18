@@ -1,11 +1,13 @@
 package io.github.avec112.security.crypto.password;
 
+import io.github.avec112.security.crypto.domain.Password;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -85,9 +87,8 @@ public class PasswordEncoderUtil {
      * @param password plaintext password to encode
      * @return encoded password
      */
-    public static String encode(String password) {
-        Validate.notBlank(password);
-        return encode(password, PasswordEncoderType.ARGON2);
+    public static String encode(Password password) {
+        return encode(password, DEFAULT_ENCODER);
     }
 
     /**
@@ -97,12 +98,12 @@ public class PasswordEncoderUtil {
      * @param encoderType the type of password encoder to use for encoding; must not be null
      * @return the encoded password as a string
      */
-    public static String encode(String password, PasswordEncoderType encoderType) {
-        Validate.notBlank(password);
+    public static String encode(Password password, PasswordEncoderType encoderType) {
+        requirePassword(password);
         Objects.requireNonNull(encoderType);
 
         PasswordEncoder passwordEncoder = delegating(encoderType);
-        return passwordEncoder.encode(password);
+        return passwordEncoder.encode(password.getValue());
     }
 
     /**
@@ -111,16 +112,16 @@ public class PasswordEncoderUtil {
      * This method parses the {id} prefix from the encoded password to determine
      * which encoder to use for matching.
      *
-     * @param password plaintext password to verify; must not be blank
+     * @param password plaintext password to verify; a blank password never matches
      * @param encodedPassword encoded password with {id} prefix; must not be blank
      * @return true if password match
      * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
      */
-    public static boolean matches(String password, String encodedPassword) {
-        Validate.notBlank(password);
-        Validate.notBlank(encodedPassword);
+    public static boolean matches(Password password, String encodedPassword) {
+        Objects.requireNonNull(password, "password cannot be null");
 
-        return delegating(getPasswordEncoderType(encodedPassword)).matches(password, encodedPassword);
+        PasswordEncoder encoder = delegating(getPasswordEncoderType(encodedPassword));
+        return StringUtils.isNotBlank(password.getValue()) && encoder.matches(password.getValue(), encodedPassword);
     }
 
     /**
@@ -159,24 +160,20 @@ public class PasswordEncoderUtil {
     /**
      * Checks if an encoded password needs to be upgraded to a stronger algorithm.
      * Returns true if the current encoding type is different from the target type, or if it is the same type with weaker
-     * parameters than the ones used by {@link #encode(String, PasswordEncoderType)}. The parameters cannot be checked
+     * parameters than the ones used by {@link #encode(Password, PasswordEncoderType)}. The parameters cannot be checked
      * for PBKDF2, since they are not part of the encoded password.
      *
      * @param encodedPassword the currently encoded password
      * @param targetType the desired password encoder type (typically ARGON2)
      * @return true if the password should be re-encoded with the target type
+     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix, since it cannot be matched or
+     *     upgraded
      */
     public static boolean needsUpgrade(String encodedPassword, PasswordEncoderType targetType) {
-        Validate.notBlank(encodedPassword);
         Objects.requireNonNull(targetType);
 
-        try {
-            PasswordEncoderType currentType = getPasswordEncoderType(encodedPassword);
-            return currentType != targetType || delegating(targetType).upgradeEncoding(encodedPassword);
-        } catch (IllegalArgumentException e) {
-            // If we can't determine the type, assume it needs upgrade
-            return true;
-        }
+        PasswordEncoderType currentType = getPasswordEncoderType(encodedPassword);
+        return currentType != targetType || delegating(targetType).upgradeEncoding(encodedPassword);
     }
 
     /**
@@ -184,6 +181,7 @@ public class PasswordEncoderUtil {
      *
      * @param encodedPassword the currently encoded password
      * @return true if the password should be re-encoded with ARGON2
+     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
      */
     public static boolean needsUpgrade(String encodedPassword) {
         return needsUpgrade(encodedPassword, DEFAULT_ENCODER);
@@ -201,9 +199,8 @@ public class PasswordEncoderUtil {
      * @throws IllegalArgumentException if the raw password does not match the old encoded password
      */
     public static String upgradePassword(
-            String rawPassword, String oldEncodedPassword, PasswordEncoderType targetType) {
-        Validate.notBlank(rawPassword);
-        Validate.notBlank(oldEncodedPassword);
+            Password rawPassword, String oldEncodedPassword, PasswordEncoderType targetType) {
+        requirePassword(rawPassword);
         Objects.requireNonNull(targetType);
 
         // Verify the raw password matches the old encoded password
@@ -225,7 +222,12 @@ public class PasswordEncoderUtil {
      * @return the newly encoded password with ARGON2
      * @throws IllegalArgumentException if the raw password does not match the old encoded password
      */
-    public static String upgradePassword(String rawPassword, String oldEncodedPassword) {
+    public static String upgradePassword(Password rawPassword, String oldEncodedPassword) {
         return upgradePassword(rawPassword, oldEncodedPassword, DEFAULT_ENCODER);
+    }
+
+    private static void requirePassword(Password password) {
+        Objects.requireNonNull(password, "password cannot be null");
+        Validate.notBlank(password.getValue(), "password cannot be blank");
     }
 }

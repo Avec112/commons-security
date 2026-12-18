@@ -408,17 +408,17 @@ class CryptoUtilFacadeTest {
 
     @Test
     void encodePassword_shouldReturnEncodedString() {
-        final String rawPassword = "MySecurePassword123!";
+        final Password rawPassword = new Password("MySecurePassword123!");
 
         final String encoded = CryptoUtil.encodePassword(rawPassword);
 
         assertThat(encoded).isNotNull().isNotEmpty();
-        assertThat(encoded).isNotEqualTo(rawPassword);
+        assertThat(encoded).doesNotContain(rawPassword.getValue());
     }
 
     @Test
     void matchesPassword_shouldReturnTrueForCorrectPassword() {
-        final String rawPassword = "MySecurePassword123!";
+        final Password rawPassword = new Password("MySecurePassword123!");
         final String encoded = CryptoUtil.encodePassword(rawPassword);
 
         final boolean matches = CryptoUtil.matchesPassword(rawPassword, encoded);
@@ -428,8 +428,8 @@ class CryptoUtilFacadeTest {
 
     @Test
     void matchesPassword_shouldReturnFalseForIncorrectPassword() {
-        final String correctPassword = "CorrectPassword123!";
-        final String wrongPassword = "WrongPassword456!";
+        final Password correctPassword = new Password("CorrectPassword123!");
+        final Password wrongPassword = new Password("WrongPassword456!");
         final String encoded = CryptoUtil.encodePassword(correctPassword);
 
         final boolean matches = CryptoUtil.matchesPassword(wrongPassword, encoded);
@@ -439,7 +439,7 @@ class CryptoUtilFacadeTest {
 
     @Test
     void matchesPassword_shouldAutoDetectArgon2() {
-        final String rawPassword = "MySecurePassword123!";
+        final Password rawPassword = new Password("MySecurePassword123!");
         final String argon2Encoded = CryptoUtil.encodePassword(rawPassword);
 
         final boolean matches = CryptoUtil.matchesPassword(rawPassword, argon2Encoded);
@@ -449,7 +449,7 @@ class CryptoUtilFacadeTest {
 
     @Test
     void matchesPassword_shouldAutoDetectBcrypt() {
-        final String rawPassword = "Password";
+        final Password rawPassword = new Password("Password");
         final String bcryptEncoded = "{bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK";
 
         final boolean matches = CryptoUtil.matchesPassword(rawPassword, bcryptEncoded);
@@ -459,7 +459,7 @@ class CryptoUtilFacadeTest {
 
     @Test
     void matchesPassword_shouldAutoDetectScrypt() {
-        final String rawPassword = "Password";
+        final Password rawPassword = new Password("Password");
         final String scryptEncoded =
                 "{scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=";
 
@@ -479,7 +479,7 @@ class CryptoUtilFacadeTest {
 
     @Test
     void needsPasswordUpgrade_shouldReturnFalseForArgon2() {
-        final String rawPassword = "MyPassword123";
+        final Password rawPassword = new Password("MyPassword123");
         final String argon2Password = CryptoUtil.encodePassword(rawPassword);
 
         final boolean needsUpgrade = CryptoUtil.needsPasswordUpgrade(argon2Password);
@@ -489,7 +489,7 @@ class CryptoUtilFacadeTest {
 
     @Test
     void upgradePassword_shouldUpgradeFromBcryptToArgon2() {
-        final String rawPassword = "Password";
+        final Password rawPassword = new Password("Password");
         final String bcryptPassword = "{bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK";
 
         final String upgradedPassword = CryptoUtil.upgradePassword(rawPassword, bcryptPassword);

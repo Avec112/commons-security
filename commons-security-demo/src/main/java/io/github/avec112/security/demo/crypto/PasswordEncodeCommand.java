@@ -27,7 +27,7 @@ public class PasswordEncodeCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         // Alternative CryptoUtil.encodePassword(password), which always uses Argon2
-        String encoded = PasswordEncoderUtil.encode(password.toPassword().getValue(), type);
+        String encoded = PasswordEncoderUtil.encode(password.toPassword(), type);
         spec.commandLine().getOut().println("Encoded: " + encoded);
         return 0;
     }

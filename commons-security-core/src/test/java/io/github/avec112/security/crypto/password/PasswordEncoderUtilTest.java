@@ -2,12 +2,14 @@ package io.github.avec112.security.crypto.password;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.github.avec112.security.crypto.domain.Password;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 
@@ -20,7 +22,7 @@ class PasswordEncoderUtilTest {
         "Password, '{argon2}$argon2id$v=19$m=19456,t=2,p=1'",
         "Password123!, '{argon2}$argon2id$v=19$m=19456,t=2,p=1'"
     })
-    void encode(String password, String expectStartsWith) {
+    void encode(Password password, String expectStartsWith) {
         final String encodedPassword = PasswordEncoderUtil.encode(password);
         assertTrue(encodedPassword.startsWith(expectStartsWith));
     }
@@ -31,7 +33,7 @@ class PasswordEncoderUtilTest {
         "Password, '{argon2}$argon2id$v=19$m=4096,t=3,p=1$pfFmF3om+Z1BirJyLL2YVA$7Q5iYZA7GJRco1YCHBmeEIDQ2OJwoU/smDAuBKnrhYE'",
         "Password123!, '{argon2}$argon2id$v=19$m=4096,t=3,p=1$A4XnnF/0JEpSxG7MPKLZtg$S8q8gatvXDX7Ef/76V8VleFwMO3c7Tdo/mLOVtiecrQ'",
     })
-    void matches(String password, String encodedPassword) {
+    void matches(Password password, String encodedPassword) {
         assertTrue(PasswordEncoderUtil.matches(password, encodedPassword));
     }
 
@@ -41,7 +43,7 @@ class PasswordEncoderUtilTest {
         "Password",
         "Password123!",
     })
-    void encodeAndMatches(String password) {
+    void encodeAndMatches(Password password) {
         final String encodedPassword = PasswordEncoderUtil.encode(password);
         assertTrue(PasswordEncoderUtil.matches(password, encodedPassword));
     }
@@ -53,7 +55,7 @@ class PasswordEncoderUtilTest {
         //            "SCRYPT, Password, {SCRYPT}$e0801$",
         "PBKDF2, Password, {pbkdf2}"
     })
-    void encodeWithPasswordEncoderType(String encoder, String password, String expectStartsWith) {
+    void encodeWithPasswordEncoderType(String encoder, Password password, String expectStartsWith) {
         final String encodedPassword = PasswordEncoderUtil.encode(password, PasswordEncoderType.valueOf(encoder));
         assertTrue(encodedPassword.startsWith(expectStartsWith));
     }
@@ -65,7 +67,7 @@ class PasswordEncoderUtilTest {
         "Password, {scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=",
         "Password, {pbkdf2}3982ab2f19a3f8de63a110246301348fffc94c8fe96955771cdfd14ad41e3461946af959f92699bf31efc7cc4065592f"
     })
-    void matches_shouldAutoDetectEncoderType(String password, String encodedPassword) {
+    void matches_shouldAutoDetectEncoderType(Password password, String encodedPassword) {
         assertTrue(PasswordEncoderUtil.matches(password, encodedPassword));
     }
 
@@ -76,7 +78,7 @@ class PasswordEncoderUtilTest {
         "WrongPassword, {scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=",
         "WrongPassword, {pbkdf2}3982ab2f19a3f8de63a110246301348fffc94c8fe96955771cdfd14ad41e3461946af959f92699bf31efc7cc4065592f"
     })
-    void matches_shouldReturnFalseForWrongPassword(String wrongPassword, String encodedPassword) {
+    void matches_shouldReturnFalseForWrongPassword(Password wrongPassword, String encodedPassword) {
         assertFalse(PasswordEncoderUtil.matches(wrongPassword, encodedPassword));
     }
 
@@ -86,25 +88,27 @@ class PasswordEncoderUtilTest {
         "Password!, '{argon2}$argon2id$v=19$m=4096,t=3,p=1$pfFmF3om+Z1BirJyLL2YVA$7Q5iYZA7GJRco1YCHBmeEIDQ2OJwoU/smDAuBKnrhYE'",
         "Password123, '{argon2}$argon2id$v=19$m=4096,t=3,p=1$A4XnnF/0JEpSxG7MPKLZtg$S8q8gatvXDX7Ef/76V8VleFwMO3c7Tdo/mLOVtiecrQ'",
     })
-    void matchesShouldReturnFalseForWrongPassword(String wrongPassword, String encodedPassword) {
+    void matchesShouldReturnFalseForWrongPassword(Password wrongPassword, String encodedPassword) {
         assertFalse(PasswordEncoderUtil.matches(wrongPassword, encodedPassword));
     }
 
     @ParameterizedTest
     @EnumSource(PasswordEncoderType.class)
     void encodeAddsPrefixOfEncoderType(PasswordEncoderType encoderType) {
-        String encodedPassword = PasswordEncoderUtil.encode("Password", encoderType);
+        String encodedPassword = PasswordEncoderUtil.encode(new Password("Password"), encoderType);
 
         assertTrue(encodedPassword.startsWith("{" + encoderType.id() + "}"));
         assertEquals(encoderType, PasswordEncoderUtil.getPasswordEncoderType(encodedPassword));
-        assertTrue(PasswordEncoderUtil.matches("Password", encodedPassword));
+        assertTrue(PasswordEncoderUtil.matches(new Password("Password"), encodedPassword));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"{UNKNOWN}abcdef", "ARGON2$missingBraces", "$2a$10$noPrefix"})
     void invalidPrefixIsRejected(String encodedPassword) {
         assertThrows(IllegalArgumentException.class, () -> PasswordEncoderUtil.getPasswordEncoderType(encodedPassword));
-        assertThrows(IllegalArgumentException.class, () -> PasswordEncoderUtil.matches("Password", encodedPassword));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> PasswordEncoderUtil.matches(new Password("Password"), encodedPassword));
     }
 
     @ParameterizedTest
@@ -164,7 +168,7 @@ class PasswordEncoderUtilTest {
         "Password, {pbkdf2}3982ab2f19a3f8de63a110246301348fffc94c8fe96955771cdfd14ad41e3461946af959f92699bf31efc7cc4065592f, ARGON2"
     })
     void upgradePassword_shouldReEncodeWithTargetType(
-            String rawPassword, String oldEncodedPassword, String targetType) {
+            Password rawPassword, String oldEncodedPassword, String targetType) {
         String upgradedPassword = PasswordEncoderUtil.upgradePassword(
                 rawPassword, oldEncodedPassword, PasswordEncoderType.valueOf(targetType));
 
@@ -183,7 +187,7 @@ class PasswordEncoderUtilTest {
         "Password, {bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK",
         "Password, {scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA="
     })
-    void upgradePassword_defaultToArgon2(String rawPassword, String oldEncodedPassword) {
+    void upgradePassword_defaultToArgon2(Password rawPassword, String oldEncodedPassword) {
         String upgradedPassword = PasswordEncoderUtil.upgradePassword(rawPassword, oldEncodedPassword);
 
         // Verify the upgraded password has the argon2 prefix
@@ -198,7 +202,7 @@ class PasswordEncoderUtilTest {
         "WrongPassword, {bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK",
         "WrongPassword, {scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA="
     })
-    void upgradePassword_shouldThrowIfPasswordDoesNotMatch(String wrongPassword, String encodedPassword) {
+    void upgradePassword_shouldThrowIfPasswordDoesNotMatch(Password wrongPassword, String encodedPassword) {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> PasswordEncoderUtil.upgradePassword(wrongPassword, encodedPassword));
@@ -217,14 +221,30 @@ class PasswordEncoderUtilTest {
     @ParameterizedTest
     @EnumSource(PasswordEncoderType.class)
     void needsUpgrade_shouldAcceptCurrentParameters(PasswordEncoderType type) {
-        assertFalse(PasswordEncoderUtil.needsUpgrade(PasswordEncoderUtil.encode("Password", type), type));
+        assertFalse(PasswordEncoderUtil.needsUpgrade(PasswordEncoderUtil.encode(new Password("Password"), type), type));
     }
 
     @Test
     void needsUpgrade_shouldDetectTooLittleMemory() {
         String encoded = "{argon2}" + new Argon2PasswordEncoder(16, 32, 1, 16384, 2).encode("Password");
 
-        assertTrue(PasswordEncoderUtil.matches("Password", encoded));
+        assertTrue(PasswordEncoderUtil.matches(new Password("Password"), encoded));
         assertTrue(PasswordEncoderUtil.needsUpgrade(encoded));
+    }
+
+    /** A login form with an empty field must give a failed login, not an error. */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    void matches_shouldReturnFalseForBlankPassword(String blank) {
+        String encoded = PasswordEncoderUtil.encode(new Password("Password"));
+
+        assertFalse(PasswordEncoderUtil.matches(new Password(blank), encoded));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{UNKNOWN}abcdef", "5f4dcc3b5aa765d61d8327deb882cf99"})
+    void needsUpgrade_shouldRejectPasswordThatCannotBeUpgraded(String encodedPassword) {
+        assertThrows(IllegalArgumentException.class, () -> PasswordEncoderUtil.needsUpgrade(encodedPassword));
     }
 }
