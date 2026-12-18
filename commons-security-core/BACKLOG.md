@@ -27,14 +27,13 @@ Goal: complete modernization, testing, and documentation for internal and educat
 ## ⚙️ Tier 2 – Security robustness & modernization
 
 - ✅ **Use binary entropy for AES keys**
-  - Replace `RandomUtils.randomString(20)` with secure random bytes.
-  - Encode to Base64 and size by `EncryptionStrength`.
+  - The random hybrid password has 256 bits of entropy (hex encoded). The AES key is derived from it with PBKDF2.
 
 - ✅ **Default AES strength to 256-bit**
 
 - ✅ **Rename builder `optional()` methods**
   - `.optional(EncryptionMode)` → `.withMode(EncryptionMode)`
-  - `.optional(EncryptionStrength)` → `.withStrength(EncryptionStrength)`
+  - `.optional(EncryptionStrength)` → `.withKeySize(AesKeySize)`
 
 - ✅ **Reuse single SecureRandom instance**
   - `private static final SecureRandom RNG = SecureRandom.getInstanceStrong();`
@@ -76,7 +75,7 @@ Goal: complete modernization, testing, and documentation for internal and educat
 
 - ✅ **Refactor `matches()` to auto-detect encoder type**
   - Auto-detect encoder type from `{id}` prefix by default.
-  - Keep explicit type parameter for legacy/special cases.
+  - The variant with an explicit type was removed in 0.10.0, since the prefix always decided the encoder.
 
 - ✅ **Add `needsUpgrade()` helper**
   - Allow checking if encoded password should be re-hashed with stronger algorithm.
@@ -104,7 +103,7 @@ Goal: complete modernization, testing, and documentation for internal and educat
   - ✅ Shamir split/join
   - ✅ Password encoder encode/match
 
-- [ ] **Tag release as educational/reference**
+- ✅ **Tag release as educational/reference**
   - Clarify in README:  
     > “This library is for educational and internal use only.  
     > Not intended for production deployment or active maintenance.”

@@ -874,6 +874,12 @@ if (CryptoUtil.matchesPassword(rawPassword, storedEncodedPassword)) {
 [source,java,opts=novalidate]
 .Alternative using `PasswordEncoderUtil` directly
 ----
+// Find the encoder type from the prefix
+PasswordEncoderType currentType = PasswordEncoderUtil.getPasswordEncoderType(storedEncodedPassword);
+
+// Compare with a specific type instead of the default (ARGON2)
+boolean notScrypt = PasswordEncoderUtil.needsUpgrade(storedEncodedPassword, PasswordEncoderType.SCRYPT);
+
 // Check if password needs upgrade
 if (PasswordEncoderUtil.needsUpgrade(storedEncodedPassword)) {
     // Upgrade to default (ARGON2)
@@ -885,6 +891,61 @@ if (PasswordEncoderUtil.needsUpgrade(storedEncodedPassword)) {
 ----
 
 TIP: Password upgrades happen transparently during user login, ensuring a smooth migration path without disrupting users.
+
+== Utilities
+
+=== Random Values and Encoding
+
+[source,java]
+.Secure random values using `RandomUtil`
+----
+byte[] bytes = RandomUtil.randomBytes(32);
+
+// 32 random bytes, hex encoded (64 characters)
+String token = RandomUtil.randomString(32);
+----
+
+[source,java]
+.Base64 and hex using `EncodingUtil`
+----
+byte[] bytes = "My data".getBytes(StandardCharsets.UTF_8);
+
+String base64 = EncodingUtil.base64Encode(bytes);
+byte[] fromBase64 = EncodingUtil.base64Decode(base64);
+
+String hex = EncodingUtil.hexEncode(bytes);
+byte[] fromHex = EncodingUtil.hexDecode(hex);
+----
+
+=== Working with Bytes
+
+`SignatureUtil` and `EciesCipher` also accept `byte[]`, for data that is not text.
+
+[source,java]
+.Sign and encrypt binary data
+----
+byte[] bytes = RandomUtil.randomBytes(32);
+
+KeyPair signingKeys = KeyGeneratorUtil.generateEd25519KeyPair();
+byte[] signature = SignatureUtil.signEd25519(bytes, signingKeys.getPrivate());
+boolean verified = SignatureUtil.verifyEd25519(signature, bytes, signingKeys.getPublic());
+
+KeyPair encryptionKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
+byte[] encrypted = EciesCipher.encrypt(bytes, encryptionKeys.getPublic());
+byte[] decrypted = EciesCipher.decryptToBytes(encrypted, encryptionKeys.getPrivate());
+----
+
+=== Library Version
+
+[source,java]
+.Get the version of the library
+----
+String version = CryptoUtil.getVersion();
+----
+
+NOTE: Blank text is rejected with an exception by AES, RSA and hybrid encryption, digests, signatures and password encoding.
+
+NOTE: Other public classes, such as `AesUtil` and `Validate`, are internal helpers. They may change without notice.
 
 == Development
 
