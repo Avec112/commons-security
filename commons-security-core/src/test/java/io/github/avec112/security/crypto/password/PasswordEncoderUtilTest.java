@@ -9,15 +9,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 
 @Execution(ExecutionMode.CONCURRENT)
 class PasswordEncoderUtilTest {
 
     @ParameterizedTest
     @CsvSource({
-        "Password, '{argon2}$argon2id$v=19$m=16384,t=2,p=1'",
-        "Password, '{argon2}$argon2id$v=19$m=16384,t=2,p=1'",
-        "Password123!, '{argon2}$argon2id$v=19$m=16384,t=2,p=1'"
+        "Password, '{argon2}$argon2id$v=19$m=19456,t=2,p=1'",
+        "Password, '{argon2}$argon2id$v=19$m=19456,t=2,p=1'",
+        "Password123!, '{argon2}$argon2id$v=19$m=19456,t=2,p=1'"
     })
     void encode(String password, String expectStartsWith) {
         final String encodedPassword = PasswordEncoderUtil.encode(password);
@@ -137,7 +138,7 @@ class PasswordEncoderUtilTest {
         "{bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK, true",
         "{scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=, true",
         "{pbkdf2}3982ab2f19a3f8de63a110246301348fffc94c8fe96955771cdfd14ad41e3461946af959f92699bf31efc7cc4065592f, true",
-        "'{argon2}$argon2id$v=19$m=4096,t=3,p=1$fwWOqRq6rOaSHGzCEA1p7A$lpxeUs+74bvj+kZdRO4Mna/jerRp0NueMZMZGRc+k1c', false"
+        "'{argon2}$argon2id$v=19$m=4096,t=3,p=1$fwWOqRq6rOaSHGzCEA1p7A$lpxeUs+74bvj+kZdRO4Mna/jerRp0NueMZMZGRc+k1c', true"
     })
     void needsUpgrade_shouldDetectNonArgon2Passwords(String encodedPassword, boolean expectedNeedsUpgrade) {
         assertEquals(expectedNeedsUpgrade, PasswordEncoderUtil.needsUpgrade(encodedPassword));
@@ -147,7 +148,7 @@ class PasswordEncoderUtilTest {
     @CsvSource({
         "{bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK, ARGON2, true",
         "{bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK, BCRYPT, false",
-        "{scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=, SCRYPT, false",
+        "{scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=, SCRYPT, true",
         "'{argon2}$argon2id$v=19$m=4096,t=3,p=1$fwWOqRq6rOaSHGzCEA1p7A$lpxeUs+74bvj+kZdRO4Mna/jerRp0NueMZMZGRc+k1c', BCRYPT, true"
     })
     void needsUpgrade_withSpecificTargetType(String encodedPassword, String targetType, boolean expectedNeedsUpgrade) {
@@ -211,5 +212,19 @@ class PasswordEncoderUtilTest {
                 IllegalArgumentException.class, () -> PasswordEncoderUtil.getPasswordEncoderType(password));
 
         assertFalse(e.getMessage().contains(password), "Input must not be exposed");
+    }
+
+    @ParameterizedTest
+    @EnumSource(PasswordEncoderType.class)
+    void needsUpgrade_shouldAcceptCurrentParameters(PasswordEncoderType type) {
+        assertFalse(PasswordEncoderUtil.needsUpgrade(PasswordEncoderUtil.encode("Password", type), type));
+    }
+
+    @Test
+    void needsUpgrade_shouldDetectTooLittleMemory() {
+        String encoded = "{argon2}" + new Argon2PasswordEncoder(16, 32, 1, 16384, 2).encode("Password");
+
+        assertTrue(PasswordEncoderUtil.matches("Password", encoded));
+        assertTrue(PasswordEncoderUtil.needsUpgrade(encoded));
     }
 }

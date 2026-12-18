@@ -333,7 +333,7 @@ public class CryptoUtil {
     }
 
     /**
-     * Checks if an encoded password needs to be upgraded to the default algorithm (ARGON2).
+     * Checks if an encoded password needs to be upgraded to the default algorithm (ARGON2) with the current parameters.
      *
      * @param encodedPassword the currently encoded password
      * @return true if the password should be re-encoded with ARGON2
