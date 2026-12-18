@@ -1,0 +1,106 @@
+package io.github.avec112.security.demo.crypto;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.avec112.security.crypto.KeyAlgorithm;
+import io.github.avec112.security.crypto.KeyStorageUtil;
+import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.demo.CliResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.RSAPublicKey;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class KeygenCommandTest {
+
+    @TempDir
+    Path directory;
+
+    private Path privateKey;
+    private Path publicKey;
+
+    @BeforeEach
+    void setUp() {
+        privateKey = directory.resolve("private.pem");
+        publicKey = directory.resolve("public.pem");
+    }
+
+    @ParameterizedTest
+    @EnumSource(KeyAlgorithm.class)
+    void savesEncryptedPrivateKeyAndPublicKey(KeyAlgorithm algorithm) throws Exception {
+        CliResult result = keygen("--algorithm", algorithm.name(), "--password", "pass");
+
+        assertThat(result.exitCode()).as(result.err()).isZero();
+        assertThat(KeyStorageUtil.loadPrivateKeyEncrypted(privateKey, new Password("pass"), algorithm))
+                .isNotNull();
+        assertThat(KeyStorageUtil.loadPublicKey(publicKey, algorithm)).isNotNull();
+    }
+
+    @Test
+    void warnsWhenThePrivateKeyIsNotEncrypted() throws Exception {
+        CliResult result = keygen("--algorithm", "ed25519");
+
+        assertThat(result.err()).contains("not encrypted");
+        assertThat(KeyStorageUtil.loadPrivateKey(privateKey, KeyAlgorithm.ED25519))
+                .isNotNull();
+    }
+
+    @Test
+    void usesTheGivenRsaKeySize() throws Exception {
+        keygen("--algorithm", "rsa", "--size", "2048", "--password", "pass");
+
+        RSAPublicKey key = (RSAPublicKey) KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.RSA);
+        assertThat(key.getModulus().bitLength()).isEqualTo(2048);
+    }
+
+    @Test
+    void usesTheGivenCurve() throws Exception {
+        keygen("--algorithm", "ec", "--curve", "secp384r1", "--password", "pass");
+
+        ECPublicKey key = (ECPublicKey) KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.EC);
+        assertThat(key.getParams().getOrder().bitLength()).isEqualTo(384);
+    }
+
+    @Test
+    void rejectsSizeForOtherAlgorithmsThanRsa() {
+        CliResult result = keygen("--algorithm", "ed25519", "--size", "2048");
+
+        assertThat(result.exitCode()).isEqualTo(2);
+        assertThat(result.err()).contains("--size can only be used with RSA");
+        assertThat(privateKey).doesNotExist();
+    }
+
+    @Test
+    void rejectsCurveForOtherAlgorithmsThanEc() {
+        CliResult result = keygen("--algorithm", "rsa", "--curve", "secp384r1");
+
+        assertThat(result.exitCode()).isEqualTo(2);
+        assertThat(result.err()).contains("--curve can only be used with EC");
+    }
+
+    @Test
+    void doesNotOverwriteAnExistingKey() throws Exception {
+        Files.writeString(privateKey, "existing");
+
+        CliResult result = keygen("--algorithm", "ed25519", "--password", "pass");
+
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(result.err()).contains("already exists");
+        assertThat(privateKey).hasContent("existing");
+        assertThat(publicKey).doesNotExist();
+    }
+
+    private CliResult keygen(String... options) {
+        List<String> args = new ArrayList<>(List.of(
+                "crypto", "keygen", "--private-key", privateKey.toString(), "--public-key", publicKey.toString()));
+        args.addAll(List.of(options));
+        return CliResult.run(args.toArray(String[]::new));
+    }
+}

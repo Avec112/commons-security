@@ -2,6 +2,7 @@ package io.github.avec112.security.demo;
 
 import io.github.avec112.security.demo.crypto.CryptoUtilsCommand;
 import java.io.InputStream;
+import java.nio.file.FileSystemException;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -24,7 +25,11 @@ public class DemoApp implements Runnable {
 
     /** Prints only the message, since a stack trace is of little use on the command line. */
     private static int printError(Exception e, CommandLine commandLine, CommandLine.ParseResult parseResult) {
-        String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        String message = e.getMessage();
+        if (message == null || e instanceof FileSystemException) {
+            // The message of a FileSystemException is often only the file name
+            message = e.getClass().getSimpleName() + ": " + message;
+        }
         commandLine.getErr().println(commandLine.getColorScheme().errorText(message));
         return commandLine.getCommandSpec().exitCodeOnExecutionException();
     }

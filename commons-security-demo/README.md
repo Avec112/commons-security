@@ -60,6 +60,7 @@ Encrypted: v1.256.Q4F1mtD/tDnd88K0NpocRV+nLE3a6Ipz2bnounaTtXty4KFgCq2ENyyA3SJFSD
 |---------------------------------------|--------------------------------------------------------------|
 | `crypto aes-encrypt`                  | Encrypts text using AES-GCM with a PBKDF2-derived key.       |
 | `crypto aes-decrypt`                  | Decrypts cipher text using AES-GCM with a PBKDF2-derived key. |
+| `crypto keygen`                       | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files. |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
