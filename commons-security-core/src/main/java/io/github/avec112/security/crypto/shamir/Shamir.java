@@ -5,7 +5,9 @@ import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,14 +51,14 @@ public class Shamir {
      */
     public static Shares getShares(Secret secret, int n, int k) {
         Map<Integer, byte[]> shareMap = getShareMap(secret.getValue(), n, k);
-        Shares shares = new Shares();
+        List<Share> shares = new ArrayList<>();
         shareMap.forEach((index, bytes) -> {
             final String indexAndShare = index + "+" + EncodingUtil.base64Encode(bytes);
             final String indexAndShareEncoded =
                     EncodingUtil.base64Encode(indexAndShare.getBytes(StandardCharsets.UTF_8));
             shares.add(new Share(indexAndShareEncoded));
         });
-        return shares;
+        return new Shares(shares);
     }
 
     /**

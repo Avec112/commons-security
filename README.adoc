@@ -678,7 +678,7 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"), "R
 PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"), "RSA");
 ----
 
-WARNING: `savePrivateKey()` stores the key unencrypted. Encrypted storage of private keys is currently not implemented: `savePrivateKeyEncrypted()`, `loadPrivateKeyEncrypted()`, `saveKeyPair()` and `loadKeyPair()` throw `UnsupportedOperationException`.
+WARNING: `savePrivateKey()` stores the key unencrypted. Encrypted storage of private keys is currently not supported.
 
 === Storing and Loading ECC Keys
 
@@ -837,7 +837,7 @@ final boolean isMatching = CryptoUtil.matchesPassword(rawPassword, encodedPasswo
 final boolean isMatching = PasswordEncoderUtil.matches(rawPassword, encodedPassword);
 ----
 
-IMPORTANT: The encoded password must start with an `+{id}+` prefix. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`). The overload that takes a `PasswordEncoderType` does not remove this requirement; the prefix decides which encoder is used.
+IMPORTANT: The encoded password must start with an `+{id}+` prefix. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`).
 
 TIP: `matchesPassword()` automatically detects the encoder type from the `+{id}+` prefix (e.g., `+{argon2}+`, `+{bcrypt}+`), making it work seamlessly with passwords encoded using different algorithms.
 
@@ -938,7 +938,6 @@ asciidoctor-pdf README.adoc -o README.pdf
 * __1Password - Why we moved to 256-bit AES keys__footnote:[https://blog.1password.com/why-we-moved-to-256-bit-aes-keys/] by Jeffrey Goldberg in 2013
 
 == TODO
-* Replacing MultipleMissingArgumentsError with own class without dependency to opentest4j and only throwing/supporting RuntimeException
 * Support more algorithms for hashing digestsfootnote:hash[] including password hashing
 * Look into Diffie-Hellman and/or other better key exchange alternatives
 * Consider adding support for generating and validation passwords with help of __Passay__footnote:[http://www.passay.org] library

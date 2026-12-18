@@ -1,20 +1,18 @@
 package io.github.avec112.security.crypto.validate;
 
-import io.github.avec112.security.crypto.error.MultipleMissingArgumentsError;
+import io.github.avec112.security.crypto.error.MultipleMissingArgumentsException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
-@Slf4j
 public class Validate {
 
     private Validate() {}
 
-    public static void all(RunValidation... validations) throws MultipleMissingArgumentsError {
+    public static void all(RunValidation... validations) {
         Objects.requireNonNull(validations, "Argument validations cannot be null");
 
         final List<Throwable> failures = Arrays.stream(validations)
@@ -31,18 +29,13 @@ public class Validate {
                 .collect(Collectors.toList()); // collect all exceptions
 
         if (failures.size() > 1) {
-            MultipleMissingArgumentsError multipleFailuresError =
-                    new MultipleMissingArgumentsError("Validation errors", failures);
-            Objects.requireNonNull(multipleFailuresError);
-            failures.forEach(multipleFailuresError::addSuppressed);
-            throw multipleFailuresError;
+            throw new MultipleMissingArgumentsException("Validation errors", failures);
         } else if (failures.size() == 1) {
             final Throwable throwable = failures.get(0);
             if (throwable instanceof RuntimeException) {
                 throw (RuntimeException) throwable;
             } else {
-                log.error("Unknown exception not handled", throwable);
-                throw new IllegalStateException("Unknown exception not handled. Found ", throwable);
+                throw new IllegalStateException("Unknown exception not handled", throwable);
             }
         }
     }

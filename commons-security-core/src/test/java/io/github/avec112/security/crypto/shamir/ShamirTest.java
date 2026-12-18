@@ -182,6 +182,16 @@ class ShamirTest {
         assertFalse(e.getMessage().contains(shareData), "Share data must not be exposed");
     }
 
+    @Test
+    void testSharesAreImmutable() {
+        assertThrows(
+                UnsupportedOperationException.class, () -> shares.getShares().clear());
+
+        Iterator<Share> iterator = shares.iterator();
+        iterator.next();
+        assertThrows(UnsupportedOperationException.class, iterator::remove);
+    }
+
     // --- Helpers ---
 
     private static List<int[]> combinations(int n, int k) {

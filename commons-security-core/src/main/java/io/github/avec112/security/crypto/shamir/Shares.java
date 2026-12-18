@@ -1,6 +1,5 @@
 package io.github.avec112.security.crypto.shamir;
 
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -9,10 +8,10 @@ import lombok.Value;
 
 @Value
 public class Shares implements Iterable<Share> {
-    List<Share> shares = new ArrayList<>();
+    List<Share> shares;
 
-    void add(Share share) {
-        shares.add(share);
+    Shares(List<Share> shares) {
+        this.shares = List.copyOf(shares);
     }
 
     public Share get(int i) {

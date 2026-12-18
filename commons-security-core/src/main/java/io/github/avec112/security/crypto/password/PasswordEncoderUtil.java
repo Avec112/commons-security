@@ -106,26 +106,7 @@ public class PasswordEncoderUtil {
         Validate.notBlank(password);
         Validate.notBlank(encodedPassword);
 
-        PasswordEncoderType detectedType = getPasswordEncoderType(encodedPassword);
-        return matches(password, encodedPassword, detectedType);
-    }
-
-    /**
-     * Verifies whether a plaintext password matches an encoded password using a specified password encoder type.
-     * This method is useful for explicit encoder type control or for legacy systems.
-     *
-     * @param password the plaintext password to verify; must not be blank
-     * @param encodedPassword the encoded password to compare against; must not be blank
-     * @param encoderType the type of password encoder to use for matching; must not be null
-     * @return true if the plaintext password matches the encoded password, false otherwise
-     */
-    public static boolean matches(String password, String encodedPassword, PasswordEncoderType encoderType) {
-        Validate.notBlank(password);
-        Validate.notBlank(encodedPassword);
-        Objects.requireNonNull(encoderType);
-
-        PasswordEncoder passwordEncoder = delegating(encoderType);
-        return passwordEncoder.matches(password, encodedPassword);
+        return delegating(getPasswordEncoderType(encodedPassword)).matches(password, encodedPassword);
     }
 
     /**
@@ -209,11 +190,8 @@ public class PasswordEncoderUtil {
         Validate.notBlank(oldEncodedPassword);
         Objects.requireNonNull(targetType);
 
-        // Get the current encoder type
-        PasswordEncoderType currentType = getPasswordEncoderType(oldEncodedPassword);
-
         // Verify the raw password matches the old encoded password
-        if (!matches(rawPassword, oldEncodedPassword, currentType)) {
+        if (!matches(rawPassword, oldEncodedPassword)) {
             throw new IllegalArgumentException("Raw password does not match the encoded password");
         }
 

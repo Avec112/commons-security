@@ -33,30 +33,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Saves a private key to disk in PKCS#8 PEM format (unencrypted).
      *
      * WARNING: Stores private key without password protection.
-     * Encrypted storage is not implemented yet, see savePrivateKeyEncrypted().
+     * Encrypted storage of private keys is not supported.
      *
      * @param privateKey the private key to save
      * @param filePath path where to save the key
      */
     public static void savePrivateKey(PrivateKey privateKey, Path filePath) throws IOException {
         String pem = toPemFormat(privateKey.getEncoded(), "PRIVATE KEY");
-        Files.writeString(filePath, pem, StandardCharsets.UTF_8);
-    }
-
-    /**
-     * Saves a private key to disk in encrypted PKCS#8 PEM format.
-     * Uses AES-256 encryption with password-based key derivation.
-     *
-     * @param privateKey the private key to save
-     * @param password password for encryption
-     * @param filePath path where to save the encrypted key
-     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
-     */
-    public static void savePrivateKeyEncrypted(PrivateKey privateKey, Password password, Path filePath)
-            throws GeneralSecurityException, IOException {
-        // Implementation would use EncryptedPrivateKeyInfo
-        byte[] encrypted = encryptPrivateKey(privateKey, password);
-        String pem = toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY");
         Files.writeString(filePath, pem, StandardCharsets.UTF_8);
     }
 
@@ -69,22 +52,6 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static void savePublicKey(PublicKey publicKey, Path filePath) throws IOException {
         String pem = toPemFormat(publicKey.getEncoded(), "PUBLIC KEY");
         Files.writeString(filePath, pem, StandardCharsets.UTF_8);
-    }
-
-    /**
-     * Saves a complete key pair (both private and public keys).
-     * Private key is saved encrypted, public key in plaintext.
-     *
-     * @param keyPair the key pair to save
-     * @param password password for encrypting the private key
-     * @param privateKeyPath path for private key file
-     * @param publicKeyPath path for public key file
-     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
-     */
-    public static void saveKeyPair(KeyPair keyPair, Password password, Path privateKeyPath, Path publicKeyPath)
-            throws GeneralSecurityException, IOException {
-        savePrivateKeyEncrypted(keyPair.getPrivate(), password, privateKeyPath);
-        savePublicKey(keyPair.getPublic(), publicKeyPath);
     }
 
     // ========== Asymmetric Key Loading ==========
@@ -107,26 +74,6 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Loads an encrypted private key from disk.
-     *
-     * @param filePath path to the encrypted private key file
-     * @param password password for decryption
-     * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
-     * @return loaded PrivateKey
-     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
-     */
-    public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password, String algorithm)
-            throws IOException, GeneralSecurityException {
-        String pem = Files.readString(filePath, StandardCharsets.UTF_8);
-        byte[] encryptedBytes = fromPemFormat(pem);
-        byte[] decryptedBytes = decryptPrivateKey(encryptedBytes, password);
-
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm);
-        PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(decryptedBytes);
-        return keyFactory.generatePrivate(keySpec);
-    }
-
-    /**
      * Loads a public key from disk (X.509 PEM format).
      *
      * @param filePath path to the public key file
@@ -141,23 +88,6 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         KeyFactory keyFactory = KeyFactory.getInstance(algorithm);
         X509EncodedKeySpec keySpec = new X509EncodedKeySpec(keyBytes);
         return keyFactory.generatePublic(keySpec);
-    }
-
-    /**
-     * Loads a complete key pair from disk.
-     *
-     * @param privateKeyPath path to encrypted private key file
-     * @param publicKeyPath path to public key file
-     * @param password password for decrypting private key
-     * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
-     * @return loaded KeyPair
-     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
-     */
-    public static KeyPair loadKeyPair(Path privateKeyPath, Path publicKeyPath, Password password, String algorithm)
-            throws IOException, GeneralSecurityException {
-        PrivateKey privateKey = loadPrivateKeyEncrypted(privateKeyPath, password, algorithm);
-        PublicKey publicKey = loadPublicKey(publicKeyPath, algorithm);
-        return new KeyPair(publicKey, privateKey);
     }
 
     // ========== Symmetric Key Storage ==========
@@ -306,17 +236,6 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     // ========== Helper Methods ==========
-
-    private static byte[] encryptPrivateKey(PrivateKey privateKey, Password password) throws GeneralSecurityException {
-        // Simplified - full implementation would use PBKDF2 + AES
-        // This is a placeholder for the actual encryption logic
-        throw new UnsupportedOperationException("Not yet implemented");
-    }
-
-    private static byte[] decryptPrivateKey(byte[] encrypted, Password password) throws GeneralSecurityException {
-        // Simplified - full implementation would use PBKDF2 + AES
-        throw new UnsupportedOperationException("Not yet implemented");
-    }
 
     private static int getKeySize(PrivateKey privateKey) {
         if (privateKey instanceof RSAPrivateKey) {

@@ -103,7 +103,7 @@ class HybridCryptoTest {
     void decryptionException() {
         DecryptBuilder builder = DecryptBuilder.decryptionBuilder();
         assertAll(
-                () -> assertThrows(MultipleMissingArgumentsError.class, builder::build),
+                () -> assertThrows(MultipleMissingArgumentsException.class, builder::build),
                 () -> assertThrows(MissingPrivateKeyException.class, () -> builder.key(null)
                         .build()),
                 () -> assertThrows(
