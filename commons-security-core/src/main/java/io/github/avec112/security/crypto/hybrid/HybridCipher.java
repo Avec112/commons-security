@@ -11,7 +11,7 @@ import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.crypto.random.RandomUtil;
-import io.github.avec112.security.crypto.rsa.RsaCipher;
+import io.github.avec112.security.crypto.rsa.RsaUtil;
 import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
@@ -93,11 +93,13 @@ public final class HybridCipher {
         Validate.nonNull(publicKey, MissingPublicKeyException::new);
 
         byte[] key = RandomUtil.randomBytes(aesKeySize.getKeySize() / Byte.SIZE);
-        CipherText encryptedKey = new RsaCipher().encrypt(new PlainText(EncodingUtil.base64Encode(key)), publicKey);
+        // The key is Base64 encoded also before it is encrypted. It is not necessary, but part of the format
+        byte[] encodedKey = EncodingUtil.base64Encode(key).getBytes(StandardCharsets.US_ASCII);
+        String encryptedKey = EncodingUtil.base64Encode(RsaUtil.encrypt(encodedKey, publicKey));
         byte[] encrypted = AesUtil.encrypt(data, new SecretKeySpec(key, "AES"), header(aesKeySize));
 
         return new HybridEncryptionResult(
-                new CipherText(EncodingUtil.base64Encode(encrypted)), encryptedKey.getValue(), aesKeySize);
+                new CipherText(EncodingUtil.base64Encode(encrypted)), encryptedKey, aesKeySize);
     }
 
     /**
@@ -141,9 +143,8 @@ public final class HybridCipher {
 
     private static SecretKey decryptKey(HybridEncryptionResult result, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
-        String encoded = new RsaCipher()
-                .decrypt(new CipherText(result.getEncryptedKey()), privateKey)
-                .getValue();
+        byte[] decrypted = RsaUtil.decrypt(EncodingUtil.base64Decode(result.getEncryptedKey()), privateKey);
+        String encoded = new String(decrypted, StandardCharsets.UTF_8);
         byte[] key = StringUtils.isBlank(encoded) ? new byte[0] : EncodingUtil.base64Decode(encoded);
         if (key.length * Byte.SIZE != result.getAesKeySize().getKeySize()) {
             throw new BadCipherTextException("The encrypted key does not match the key size");

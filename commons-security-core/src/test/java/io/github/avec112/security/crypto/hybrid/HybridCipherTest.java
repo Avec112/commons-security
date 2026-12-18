@@ -100,7 +100,8 @@ class HybridCipherTest {
     @Test
     void formatCanBeReadWithPlainJca() throws Exception {
         HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
-        PlainText encodedKey = new RsaCipher().decrypt(new CipherText(result.getEncryptedKey()), keyPair.getPrivate());
+        PlainText encodedKey =
+                RsaCipher.withDefaults().decrypt(new CipherText(result.getEncryptedKey()), keyPair.getPrivate());
         SecretKeySpec key = new SecretKeySpec(EncodingUtil.base64Decode(encodedKey.getValue()), "AES");
         byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
 
@@ -178,5 +179,13 @@ class HybridCipherTest {
                 .toJson();
         assertThat(json).contains(target);
         return HybridEncryptionResult.fromJson(json.replace(target, replacement));
+    }
+
+    /** The result has its own version, which also covers the encrypted key. */
+    @Test
+    void encryptedKeyHasNoVersionOfItsOwn() throws Exception {
+        HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
+
+        assertThat(result.getEncryptedKey()).doesNotContain(".");
     }
 }

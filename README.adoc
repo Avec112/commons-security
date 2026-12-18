@@ -130,7 +130,9 @@ NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `
 ====
 `0.10.0` introduces new data formats. It can not decrypt AES, hybrid or ECIES data from `0.9.0`, or verify ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys. Decrypt such data with `0.9.0` before upgrading.
 
-The AES, hybrid and ECIES formats are versioned. Data created by `0.10.0` will remain readable in later versions.
+RSA data and signatures, ECDSA signatures with secp256r1, encoded passwords and Shamir shares from `0.9.0` still work.
+
+The AES, RSA, hybrid and ECIES formats are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
 == Command-line demo
@@ -188,11 +190,13 @@ PlainText plainText = CryptoUtil.rsaDecrypt(cipherText, keyPair.getPrivate());
 [source,java]
 .Alternative
 ----
-RsaCipher rsaCipher = new RsaCipher();
+RsaCipher rsaCipher = RsaCipher.withDefaults();
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_4096);
 CipherText cipherText = rsaCipher.encrypt(new PlainText("My secret"), keyPair.getPublic());
 PlainText plainText = rsaCipher.decrypt(cipherText, keyPair.getPrivate());
 ----
+
+The format is `v1.<data>`, where the data is Base64 encoded. RSA data from versions before `0.10.0` has no version, and can still be decrypted. Text that is too long for the key gives `PlainTextTooLongException`.
 
 === ECC (Elliptic Curve Cryptography)
 
@@ -252,8 +256,8 @@ PlainText plainText = CryptoUtil.eciesDecrypt(cipherText, keyPair.getPrivate());
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
-CipherText cipherText = EciesCipher.encrypt(new PlainText("Secret message"), keyPair.getPublic());
-PlainText plainText = EciesCipher.decrypt(cipherText, keyPair.getPrivate());
+CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText("Secret message"), keyPair.getPublic());
+PlainText plainText = EciesCipher.withDefaults().decrypt(cipherText, keyPair.getPrivate());
 ----
 
 The format is `v1.<data>`, where the data is the Base64 encoded ephemeral public key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`.
@@ -890,8 +894,8 @@ byte[] signature = SignatureUtil.signEd25519(bytes, signingKeys.getPrivate());
 boolean verified = SignatureUtil.verifyEd25519(signature, bytes, signingKeys.getPublic());
 
 KeyPair encryptionKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
-byte[] encrypted = EciesCipher.encrypt(bytes, encryptionKeys.getPublic());
-byte[] decrypted = EciesCipher.decryptToBytes(encrypted, encryptionKeys.getPrivate());
+byte[] encrypted = EciesCipher.withDefaults().encrypt(bytes, encryptionKeys.getPublic());
+byte[] decrypted = EciesCipher.withDefaults().decryptToBytes(encrypted, encryptionKeys.getPrivate());
 ----
 
 [source,java]
@@ -953,7 +957,7 @@ The first three are all `GeneralSecurityException`, so it is enough to catch tha
 
 NOTE: Blank text is rejected with an exception by AES, RSA, ECIES and hybrid encryption, digests, signatures and password encoding.
 
-NOTE: Other public classes, such as `AesUtil` and `Validate`, are internal helpers. They may change without notice.
+NOTE: Other public classes, such as `AesUtil`, `RsaUtil` and `Validate`, are internal helpers. They may change without notice.
 
 == Development
 

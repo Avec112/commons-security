@@ -46,15 +46,17 @@ import org.bouncycastle.crypto.util.PublicKeyFactory;
  * <p>A 256-bit ECC key provides the same security as a 3072-bit RSA key. Unlike RSA, there is no practical limit to
  * the size of the data.</p>
  *
+ * <p>Instances are immutable, so they can be reused and shared between threads.</p>
+ *
  * <p><b>Example usage:</b></p>
  * <pre>{@code
  * KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
  *
- * CipherText cipherText = EciesCipher.encrypt(new PlainText("Secret message"), keyPair.getPublic());
- * PlainText plainText = EciesCipher.decrypt(cipherText, keyPair.getPrivate());
+ * CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText("Secret message"), keyPair.getPublic());
+ * PlainText plainText = EciesCipher.withDefaults().decrypt(cipherText, keyPair.getPrivate());
  * }</pre>
  */
-public class EciesCipher extends BouncyCastleProviderInitializer {
+public final class EciesCipher extends BouncyCastleProviderInitializer {
 
     private static final byte VERSION = 1;
     private static final String TEXT_HEADER = "v" + VERSION + ".";
@@ -63,7 +65,18 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
     private static final byte[] INFO = ("commons-security ECIES v" + VERSION).getBytes(StandardCharsets.US_ASCII);
     private static final byte[] NO_AAD = new byte[0];
 
+    private static final EciesCipher DEFAULTS = new EciesCipher();
+
     private EciesCipher() {}
+
+    /**
+     * Returns the cipher.
+     *
+     * @return the cipher
+     */
+    public static EciesCipher withDefaults() {
+        return DEFAULTS;
+    }
 
     /**
      * Encrypts plain text with the recipient's public key.
@@ -73,7 +86,7 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @return the encrypted data
      * @throws BadCipherConfigurationException if encryption fails, for example because of the key type
      */
-    public static CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
+    public CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
         Validate.nonNull(plainText, MissingPlainTextException::new);
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
 
@@ -90,7 +103,7 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      * @throws BadCipherTextException if the data is corrupt, has an unknown version, or the key is wrong
      */
-    public static PlainText decrypt(CipherText cipherText, PrivateKey privateKey)
+    public PlainText decrypt(CipherText cipherText, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         Validate.nonNull(cipherText, MissingCipherTextException::new);
         Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
@@ -112,7 +125,7 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @return the encrypted data
      * @throws BadCipherConfigurationException if encryption fails, for example because of the key type
      */
-    public static byte[] encrypt(byte[] plaintext, PublicKey publicKey) throws BadCipherConfigurationException {
+    public byte[] encrypt(byte[] plaintext, PublicKey publicKey) throws BadCipherConfigurationException {
         Validate.nonNull(plaintext, "plaintext");
 
         byte[] data = seal(plaintext, publicKey);
@@ -128,7 +141,7 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      * @throws BadCipherTextException if the data is corrupt, has an unknown version, or the key is wrong
      */
-    public static byte[] decryptToBytes(byte[] ciphertext, PrivateKey privateKey)
+    public byte[] decryptToBytes(byte[] ciphertext, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         Validate.nonNull(ciphertext, "ciphertext");
         Validate.nonNull(privateKey, MissingPrivateKeyException::new);

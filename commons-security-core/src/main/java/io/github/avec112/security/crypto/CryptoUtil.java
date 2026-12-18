@@ -81,7 +81,7 @@ public class CryptoUtil {
      */
     public static CipherText rsaEncrypt(PlainText plainText, PublicKey publicKey)
             throws BadCipherConfigurationException {
-        RsaCipher cipher = new RsaCipher();
+        RsaCipher cipher = RsaCipher.withDefaults();
         return cipher.encrypt(plainText, publicKey);
     }
 
@@ -96,7 +96,7 @@ public class CryptoUtil {
      */
     public static PlainText rsaDecrypt(CipherText cipherText, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
-        RsaCipher cipher = new RsaCipher();
+        RsaCipher cipher = RsaCipher.withDefaults();
         return cipher.decrypt(cipherText, privateKey);
     }
 
@@ -113,7 +113,7 @@ public class CryptoUtil {
      */
     public static CipherText eciesEncrypt(PlainText plainText, PublicKey publicKey)
             throws BadCipherConfigurationException {
-        return EciesCipher.encrypt(plainText, publicKey);
+        return EciesCipher.withDefaults().encrypt(plainText, publicKey);
     }
 
     /**
@@ -127,7 +127,7 @@ public class CryptoUtil {
      */
     public static PlainText eciesDecrypt(CipherText cipherText, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
-        return EciesCipher.decrypt(cipherText, privateKey);
+        return EciesCipher.withDefaults().decrypt(cipherText, privateKey);
     }
 
     // ========== Shamir's Secret Sharing Methods ==========

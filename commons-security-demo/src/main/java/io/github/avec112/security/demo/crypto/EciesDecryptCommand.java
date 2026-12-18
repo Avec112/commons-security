@@ -32,7 +32,8 @@ public class EciesDecryptCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         // Alternative CryptoUtil.eciesDecrypt(cipherText, key);
-        PlainText plainText = EciesCipher.decrypt(new CipherText(cipher), privateKey.load(KeyAlgorithm.EC));
+        PlainText plainText =
+                EciesCipher.withDefaults().decrypt(new CipherText(cipher), privateKey.load(KeyAlgorithm.EC));
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

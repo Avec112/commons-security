@@ -29,7 +29,8 @@ public class RsaDecryptCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         // Alternative CryptoUtil.rsaDecrypt(cipherText, key);
-        PlainText plainText = new RsaCipher().decrypt(new CipherText(cipher), privateKey.load(KeyAlgorithm.RSA));
+        PlainText plainText =
+                RsaCipher.withDefaults().decrypt(new CipherText(cipher), privateKey.load(KeyAlgorithm.RSA));
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

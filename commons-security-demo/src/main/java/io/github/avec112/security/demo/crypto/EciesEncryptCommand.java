@@ -38,7 +38,7 @@ public class EciesEncryptCommand implements Callable<Integer> {
     public Integer call() throws Exception {
         PublicKey key = KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.EC);
         // Alternative CryptoUtil.eciesEncrypt(plainText, key);
-        CipherText cipherText = EciesCipher.encrypt(new PlainText(text), key);
+        CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText(text), key);
         spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());
         return 0;
     }

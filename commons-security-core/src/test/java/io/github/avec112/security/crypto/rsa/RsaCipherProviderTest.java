@@ -23,15 +23,17 @@ class RsaCipherProviderTest {
         KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
         int originalPosition = moveBouncyCastleTo(1);
         try {
-            CipherText fromFirst = new RsaCipher().encrypt(PLAIN_TEXT, keyPair.getPublic());
+            CipherText fromFirst = RsaCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
 
             moveBouncyCastleTo(Security.getProviders().length);
-            CipherText fromLast = new RsaCipher().encrypt(PLAIN_TEXT, keyPair.getPublic());
+            CipherText fromLast = RsaCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
 
-            assertThat(new RsaCipher().decrypt(fromFirst, keyPair.getPrivate())).isEqualTo(PLAIN_TEXT);
+            assertThat(RsaCipher.withDefaults().decrypt(fromFirst, keyPair.getPrivate()))
+                    .isEqualTo(PLAIN_TEXT);
 
             moveBouncyCastleTo(1);
-            assertThat(new RsaCipher().decrypt(fromLast, keyPair.getPrivate())).isEqualTo(PLAIN_TEXT);
+            assertThat(RsaCipher.withDefaults().decrypt(fromLast, keyPair.getPrivate()))
+                    .isEqualTo(PLAIN_TEXT);
         } finally {
             moveBouncyCastleTo(originalPosition);
         }

@@ -134,7 +134,7 @@ class CryptoUtilFacadeTest {
         final KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_2048);
 
         // Encrypt directly with RsaCipher
-        final RsaCipher rsaCipher = new RsaCipher();
+        final RsaCipher rsaCipher = RsaCipher.withDefaults();
         final CipherText directCipher = rsaCipher.encrypt(expected, keyPair.getPublic());
 
         // Encrypt via CryptoUtil
@@ -525,14 +525,14 @@ class CryptoUtilFacadeTest {
         final KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP256R1);
 
         // Encrypt directly with EciesCipher
-        final CipherText directCipher = EciesCipher.encrypt(expected, keyPair.getPublic());
+        final CipherText directCipher = EciesCipher.withDefaults().encrypt(expected, keyPair.getPublic());
 
         // Encrypt via CryptoUtil
         final CipherText utilCipher = CryptoUtil.eciesEncrypt(expected, keyPair.getPublic());
 
         // Cross-decrypt both
         final PlainText decryptedFromDirect = CryptoUtil.eciesDecrypt(directCipher, keyPair.getPrivate());
-        final PlainText decryptedFromUtils = EciesCipher.decrypt(utilCipher, keyPair.getPrivate());
+        final PlainText decryptedFromUtils = EciesCipher.withDefaults().decrypt(utilCipher, keyPair.getPrivate());
 
         assertEquals(
                 expected,

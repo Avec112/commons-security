@@ -181,7 +181,8 @@ class CompatibilityTest {
 
     @Test
     void eciesBytes() throws Exception {
-        assertThat(EciesCipher.decryptToBytes(bytes("ecies.bytes"), privateKey("secp256r1", KeyAlgorithm.EC)))
+        assertThat(EciesCipher.withDefaults()
+                        .decryptToBytes(bytes("ecies.bytes"), privateKey("secp256r1", KeyAlgorithm.EC)))
                 .isEqualTo(BYTES);
     }
 

@@ -38,7 +38,7 @@ public class RsaEncryptCommand implements Callable<Integer> {
     public Integer call() throws Exception {
         PublicKey key = KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.RSA);
         // Alternative CryptoUtil.rsaEncrypt(plainText, key);
-        CipherText cipherText = new RsaCipher().encrypt(new PlainText(text), key);
+        CipherText cipherText = RsaCipher.withDefaults().encrypt(new PlainText(text), key);
         spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());
         return 0;
     }

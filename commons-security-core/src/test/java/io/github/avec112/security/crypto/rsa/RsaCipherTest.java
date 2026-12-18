@@ -45,7 +45,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         keyGen.initialize(keySize.getKeySize());
         KeyPair keyPair = keyGen.generateKeyPair();
 
-        RsaCipher cipher = new RsaCipher();
+        RsaCipher cipher = RsaCipher.withDefaults();
         PlainText expected = new PlainText("Secret message for RSA");
 
         // Act
@@ -66,7 +66,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         KeyPair correct = keyGen.generateKeyPair();
         KeyPair wrong = keyGen.generateKeyPair();
 
-        RsaCipher cipher = new RsaCipher();
+        RsaCipher cipher = RsaCipher.withDefaults();
         PlainText expected = new PlainText("Integrity check");
 
         CipherText encrypted = cipher.encrypt(expected, correct.getPublic());
@@ -85,7 +85,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         keyGen.initialize(RsaKeySize.BIT_2048.getKeySize());
         KeyPair keyPair = keyGen.generateKeyPair();
 
-        RsaCipher cipher = new RsaCipher();
+        RsaCipher cipher = RsaCipher.withDefaults();
         PlainText expected = new PlainText("Corruption test");
         CipherText encrypted = cipher.encrypt(expected, keyPair.getPublic());
 
@@ -107,7 +107,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         keyGen.initialize(RsaKeySize.BIT_2048.getKeySize());
         KeyPair keyPair = keyGen.generateKeyPair();
 
-        RsaCipher cipher = new RsaCipher();
+        RsaCipher cipher = RsaCipher.withDefaults();
         PlainText expected = new PlainText(text);
 
         CipherText encrypted = cipher.encrypt(expected, keyPair.getPublic());
@@ -124,6 +124,42 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         CipherText cipherText = new CipherText(EncodingUtil.base64Encode(tooLarge));
         PrivateKey privateKey = KeyGeneratorUtil.generateRsaKeyPair2048().getPrivate();
 
-        assertThrows(BadCipherTextException.class, () -> new RsaCipher().decrypt(cipherText, privateKey));
+        assertThrows(
+                BadCipherTextException.class, () -> RsaCipher.withDefaults().decrypt(cipherText, privateKey));
+    }
+
+    @Test
+    void cipherTextHasAVersion() throws Exception {
+        KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
+
+        String value = RsaCipher.withDefaults()
+                .encrypt(new PlainText("Secret"), keyPair.getPublic())
+                .getValue();
+
+        assertTrue(value.startsWith("v1."), value);
+    }
+
+    /** The format until 0.9.0. */
+    @Test
+    void decryptsCipherTextWithoutVersion() throws Exception {
+        KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
+        RsaCipher cipher = RsaCipher.withDefaults();
+        PlainText expected = new PlainText("Secret");
+        String value = cipher.encrypt(expected, keyPair.getPublic()).getValue();
+
+        CipherText unversioned = new CipherText(value.substring("v1.".length()));
+
+        assertEquals(expected, cipher.decrypt(unversioned, keyPair.getPrivate()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"v1.", "v2.AAAA", "AAAA.AAAA"})
+    void unknownFormatIsReportedAsBadCipherText(String value) throws Exception {
+        PrivateKey privateKey = KeyGeneratorUtil.generateRsaKeyPair2048().getPrivate();
+
+        BadCipherTextException e = assertThrows(BadCipherTextException.class, () -> RsaCipher.withDefaults()
+                .decrypt(new CipherText(value), privateKey));
+
+        assertEquals("Unknown cipher text format", e.getMessage());
     }
 }
