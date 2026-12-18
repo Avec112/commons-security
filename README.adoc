@@ -158,7 +158,7 @@ TIP: Used to share small files or text with other users. RSA can only encrypt up
 RSA requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
 and `4096`.
 
-NOTE: A key size of `3072` bit or higher is recommended for strong security. Key size `1024` is not supported.
+NOTE: A key size of `3072` bit or higher is recommended for strong security. Key size `1024` is not supported. Keys with less than `2048` bits are rejected when encrypting and signing.
 
 TIP: Any secret encrypted with a _public key_ can only be decrypted with the associated _private key_.
 

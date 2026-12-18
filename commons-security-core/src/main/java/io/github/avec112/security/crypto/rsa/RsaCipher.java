@@ -42,7 +42,8 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
      * @param plainText  the plain text to be encrypted
      * @param publicKey  the public key used for encryption
      * @return the encrypted cipher text
-     * @throws BadCipherConfigurationException if the RSA cipher cannot be initialized properly
+     * @throws BadCipherConfigurationException if the RSA cipher cannot be initialized properly, or the key has less than
+     *                                         2048 bits
      */
     public CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
 
@@ -51,6 +52,7 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
         Validate.nonNull(publicKey, MissingPublicKeyException::new);
 
         try {
+            Validate.strongKey(publicKey);
             byte[] input = plainText.getValue().getBytes(StandardCharsets.UTF_8);
             byte[] cipherText = processCipher(Cipher.ENCRYPT_MODE, publicKey, input);
             return new CipherText(EncodingUtil.base64Encode(cipherText));
