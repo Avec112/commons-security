@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+@SuppressWarnings("deprecation")
 class AesDecryptorTest {
 
     public static final String PASSWORD = "password";

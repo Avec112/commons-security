@@ -1,8 +1,7 @@
 package io.github.avec112.security.crypto;
 
 import io.github.avec112.security.VersionProvider;
-import io.github.avec112.security.crypto.aes.AesDecryptor;
-import io.github.avec112.security.crypto.aes.AesEncryptor;
+import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.digest.DigestUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
@@ -51,7 +50,7 @@ public class CryptoUtil {
      * @throws BadCipherConfigurationException if an error occurs during encryption configuration
      */
     public static CipherText aesEncrypt(PlainText plainText, Password password) throws BadCipherConfigurationException {
-        return AesEncryptor.withPasswordAndText(password, plainText).encrypt();
+        return AesCipher.withDefaults().encrypt(plainText, password);
     }
 
     /**
@@ -65,7 +64,7 @@ public class CryptoUtil {
      */
     public static PlainText aesDecrypt(CipherText cipherText, Password password)
             throws BadCipherConfigurationException, BadCipherTextException {
-        return AesDecryptor.withPasswordAndCipherText(password, cipherText).decrypt();
+        return AesCipher.withDefaults().decrypt(cipherText, password);
     }
 
     // ========== Asymmetric Encryption Methods ==========

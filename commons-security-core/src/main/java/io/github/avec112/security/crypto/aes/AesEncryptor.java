@@ -4,30 +4,20 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
-import io.github.avec112.security.encoding.EncodingUtil;
-import java.nio.ByteBuffer;
-import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
-import java.security.InvalidAlgorithmParameterException;
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
-import java.security.spec.InvalidKeySpecException;
-import javax.crypto.BadPaddingException;
-import javax.crypto.Cipher;
-import javax.crypto.IllegalBlockSizeException;
-import javax.crypto.NoSuchPaddingException;
 import lombok.Getter;
 import org.apache.commons.lang3.Validate;
 
 /**
  * A class that provides AES encryption functionality.
+ *
+ * @deprecated use {@link AesCipher}. This class is only needed for CTR
  */
+@Deprecated(since = "0.10.0")
 @Getter
 public class AesEncryptor {
 
     private final Password password;
     private final PlainText plainText;
-    private static final int SALT_LENGTH_BYTE = 16;
     private EncryptionMode mode = EncryptionMode.GCM; // default value
     private AesKeySize aesKeySize = AesKeySize.BIT_256; // default value
 
@@ -88,47 +78,6 @@ public class AesEncryptor {
      * @throws BadCipherConfigurationException if there is an error in the cipher configuration.
      */
     public CipherText encrypt() throws BadCipherConfigurationException {
-        try {
-
-            final byte[] cipherText = encryptPlainText(plainText, password);
-            final String cipherTextEncoded = EncodingUtil.base64Encode(cipherText);
-            return new CipherText(cipherTextEncoded);
-
-        } catch (NoSuchAlgorithmException
-                | InvalidKeySpecException
-                | InvalidAlgorithmParameterException
-                | NoSuchPaddingException
-                | IllegalBlockSizeException
-                | BadPaddingException
-                | InvalidKeyException e) {
-            throw new BadCipherConfigurationException(e);
-        }
-    }
-
-    /**
-     * Encrypts the given plain text using AES encryption with the provided password.
-     *
-     * @param plainText The plain text to be encrypted. Cannot be null.
-     * @param password  The password for encryption. Cannot be null.
-     * @return The encrypted cipher text.
-     */
-    private byte[] encryptPlainText(PlainText plainText, Password password)
-            throws NoSuchAlgorithmException, InvalidKeySpecException, NoSuchPaddingException, InvalidKeyException,
-                    InvalidAlgorithmParameterException, IllegalBlockSizeException, BadPaddingException {
-        byte[] salt = AesUtil.getRandomNonce(SALT_LENGTH_BYTE);
-        byte[] iv = AesUtil.getRandomNonce(getMode().getIvLength());
-
-        Charset encoding = StandardCharsets.UTF_8;
-        int encryptionMode = Cipher.ENCRYPT_MODE;
-
-        Cipher cipher = AesUtil.createCipher(
-                password, salt, iv, encryptionMode, getMode(), getAesKeySize().getKeySize());
-        byte[] cText = cipher.doFinal(plainText.getValue().getBytes(encoding));
-
-        return ByteBuffer.allocate(iv.length + salt.length + cText.length)
-                .put(iv)
-                .put(salt)
-                .put(cText)
-                .array();
+        return AesUtil.encrypt(plainText, password, mode, aesKeySize);
     }
 }

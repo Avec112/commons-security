@@ -1,8 +1,7 @@
 package io.github.avec112.security.crypto.hybrid;
 
-import io.github.avec112.security.crypto.aes.AesDecryptor;
-import io.github.avec112.security.crypto.aes.AesEncryptor;
 import io.github.avec112.security.crypto.aes.AesKeySize;
+import io.github.avec112.security.crypto.aes.AesUtil;
 import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
@@ -102,10 +101,7 @@ public final class HybridCipher {
 
         String randomPassword = RandomUtil.randomString(RANDOM_PASSWORD_BYTES);
         CipherText encryptedKey = new RsaCipher().encrypt(new PlainText(randomPassword), publicKey);
-        CipherText cipherText = AesEncryptor.withPasswordAndText(new Password(randomPassword), plainText)
-                .withMode(mode)
-                .withKeySize(aesKeySize)
-                .encrypt();
+        CipherText cipherText = AesUtil.encrypt(plainText, new Password(randomPassword), mode, aesKeySize);
 
         return new HybridEncryptionResult(cipherText, encryptedKey.getValue(), mode, aesKeySize);
     }
@@ -131,10 +127,11 @@ public final class HybridCipher {
         }
 
         PlainText password = new RsaCipher().decrypt(new CipherText(result.getEncryptedKey()), privateKey);
-        return AesDecryptor.withPasswordAndCipherText(new Password(password.getValue()), result.getCipherText())
-                .withMode(result.getAesEncryptionMode())
-                .withKeySize(result.getAesKeySize())
-                .decrypt();
+        return AesUtil.decrypt(
+                result.getCipherText(),
+                new Password(password.getValue()),
+                result.getAesEncryptionMode(),
+                result.getAesKeySize());
     }
 
     /** A result read from JSON may lack any of the fields. */

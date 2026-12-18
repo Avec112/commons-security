@@ -1,8 +1,16 @@
 package io.github.avec112.security.crypto.aes;
 
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
+import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
+import io.github.avec112.security.encoding.EncodingUtil;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.KeySpec;
@@ -17,7 +25,71 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public class AesUtil extends BouncyCastleProviderInitializer {
 
+    private static final int SALT_LENGTH_BYTE = 16;
+
     private AesUtil() {}
+
+    /**
+     * Encrypts the plain text with a key derived from the password.
+     *
+     * @param plainText  The text to encrypt.
+     * @param password   The password from which the AES key is derived.
+     * @param mode       The encryption mode.
+     * @param aesKeySize The size of the derived key.
+     * @return IV, salt and encrypted data, Base64 encoded.
+     * @throws BadCipherConfigurationException if the cipher cannot be set up.
+     */
+    public static CipherText encrypt(PlainText plainText, Password password, EncryptionMode mode, AesKeySize aesKeySize)
+            throws BadCipherConfigurationException {
+        byte[] iv = getRandomNonce(mode.getIvLength());
+        byte[] salt = getRandomNonce(SALT_LENGTH_BYTE);
+        try {
+            Cipher cipher = createCipher(password, salt, iv, Cipher.ENCRYPT_MODE, mode, aesKeySize.getKeySize());
+            byte[] encrypted = cipher.doFinal(plainText.getValue().getBytes(StandardCharsets.UTF_8));
+            byte[] output = ByteBuffer.allocate(iv.length + salt.length + encrypted.length)
+                    .put(iv)
+                    .put(salt)
+                    .put(encrypted)
+                    .array();
+            return new CipherText(EncodingUtil.base64Encode(output));
+        } catch (GeneralSecurityException e) {
+            throw new BadCipherConfigurationException(e);
+        }
+    }
+
+    /**
+     * Decrypts data created by {@link #encrypt}.
+     *
+     * @param cipherText The data to decrypt.
+     * @param password   The password from which the AES key is derived.
+     * @param mode       The encryption mode used for encryption.
+     * @param aesKeySize The key size used for encryption.
+     * @return The decrypted text.
+     * @throws BadCipherTextException if the data is invalid or the password is wrong. CTR cannot detect this.
+     * @throws BadCipherConfigurationException if the cipher cannot be set up.
+     */
+    public static PlainText decrypt(
+            CipherText cipherText, Password password, EncryptionMode mode, AesKeySize aesKeySize)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        try {
+            ByteBuffer buffer = ByteBuffer.wrap(EncodingUtil.base64Decode(cipherText.getValue()));
+            byte[] iv = new byte[mode.getIvLength()];
+            buffer.get(iv);
+            byte[] salt = new byte[SALT_LENGTH_BYTE];
+            buffer.get(salt);
+            byte[] encrypted = new byte[buffer.remaining()];
+            buffer.get(encrypted);
+
+            Cipher cipher = createCipher(password, salt, iv, Cipher.DECRYPT_MODE, mode, aesKeySize.getKeySize());
+            return new PlainText(new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8));
+        } catch (BufferUnderflowException e) {
+            throw new BadCipherTextException("Please provide valid cipher text", e);
+        } catch (BadPaddingException | IllegalBlockSizeException e) {
+            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong password", e);
+        } catch (GeneralSecurityException e) {
+            throw new BadCipherConfigurationException(e);
+        }
+    }
 
     /**
      * Generates a random nonce of the specified number of bytes.

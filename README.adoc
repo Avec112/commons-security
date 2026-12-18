@@ -79,7 +79,7 @@ For production systems, please use well-established and actively maintained secu
 * *Password Encoder* uses proven algorithms for hashing passwords in a safe and secure way.
 
 
-You may use the simple delegate class `CryptoUtil` or you can access classes like `RsaCipher`, `AesEncryptor`, `AesDecryptor`, `HybridCipher`, `Shamir`, etc. directly. The latter might give you more options. Implementation alternatives are shown in examples below.
+You may use the simple delegate class `CryptoUtil` or you can access classes like `RsaCipher`, `AesCipher`, `HybridCipher`, `Shamir`, etc. directly. The latter might give you more options. Implementation alternatives are shown in examples below.
 
 The `CryptoUtil` facade provides convenient methods for:
 
@@ -279,18 +279,18 @@ PlainText plainText = CryptoUtil.aesDecrypt(cipherText, password);
 ----
 
 [source,java]
-.Alternative (here as `CTR`@`192`-bit)
+.Alternative using `AesCipher` with custom key size
 ----
 Password password = new Password("SecretPassword123!");
-CipherText cipherText = AesEncryptor.withPasswordAndText(password, new PlainText("Secret text"))
-    .withMode(EncryptionMode.CTR)
-    .withKeySize(AesKeySize.BIT_192)
-    .encrypt();
-PlainText plainText = AesDecryptor.withPasswordAndCipherText(password, cipherText)
-    .withMode(EncryptionMode.CTR)
-    .withKeySize(AesKeySize.BIT_192)
-    .decrypt();
+
+// Immutable, can be reused and shared between threads
+AesCipher cipher = AesCipher.withDefaults().withKeySize(AesKeySize.BIT_192);
+
+CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), password);
+PlainText plainText = cipher.decrypt(cipherText, password);
 ----
+
+NOTE: `AesEncryptor` and `AesDecryptor` are deprecated. Use `AesCipher` instead, unless you need `CTR`.
 
 == Hybrid Encryption
 

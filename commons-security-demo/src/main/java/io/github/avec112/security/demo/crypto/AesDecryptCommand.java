@@ -1,6 +1,6 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.aes.AesDecryptor;
+import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
@@ -36,8 +36,7 @@ public class AesDecryptCommand implements Runnable {
             CipherText cipherText = new CipherText(cipher);
             Password pw = new Password(password);
             // Alternative CryptoUtil.aesDecrypt(cipherText, pw);
-            PlainText plainText =
-                    AesDecryptor.withPasswordAndCipherText(pw, cipherText).decrypt();
+            PlainText plainText = AesCipher.withDefaults().decrypt(cipherText, pw);
             System.out.println("Decrypted: " + plainText.getValue());
         } catch (BadCipherConfigurationException | BadCipherTextException e) {
             throw new CommandLine.ExecutionException(new CommandLine(this), "Decryption failed: " + e.getMessage());
