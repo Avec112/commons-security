@@ -10,8 +10,7 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.hybrid.DecryptBuilder;
-import io.github.avec112.security.crypto.hybrid.EncryptBuilder;
+import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.password.PasswordEncoderUtil;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
@@ -281,14 +280,12 @@ public class CryptoUtil {
      * @throws Exception if an error occurs during encryption
      */
     public static HybridEncryptionResult hybridEncrypt(PlainText plainText, PublicKey publicKey) throws Exception {
-        return EncryptBuilder.encryptionBuilder()
-                .plainText(plainText)
-                .key(publicKey)
-                .build();
+        return HybridCipher.withDefaults().encrypt(plainText, publicKey);
     }
 
     /**
-     * Decrypts data encrypted using hybrid encryption.
+     * Decrypts data encrypted using hybrid encryption. Data encrypted with AES-CTR is rejected, see
+     * {@link HybridCipher#allowCtrDecryption()}.
      *
      * @param result     the HybridEncryptionResult containing the encrypted data and metadata
      * @param privateKey the private key to use for decrypting the symmetric key
@@ -296,13 +293,7 @@ public class CryptoUtil {
      * @throws Exception if an error occurs during decryption
      */
     public static PlainText hybridDecrypt(HybridEncryptionResult result, PrivateKey privateKey) throws Exception {
-        return DecryptBuilder.decryptionBuilder()
-                .key(privateKey)
-                .cipherText(result.getCipherText())
-                .encryptedKey(result.getEncryptedKey())
-                .withMode(result.getAesEncryptionMode())
-                .withKeySize(result.getAesKeySize())
-                .build();
+        return HybridCipher.withDefaults().decrypt(result, privateKey);
     }
 
     // ========== Password Encoding Methods ==========

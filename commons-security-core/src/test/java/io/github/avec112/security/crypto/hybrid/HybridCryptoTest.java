@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+/** Tests the deprecated builders, which must keep working until they are removed. */
+@SuppressWarnings("deprecation")
 class HybridCryptoTest {
 
     private KeyPair keyPair;
@@ -77,6 +79,7 @@ class HybridCryptoTest {
                 .cipherText(hybridEncryptionResult.getCipherText())
                 .withMode(encryptionMode)
                 .withKeySize(aesKeySize)
+                .allowCtrDecryption()
                 .build();
 
         assertAll(
@@ -142,6 +145,21 @@ class HybridCryptoTest {
                         .cipherText(new CipherText("cipherText"))
                         .encryptedKey("symKey")
                         .build()));
+    }
+
+    @Test
+    void decryptBuilderReportsOnlyTheMissingCipherText() {
+        DecryptBuilder builder =
+                DecryptBuilder.decryptionBuilder().key(keyPair.getPrivate()).encryptedKey("encryptedKey");
+
+        assertThrows(MissingCipherTextException.class, builder::build);
+    }
+
+    @Test
+    void encryptBuilderRejectsNullPlainText() {
+        EncryptBuilder builder = EncryptBuilder.encryptionBuilder();
+
+        assertThrows(MissingPlainTextException.class, () -> builder.plainText(null));
     }
 
     // ========== JSON Serialization Tests ==========

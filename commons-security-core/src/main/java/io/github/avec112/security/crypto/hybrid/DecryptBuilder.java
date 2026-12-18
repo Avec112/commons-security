@@ -1,23 +1,23 @@
 package io.github.avec112.security.crypto.hybrid;
 
-import io.github.avec112.security.crypto.aes.AesDecryptor;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
-import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BlankCipherTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingEncryptedSymmetricalKeyException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
-import io.github.avec112.security.crypto.rsa.RsaCipher;
 import io.github.avec112.security.crypto.validate.Validate;
 import java.security.PrivateKey;
 
 /**
  * The DecryptBuilder class is used to build decryption operations in a fluent way.
  * It provides methods to set the necessary parameters for decryption and to perform the decryption operation.
+ *
+ * @deprecated use {@link HybridCipher#decrypt(HybridEncryptionResult, PrivateKey)}
  */
+@Deprecated(since = "0.10.0")
 public class DecryptBuilder {
 
     private AesKeySize aesKeySize = AesKeySize.BIT_256;
@@ -28,6 +28,8 @@ public class DecryptBuilder {
     private CipherText cipherText;
 
     private PrivateKey privateKey;
+
+    private boolean ctrDecryptionAllowed;
 
     private DecryptBuilder() {}
 
@@ -63,15 +65,25 @@ public class DecryptBuilder {
         Validate.all(
                 () -> Validate.nonNull(privateKey, MissingPrivateKeyException::new),
                 () -> Validate.nonBlank(encryptedKey, MissingEncryptedSymmetricalKeyException::new),
-                () -> Validate.nonNull(cipherText, MissingCipherTextException::new),
-                () -> Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new));
+                () -> Validate.nonNull(cipherText, MissingCipherTextException::new));
 
-        final RsaCipher rsaCipher = new RsaCipher();
-        final PlainText symKey = rsaCipher.decrypt(new CipherText(encryptedKey), privateKey);
-        return AesDecryptor.withPasswordAndCipherText(new Password(symKey.getValue()), cipherText)
-                .withMode(encryptionMode)
-                .withKeySize(aesKeySize)
-                .decrypt();
+        HybridCipher cipher = HybridCipher.withDefaults();
+        if (ctrDecryptionAllowed) {
+            cipher = cipher.allowCtrDecryption();
+        }
+        return cipher.decrypt(
+                new HybridEncryptionResult(cipherText, encryptedKey, encryptionMode, aesKeySize), privateKey);
+    }
+
+    /**
+     * Accepts data encrypted with AES-CTR, which is otherwise rejected.
+     *
+     * @return this builder
+     * @see HybridCipher#allowCtrDecryption()
+     */
+    public DecryptBuilder allowCtrDecryption() {
+        this.ctrDecryptionAllowed = true;
+        return this;
     }
 
     public DecryptBuilder withMode(EncryptionMode encryptionMode) {

@@ -84,7 +84,7 @@ public class AesDecryptor {
      *
      * @return the decrypted plain text
      * @throws BadCipherConfigurationException if there is a problem with the cipher configuration
-     * @throws BadCipherTextException          if the cipher text is invalid
+     * @throws BadCipherTextException          if the cipher text is invalid or the password is wrong. CTR cannot detect this
      */
     public PlainText decrypt() throws BadCipherConfigurationException, BadCipherTextException {
         try {
@@ -92,12 +92,12 @@ public class AesDecryptor {
             return new PlainText(new String(bytes, StandardCharsets.UTF_8));
         } catch (BufferUnderflowException e) {
             throw new BadCipherTextException("Please provide valid cipher text");
+        } catch (BadPaddingException | IllegalBlockSizeException e) {
+            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong password", e);
         } catch (InvalidAlgorithmParameterException
                 | NoSuchPaddingException
-                | IllegalBlockSizeException
                 | NoSuchAlgorithmException
                 | InvalidKeySpecException
-                | BadPaddingException
                 | InvalidKeyException e) {
             throw new BadCipherConfigurationException(e);
         }

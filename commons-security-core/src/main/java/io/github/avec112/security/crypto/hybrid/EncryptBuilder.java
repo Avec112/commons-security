@@ -1,15 +1,11 @@
 package io.github.avec112.security.crypto.hybrid;
 
-import io.github.avec112.security.crypto.aes.AesEncryptor;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.aes.EncryptionMode;
-import io.github.avec112.security.crypto.domain.CipherText;
-import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
-import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
 import io.github.avec112.security.crypto.validate.Validate;
 import java.security.PublicKey;
@@ -44,11 +40,11 @@ import java.security.PublicKey;
  * }</pre>
  * <p>
  * This class automatically uses the modern RSA-OAEP-SHA256 transformation internally via {@link RsaCipher}.
+ *
+ * @deprecated use {@link HybridCipher}, which takes the key and the text when encrypting
  */
+@Deprecated(since = "0.10.0")
 public class EncryptBuilder {
-    /** 256 bits of entropy, so the password is never weaker than the strongest AES key. */
-    private static final int RANDOM_PASSWORD_BYTES = 32;
-
     private AesKeySize aesKeySize = AesKeySize.BIT_256;
     private EncryptionMode encryptionMode = EncryptionMode.GCM;
 
@@ -85,6 +81,7 @@ public class EncryptBuilder {
      * @return the EncryptBuilder object
      */
     public EncryptBuilder plainText(PlainText plainText) {
+        Validate.nonNull(plainText, MissingPlainTextException::new);
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
         this.plainText = plainText;
         return this;
@@ -97,18 +94,7 @@ public class EncryptBuilder {
      * @return the HybridEncryptionResult object
      */
     public HybridEncryptionResult build() throws Exception {
-        Validate.nonNull(publicKey, MissingPublicKeyException::new);
-        Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
-
-        final String randomPassword = RandomUtil.randomString(RANDOM_PASSWORD_BYTES);
-        final String rsaEncryptedKey = rsaEncryptedKey(publicKey, randomPassword);
-        final CipherText cipherText = AesEncryptor.withPasswordAndText(new Password(randomPassword), plainText)
-                .withMode(encryptionMode)
-                .withKeySize(aesKeySize)
-                .encrypt();
-
-        return new HybridEncryptionResult(cipherText, rsaEncryptedKey, encryptionMode, aesKeySize);
+        return HybridCipher.withDefaults().withKeySize(aesKeySize).encrypt(plainText, publicKey, encryptionMode);
     }
 
     /**
@@ -134,19 +120,5 @@ public class EncryptBuilder {
         Validate.nonNull(aesKeySize, "aesKeySize");
         this.aesKeySize = aesKeySize;
         return this;
-    }
-
-    /**
-     * Encrypts a random password using the provided public key.
-     *
-     * @param publicKey         the public key to use for encryption
-     * @param randomPassword    the random password to encrypt
-     * @return the encrypted random password as a string
-     * @throws Exception if encryption fails
-     */
-    private String rsaEncryptedKey(PublicKey publicKey, String randomPassword) throws Exception {
-        RsaCipher rsaCipher = new RsaCipher();
-        final CipherText rsaEncryptedKey = rsaCipher.encrypt(new PlainText(randomPassword), publicKey);
-        return rsaEncryptedKey.getValue();
     }
 }

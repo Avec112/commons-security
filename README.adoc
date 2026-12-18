@@ -152,7 +152,7 @@ For production systems, please use well-established and actively maintained secu
 * *Password Encoder* uses proven algorithms for hashing passwords in a safe and secure way.
 
 
-You may use the simple delegate class `CryptoUtil` or you can access classes like `RsaCipher`, `AesEncryptor`, `AesDecryptor`, `Shamir`, etc. directly. The latter might give you more options. Implementation alternatives are shown in examples below.
+You may use the simple delegate class `CryptoUtil` or you can access classes like `RsaCipher`, `AesEncryptor`, `AesDecryptor`, `HybridCipher`, `Shamir`, etc. directly. The latter might give you more options. Implementation alternatives are shown in examples below.
 
 The `CryptoUtil` facade provides convenient methods for:
 
@@ -335,6 +335,8 @@ Key sizes supported: `128`, `192`, `256` (default)
 
 WARNING: `CTR` provides confidentiality only. Unlike `GCM` it does not detect whether the cipher text has been altered. Use `GCM` unless you have a specific reason not to.
 
+NOTE: From `0.10.0`, a wrong password or altered `GCM` data gives `BadCipherTextException`. Earlier versions threw `BadCipherConfigurationException`.
+
 ==== AES Encryption and Decryption
 
 [source,java]
@@ -384,30 +386,25 @@ PlainText decrypted = CryptoUtil.hybridDecrypt(result, keyPair.getPrivate());
 ----
 
 [source,java]
-.Alternative using builders with custom AES mode and key size
+.Alternative using `HybridCipher` with custom AES key size
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
 PlainText plainText = new PlainText("Large amount of sensitive data...");
 
-// Encrypt with custom settings
-HybridEncryptionResult result = EncryptBuilder.encryptionBuilder()
-    .plainText(plainText)
-    .key(keyPair.getPublic())
-    .withMode(EncryptionMode.GCM)
-    .withKeySize(AesKeySize.BIT_256)
-    .build();
+// Immutable, can be reused and shared between threads
+HybridCipher cipher = HybridCipher.withDefaults().withKeySize(AesKeySize.BIT_192);
 
-// Decrypt
-PlainText decrypted = DecryptBuilder.decryptionBuilder()
-    .key(keyPair.getPrivate())
-    .cipherText(result.getCipherText())
-    .encryptedKey(result.getEncryptedKey())
-    .withMode(result.getAesEncryptionMode())
-    .withKeySize(result.getAesKeySize())
-    .build();
+HybridEncryptionResult result = cipher.encrypt(plainText, keyPair.getPublic());
+
+// The key size is read from the result
+PlainText decrypted = cipher.decrypt(result, keyPair.getPrivate());
 ----
 
 NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted random password (`encryptedKey`), and metadata about the encryption mode and key size used.
+
+IMPORTANT: From `0.10.0`, hybrid encryption uses `GCM` and decryption rejects `CTR` data by default. The mode stored in the result is not protected, so accepting `CTR` lets an attacker alter `GCM` data unnoticed. Existing `CTR` data from a trusted source can be read with `HybridCipher.withDefaults().allowCtrDecryption()`.
+
+NOTE: `EncryptBuilder` and `DecryptBuilder` are deprecated. Use `HybridCipher` instead.
 
 === JSON Serialization
 

@@ -13,7 +13,7 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
-import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
@@ -101,8 +101,8 @@ class CryptoUtilFacadeTest {
         final CipherText cipherText = CryptoUtil.aesEncrypt(plainTextExpected, correctPassword);
 
         // Expect project-specific wrapper exception
-        final BadCipherConfigurationException ex = Assertions.assertThrows(
-                BadCipherConfigurationException.class,
+        final BadCipherTextException ex = Assertions.assertThrows(
+                BadCipherTextException.class,
                 () -> CryptoUtil.aesDecrypt(cipherText, wrongPassword),
                 "Decrypting with the wrong password should fail with a wrapped crypto exception");
 
