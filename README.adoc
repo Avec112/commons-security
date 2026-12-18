@@ -795,7 +795,7 @@ TIP: `matchesPassword()` automatically detects the encoder type from the `+{id}+
 
 === Upgrading Passwords
 
-When migrating from an older hash algorithm (like BCRYPT or SCRYPT) to a stronger one (like ARGON2), you can use the password upgrade feature. This allows gradual migration during user login without requiring password resets.
+When migrating from an older hash algorithm (like BCRYPT or SCRYPT) to a stronger one (like ARGON2), you can use the password upgrade feature. This allows gradual migration during user login without requiring password resets. A password that already uses the right algorithm is also upgraded if its parameters are weaker than the current ones, except for PBKDF2, where the parameters are not stored.
 
 [source,java,opts=novalidate]
 .Password upgrade using `CryptoUtil` (upgrades to ARGON2)

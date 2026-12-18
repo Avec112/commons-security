@@ -28,13 +28,27 @@ import org.springframework.security.crypto.scrypt.SCryptPasswordEncoder;
 public class PasswordEncoderUtil {
 
     private static final Pattern PREFIX_PATTERN = Pattern.compile("^\\{([a-zA-Z0-9_-]+)}");
+    // Minimum recommended by OWASP. The parameters are part of the encoded password, so they can be changed
+    private static final int ARGON2_SALT_BYTES = 16;
+    private static final int ARGON2_HASH_BYTES = 32;
+    private static final int ARGON2_PARALLELISM = 1;
+    private static final int ARGON2_MEMORY_KIB = 19 * 1024;
+    private static final int ARGON2_ITERATIONS = 2;
+
     private static final Map<String, PasswordEncoder> ENCODERS;
     private static final Map<PasswordEncoderType, PasswordEncoder> DELEGATING_ENCODERS;
     private static final PasswordEncoderType DEFAULT_ENCODER = PasswordEncoderType.ARGON2;
 
     static {
         Map<String, PasswordEncoder> map = new HashMap<>();
-        map.put(PasswordEncoderType.ARGON2.id(), Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8());
+        map.put(
+                PasswordEncoderType.ARGON2.id(),
+                new Argon2PasswordEncoder(
+                        ARGON2_SALT_BYTES,
+                        ARGON2_HASH_BYTES,
+                        ARGON2_PARALLELISM,
+                        ARGON2_MEMORY_KIB,
+                        ARGON2_ITERATIONS));
         map.put(PasswordEncoderType.SCRYPT.id(), SCryptPasswordEncoder.defaultsForSpringSecurity_v5_8());
         map.put(PasswordEncoderType.BCRYPT.id(), new BCryptPasswordEncoder());
         map.put(PasswordEncoderType.PBKDF2.id(), Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8());
@@ -144,7 +158,9 @@ public class PasswordEncoderUtil {
 
     /**
      * Checks if an encoded password needs to be upgraded to a stronger algorithm.
-     * Returns true if the current encoding type is different from the target type.
+     * Returns true if the current encoding type is different from the target type, or if it is the same type with weaker
+     * parameters than the ones used by {@link #encode(String, PasswordEncoderType)}. The parameters cannot be checked
+     * for PBKDF2, since they are not part of the encoded password.
      *
      * @param encodedPassword the currently encoded password
      * @param targetType the desired password encoder type (typically ARGON2)
@@ -156,7 +172,7 @@ public class PasswordEncoderUtil {
 
         try {
             PasswordEncoderType currentType = getPasswordEncoderType(encodedPassword);
-            return currentType != targetType;
+            return currentType != targetType || delegating(targetType).upgradeEncoding(encodedPassword);
         } catch (IllegalArgumentException e) {
             // If we can't determine the type, assume it needs upgrade
             return true;
@@ -164,7 +180,7 @@ public class PasswordEncoderUtil {
     }
 
     /**
-     * Checks if an encoded password needs to be upgraded to the default algorithm (ARGON2).
+     * Checks if an encoded password needs to be upgraded to the default algorithm (ARGON2) with the current parameters.
      *
      * @param encodedPassword the currently encoded password
      * @return true if the password should be re-encoded with ARGON2

@@ -97,7 +97,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto verify`           | Verifies a signature. The exit code is 1 if it is not valid.           |
 | `crypto password encode`  | Encodes a password for storage, with Argon2 by default.                |
 | `crypto password matches` | Checks a password. The exit code is 1 if it does not match.            |
-| `crypto password upgrade` | Encodes a password again with Argon2, if it uses another type.         |
+| `crypto password upgrade` | Encodes a password again with Argon2, if the current one is weaker.    |
 | `crypto shamir split`     | Splits a secret into shares.                                           |
 | `crypto shamir combine`   | Recreates the secret from enough shares.                               |
 | `crypto ecies-encrypt`    | Encrypts text with ECIES and an EC public key.                         |

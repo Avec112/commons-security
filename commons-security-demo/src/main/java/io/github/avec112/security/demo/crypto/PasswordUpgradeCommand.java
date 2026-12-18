@@ -11,7 +11,7 @@ import picocli.CommandLine.Spec;
 /** Upgrades an encoded password, typically when the user logs in. */
 @Command(
         name = "upgrade",
-        description = "Encodes a password again with Argon2, if it uses another type.",
+        description = "Encodes a password again with Argon2, if it uses another type or weaker parameters.",
         mixinStandardHelpOptions = true)
 public class PasswordUpgradeCommand implements Callable<Integer> {
     @Spec
