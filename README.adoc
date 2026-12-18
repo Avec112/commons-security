@@ -599,7 +599,7 @@ boolean verified = SignatureUtil.verifyEcdsa(signature, "My data", keyPair.getPu
 
 The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
 
-IMPORTANT: Versions before `0.10.0` used `SHA-256` for all curves. Signatures created with secp384r1 or secp521r1 keys by those versions can not be verified with `0.10.0` or later.
+NOTE: Versions before `0.10.0` used `SHA-256` for all curves. Those signatures can still be verified. Signatures created by `0.10.0` with secp384r1 or secp521r1 keys can not be verified by earlier versions.
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 

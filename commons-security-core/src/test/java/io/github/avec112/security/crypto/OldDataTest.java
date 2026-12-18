@@ -9,12 +9,14 @@ import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
+import java.security.PublicKey;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/** Every encryption format the library has written must remain readable. */
+/** Everything the library has encrypted or signed must remain readable and verifiable. */
 class OldDataTest {
 
     @ParameterizedTest
@@ -72,5 +74,30 @@ class OldDataTest {
     void ecies() throws Exception {
         assertThat(CryptoUtil.eciesDecrypt(new CipherText(OldData.get("ecies")), OldData.ecPrivateKey()))
                 .isEqualTo(OldData.PLAIN_TEXT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"secp256r1", "secp384r1", "secp521r1"})
+    void ecdsaSignature(String curve) throws Exception {
+        String key = "ecdsa." + curve;
+        PublicKey publicKey = OldData.publicKey("EC", key);
+
+        assertThat(CryptoUtil.verifyEcdsa(OldData.signature(key), "Old data", publicKey))
+                .isTrue();
+        assertThat(CryptoUtil.verifyEcdsa(OldData.signature(key), "Altered data", publicKey))
+                .isFalse();
+    }
+
+    @Test
+    void ed25519Signature() throws Exception {
+        assertThat(CryptoUtil.verifyEd25519(
+                        OldData.signature("ed25519"), "Old data", OldData.publicKey("Ed25519", "ed25519")))
+                .isTrue();
+    }
+
+    @Test
+    void rsaSignature() throws Exception {
+        assertThat(CryptoUtil.verify(OldData.signature("rsaPss"), "Old data", OldData.publicKey("RSA", "rsaPss")))
+                .isTrue();
     }
 }

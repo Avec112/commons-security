@@ -8,11 +8,13 @@ import java.io.UncheckedIOException;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import java.util.Properties;
 
-/** Data encrypted by the released version 0.9.0. */
+/** Data encrypted and signed by the released version 0.9.0. */
 public final class OldData extends BouncyCastleProviderInitializer {
 
     public static final PlainText PLAIN_TEXT = new PlainText("Old data");
@@ -36,6 +38,16 @@ public final class OldData extends BouncyCastleProviderInitializer {
 
     public static PrivateKey ecPrivateKey() throws GeneralSecurityException {
         return privateKey("EC", "ec.privateKey");
+    }
+
+    /** The public key for the signature stored under the same key. */
+    public static PublicKey publicKey(String algorithm, String key) throws GeneralSecurityException {
+        byte[] encoded = Base64.getDecoder().decode(get(key + ".publicKey"));
+        return KeyFactory.getInstance(algorithm).generatePublic(new X509EncodedKeySpec(encoded));
+    }
+
+    public static byte[] signature(String key) {
+        return Base64.getDecoder().decode(get(key));
     }
 
     private static PrivateKey privateKey(String algorithm, String key) throws GeneralSecurityException {
