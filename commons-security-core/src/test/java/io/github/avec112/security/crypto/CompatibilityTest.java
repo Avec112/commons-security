@@ -122,6 +122,17 @@ class CompatibilityTest {
 
     @Test
     void shamirShares() {
+        assertThat(CryptoUtil.getShamirSecret(
+                                new Share(sample("shamir.v1.1")),
+                                new Share(sample("shamir.v1.3")),
+                                new Share(sample("shamir.v1.5")))
+                        .getValue())
+                .isEqualTo(TEXT);
+    }
+
+    /** The format until 0.9.0. Shares are often kept for years, and must not be lost. */
+    @Test
+    void unversionedShamirShares() {
         assertThat(CryptoUtil.getShamirSecret(new Share(sample("shamir.1")), new Share(sample("shamir.3")))
                         .getValue())
                 .isEqualTo(TEXT);

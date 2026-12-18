@@ -26,9 +26,10 @@ class ShamirTest {
 
     @Test
     void testShamirToFewShares() {
-        final Secret actual = Shamir.getSecret(shares.get(0), shares.get(2));
+        IllegalArgumentException e =
+                assertThrows(IllegalArgumentException.class, () -> Shamir.getSecret(shares.get(0), shares.get(2)));
 
-        assertNotEquals(expectedSecret.getValue(), actual.getValue());
+        assertEquals("At least 3 different shares are needed, but only 2 were given", e.getMessage());
     }
 
     @Test
@@ -106,15 +107,14 @@ class ShamirTest {
 
     @Test
     void testAll2of5CombinationsDoNotReconstruct() {
-        // Optional: depending on implementation, this may produce garbage or throw.
-        // If your getSecret throws for < threshold, replace with assertThrows accordingly.
         List<int[]> pairs = combinations(5, 2);
         assertEquals(10, pairs.size(), "Sanity check: C(5,2) must be 10");
 
         for (int[] idx : pairs) {
-            Secret reconstructed = Shamir.getSecret(shares.get(idx[0]), shares.get(idx[1]));
-            assertNotEquals(
-                    expectedSecret, reconstructed, "Unexpected success for indices: [" + idx[0] + "," + idx[1] + "]");
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> Shamir.getSecret(shares.get(idx[0]), shares.get(idx[1])),
+                    "Unexpected success for indices: [" + idx[0] + "," + idx[1] + "]");
         }
     }
 

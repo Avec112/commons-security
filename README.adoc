@@ -421,6 +421,10 @@ Secret reconstructed = CryptoUtil.getShamirSecret(bob, alice);
 ----
 NOTE: The API validates invalid configurations such as `threshold < 2` or `threshold > totalShares`.
 
+A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `getShamirSecret()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
+
+WARNING: Shares from versions before `0.10.0` can still be combined, but they do not contain what is needed to detect errors. With too few or wrong shares, the result is a wrong secret. Split the secret again to get shares in the new format.
+
 [source,java]
 .Alternative
 ----

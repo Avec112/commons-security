@@ -13,7 +13,7 @@ import picocli.CommandLine.Spec;
 /** Recreates a secret from its shares. */
 @Command(
         name = "combine",
-        description = "Recreates the secret from its shares. With too few shares, the result is wrong.",
+        description = "Recreates the secret from its shares. Fails with too few or wrong shares.",
         mixinStandardHelpOptions = true)
 public class ShamirCombineCommand implements Callable<Integer> {
     @Spec
