@@ -93,6 +93,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto password upgrade`             | Encodes a password again with Argon2, if it uses another type. |
 | `crypto shamir split`                 | Splits a secret into shares.                                 |
 | `crypto shamir combine`               | Recreates the secret from enough shares.                     |
+| `crypto ecies-encrypt`                | Encrypts text with ECIES and an EC public key.               |
+| `crypto ecies-decrypt`                | Decrypts text from `ecies-encrypt`.                          |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
