@@ -97,6 +97,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto ecies-decrypt`                | Decrypts text from `ecies-encrypt`.                          |
 | `crypto rsa-encrypt`                  | Encrypts a short text with RSA-OAEP.                         |
 | `crypto rsa-decrypt`                  | Decrypts text from `rsa-encrypt`.                            |
+| `crypto digest`                       | Creates a digest of text, with SHA-512/256 by default.       |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:

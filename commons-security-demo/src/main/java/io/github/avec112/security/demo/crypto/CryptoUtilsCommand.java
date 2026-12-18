@@ -19,7 +19,8 @@ import picocli.CommandLine;
             EciesEncryptCommand.class,
             EciesDecryptCommand.class,
             RsaEncryptCommand.class,
-            RsaDecryptCommand.class
+            RsaDecryptCommand.class,
+            DigestCommand.class
         })
 public class CryptoUtilsCommand implements Runnable {
 
