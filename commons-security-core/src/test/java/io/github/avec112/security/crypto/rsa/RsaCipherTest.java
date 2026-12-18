@@ -3,11 +3,15 @@ package io.github.avec112.security.crypto.rsa;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
+import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.encoding.EncodingUtil;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -109,5 +113,17 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         CipherText encrypted = cipher.encrypt(expected, keyPair.getPublic());
 
         assertEquals(expected, cipher.decrypt(encrypted, keyPair.getPrivate()));
+    }
+
+    /** A cipher text made for another key may be a larger number than the modulus. */
+    @ParameterizedTest
+    @ValueSource(ints = {256, 257})
+    void cipherTextTooLargeForTheKeyIsReportedAsBadCipherText(int length) throws Exception {
+        byte[] tooLarge = new byte[length];
+        Arrays.fill(tooLarge, (byte) 0xFF);
+        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(tooLarge));
+        PrivateKey privateKey = KeyGeneratorUtil.generateRsaKeyPair2048().getPrivate();
+
+        assertThrows(BadCipherTextException.class, () -> new RsaCipher().decrypt(cipherText, privateKey));
     }
 }

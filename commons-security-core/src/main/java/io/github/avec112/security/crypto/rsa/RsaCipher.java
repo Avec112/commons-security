@@ -14,6 +14,7 @@ import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.bouncycastle.crypto.DataLengthException;
 
 /**
  * RsaCipher is a class that provides methods for encrypting and decrypting texts using the RSA encryption algorithm.
@@ -73,8 +74,12 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
 
             return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
 
-        } catch (BadPaddingException | IllegalBlockSizeException e) {
-            // Typical symptom of corrupt ciphertext or wrong key
+        } catch (BadPaddingException
+                | IllegalBlockSizeException
+                | DataLengthException
+                | ArrayIndexOutOfBoundsException e) {
+            // Typical symptom of corrupt ciphertext or wrong key. BouncyCastle throws the two unchecked exceptions
+            // when the cipher text is too large for the key
             throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key");
         } catch (InvalidKeyException | NoSuchAlgorithmException | NoSuchPaddingException e) {
             throw new BadCipherConfigurationException("RSA cipher configuration failed", e);
