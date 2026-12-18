@@ -5,8 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SecretSharingTest {
 
@@ -49,6 +53,19 @@ class SecretSharingTest {
         byte[] secret = {0, -1, 127, -128};
 
         assertThat(SecretSharing.join(SecretSharing.split(secret, 255, 255))).isEqualTo(secret);
+    }
+
+    /** BouncyCastle splits at most 65534 bytes at a time. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 65_534, 65_535, 131_068, 131_069})
+    void joinsSecretsOfAnyLength(int length) {
+        byte[] secret = new byte[length];
+        new Random(length).nextBytes(secret);
+        Map<Integer, byte[]> parts = new HashMap<>(SecretSharing.split(secret, 5, 3));
+        parts.keySet().removeAll(List.of(1, 4));
+
+        assertThat(parts.values()).allSatisfy(part -> assertThat(part).hasSize(length));
+        assertThat(SecretSharing.join(parts)).isEqualTo(secret);
     }
 
     @Test
