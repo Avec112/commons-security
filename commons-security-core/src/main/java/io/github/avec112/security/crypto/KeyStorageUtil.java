@@ -33,7 +33,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Saves a private key to disk in PKCS#8 PEM format (unencrypted).
      *
      * WARNING: Stores private key without password protection.
-     * Use savePrivateKeyEncrypted() for production use.
+     * Encrypted storage is not implemented yet, see savePrivateKeyEncrypted().
      *
      * @param privateKey the private key to save
      * @param filePath path where to save the key
@@ -50,6 +50,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the private key to save
      * @param password password for encryption
      * @param filePath path where to save the encrypted key
+     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
      */
     public static void savePrivateKeyEncrypted(PrivateKey privateKey, Password password, Path filePath)
             throws GeneralSecurityException, IOException {
@@ -78,6 +79,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param password password for encrypting the private key
      * @param privateKeyPath path for private key file
      * @param publicKeyPath path for public key file
+     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
      */
     public static void saveKeyPair(KeyPair keyPair, Password password, Path privateKeyPath, Path publicKeyPath)
             throws GeneralSecurityException, IOException {
@@ -111,6 +113,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param password password for decryption
      * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
      * @return loaded PrivateKey
+     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
      */
     public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password, String algorithm)
             throws IOException, GeneralSecurityException {
@@ -148,6 +151,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param password password for decrypting private key
      * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
      * @return loaded KeyPair
+     * @throws UnsupportedOperationException always, encryption of private keys is not implemented yet
      */
     public static KeyPair loadKeyPair(Path privateKeyPath, Path publicKeyPath, Password password, String algorithm)
             throws IOException, GeneralSecurityException {

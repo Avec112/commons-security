@@ -23,7 +23,7 @@ import java.security.PublicKey;
  *       the randomly generated AES password. This provides secure key encapsulation with
  *       modern OAEP padding.</li>
  *   <li><b>AES-GCM</b> or <b>AES-CTR</b> — used to encrypt the actual data payload, providing
- *       confidentiality and integrity protection.</li>
+ *       confidentiality. Only GCM also provides integrity protection; CTR does not detect altered data.</li>
  * </ul>
  * <p>
  * The result is a {@link HybridEncryptionResult} that contains:

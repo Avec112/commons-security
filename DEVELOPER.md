@@ -30,10 +30,11 @@ JRELEASER_DEFAULT_REPO_NAME=commons-security
 ```bash
 mvn clean verify
 
-mvn versions:set -DnewVersion=0.9.0
+mvn versions:set -DnewVersion=0.10.0
+# Update the version in README.adoc (project-version, badge, Installation) and commons-security-demo/README.md
 
 git add .
-git commit -m "Release 0.9.0"
+git commit -m "Release 0.10.0"
 git push
 
 mvn clean deploy -DaltDeploymentRepository=local::default::file://$(pwd)/target/staging-deploy
@@ -43,8 +44,9 @@ mvn -N jreleaser:full-release
 # Verify publishing https://central.sonatype.com/ 
 
 # Update version after successful release
-mvn versions:set -DnewVersion=0.9.1-SNAPSHOT
+mvn versions:set -DnewVersion=0.10.1-SNAPSHOT
+# Update project-version and badge in README.adoc, and commons-security-demo/README.md
 git add .
-git commit -m "Next development iteration 0.9.1-SNAPSHOT"
+git commit -m "Next development iteration 0.10.1-SNAPSHOT"
 git push
 ```

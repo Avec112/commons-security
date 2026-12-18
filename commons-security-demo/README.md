@@ -21,7 +21,7 @@ mvn clean package -pl commons-security-demo -am
 This produces a self-contained **runnable JAR** under:
 
 ```
-commons-security-demo/target/commons-security-demo-1.0-SNAPSHOT.jar
+commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 ```
 
 The JAR already includes all dependencies (via Maven Shade).
@@ -33,7 +33,7 @@ The JAR already includes all dependencies (via Maven Shade).
 Run the demo application directly from the command line:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-1.0-SNAPSHOT.jar [COMMAND] [OPTIONS]
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar [COMMAND] [OPTIONS]
 ```
 
 ### Example
@@ -41,7 +41,7 @@ java -jar commons-security-demo/target/commons-security-demo-1.0-SNAPSHOT.jar [C
 Encrypt a simple text using AES-GCM:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-1.0-SNAPSHOT.jar aes --text "A message" --password "Password123"
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --text "A message" --password "Password123"
 ```
 
 Example output:
@@ -54,28 +54,29 @@ Encrypted (Base64): hDltHRPoiksSOecpYo7T3jW7nRLAqPtuDSJREb/4bwrxOODHDtSr/oaX2e9j
 
 ## Commands
 
-| Command                               | Description                                            |
-|---------------------------------------|--------------------------------------------------------|
-| `aes`                                 | Encrypts text using AES-GCM with a PBKDF2-derived key. |
-| *(more commands will be added later)* |                                                        |
+| Command                               | Description                                                  |
+|---------------------------------------|--------------------------------------------------------------|
+| `crypto aes-encrypt`                  | Encrypts text using AES-GCM with a PBKDF2-derived key.       |
+| `crypto aes-decrypt`                  | Decrypts cipher text using AES-GCM with a PBKDF2-derived key. |
+| *(more commands will be added later)* |                                                              |
 
 To view all commands:
 
 ```bash
-java -jar commons-security-demo-1.0-SNAPSHOT.jar --help
+java -jar commons-security-demo-0.10.0-SNAPSHOT.jar --help
 ```
 
 Or help for a specific command:
 
 ```bash
-java -jar commons-security-demo-1.0-SNAPSHOT.jar aes --help
+java -jar commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --help
 ```
 
 ---
 
 ## 🧰 Technology stack
 
-- **Java 11+**
+- **Java 17+**
 - **Maven 3.6.3+**
 - **Picocli 4.7.x**
 - **commons-security-core** (internal module)

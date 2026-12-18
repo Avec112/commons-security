@@ -43,9 +43,9 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Create SHA-256 digest encoded with Base64
+     * Create SHA-512/256 digest encoded with Base64
      * @param data content to digest
-     * @return SHA-256 digest as byte array encoded with Base64
+     * @return SHA-512/256 digest as byte array encoded with Base64
      * @throws Exception if an error happens
      */
     public static String base64Digest(String data) throws Exception {
@@ -54,9 +54,9 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Create SHA-256 digest encoded with Hex
+     * Create SHA-512/256 digest encoded with Hex
      * @param data content to digest
-     * @return SHA-256 digest as byte array encoded with Hex
+     * @return SHA-512/256 digest as byte array encoded with Hex
      * @throws Exception if an error happens
      */
     public static String hexDigest(String data) throws Exception {

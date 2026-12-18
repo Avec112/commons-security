@@ -5,7 +5,7 @@ package io.github.avec112.security.crypto.ecc;
  *
  * <p>This enum provides standard ECC curves for various cryptographic operations:</p>
  * <ul>
- *   <li><b>Ed25519</b> - Modern EdDSA signature curve (256-bit security)</li>
+ *   <li><b>Ed25519</b> - Modern EdDSA signature curve (approx. 128-bit security)</li>
  *   <li><b>secp256r1 (P-256)</b> - NIST curve for ECDSA signatures and ECIES encryption</li>
  *   <li><b>secp384r1 (P-384)</b> - NIST curve for higher security requirements</li>
  *   <li><b>secp521r1 (P-521)</b> - NIST curve for maximum security</li>
@@ -21,7 +21,7 @@ package io.github.avec112.security.crypto.ecc;
 public enum EccCurve {
     /**
      * Ed25519 curve - Modern EdDSA signature curve providing 128-bit security.
-     * Equivalent security to RSA-3072 and AES-256.
+     * Equivalent security to RSA-3072 and AES-128.
      * Fast, secure, and widely adopted in modern protocols.
      */
     ED25519("Ed25519", 256),

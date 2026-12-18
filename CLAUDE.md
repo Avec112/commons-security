@@ -15,7 +15,7 @@ Kryptobibliotek for Java, publisert på Maven Central (`io.github.avec112`).
 
 ## Regler
 
-- Koden må kompilere med `release=11`, selv om CI kjører JDK 21.
+- Koden må kompilere med `release=17`, selv om CI kjører JDK 21.
 - `CryptoUtil` er fasaden. Logikken ligger i underpakkene (`aes`, `rsa`, `ecc`, `hybrid`, `sign` osv.).
 - Klasser som trenger BouncyCastle, arver `BouncyCastleProviderInitializer`, som registrerer BC som provider nr. 1. Tester som ikke bruker en slik klasse, må selv arve den.
 - Ikke endre algoritmer, standardverdier eller format på kryptert data uten å avklare det først. Det kan gjøre eksisterende data uleselige.
