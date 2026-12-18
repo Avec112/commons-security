@@ -6,6 +6,7 @@ import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.SignatureException;
 import java.security.interfaces.ECKey;
 import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.PSSParameterSpec;
@@ -290,7 +291,12 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
             throws GeneralSecurityException {
         signature.initVerify(publicKey);
         signature.update(data);
-        return signature.verify(signatureBytes);
+        try {
+            return signature.verify(signatureBytes);
+        } catch (SignatureException e) {
+            // Not a signature at all. Only some of the algorithms report this with an exception
+            return false;
+        }
     }
 
     /**
