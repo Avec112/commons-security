@@ -133,7 +133,7 @@ The AES, hybrid and ECIES formats are versioned. Data created by `0.10.0` will r
 
 == Command-line demo
 
-The module `commons-security-demo` is a command-line application where the features can be tried without writing code. It covers key generation, encryption, signatures, password encoding, digests and secret sharing. See link:commons-security-demo/README.md[its README] for how to build and run it.
+The module `commons-security-demo` is a command-line application where the features can be tried without writing code. It covers key generation, encryption, signatures, password encoding, digests and secret sharing. See https://github.com/Avec112/commons-security/blob/master/commons-security-demo/README.md[its README] for how to build and run it.
 
 == Asymmetric Encryption
 

@@ -23,6 +23,7 @@ Kryptobibliotek for Java, publisert på Maven Central (`io.github.avec112`).
 - Verdien i `Password`, `PlainText`, `Secret` og `Share` må aldri logges. `toString()` maskerer den. Nye typer med hemmeligheter må gjøre det samme, siden Lombok `@Value` ellers tar med verdien.
 - Foretrekk uforanderlige datatyper (`final`, `@Value`).
 - Oppdater `README.adoc` når det offentlige API-et endres.
+- Nye funksjoner i API-et skal også få en kommando i `commons-security-demo`, med test og en rad i kommandotabellen i demoens `README.md`.
 
 ## Tester
 
