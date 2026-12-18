@@ -133,14 +133,6 @@ class CompatibilityTest {
                 .isEqualTo(TEXT);
     }
 
-    /** The format until 0.9.0. Shares are often kept for years, and must not be lost. */
-    @Test
-    void unversionedShamirShares() {
-        assertThat(CryptoUtil.getShamirSecret(new Share(sample("shamir.1")), new Share(sample("shamir.3")))
-                        .getValue())
-                .isEqualTo(TEXT);
-    }
-
     @Test
     void digest() throws Exception {
         assertThat(CryptoUtil.hexDigest(TEXT)).isEqualTo(sample("digest"));
@@ -200,14 +192,6 @@ class CompatibilityTest {
 
     private static byte[] bytes(String name) {
         return Base64.getDecoder().decode(sample(name));
-    }
-
-    @Test
-    void rsaWithVersion() throws Exception {
-        CipherText cipherText = new CipherText(sample("rsa.v1.encrypted"));
-
-        assertThat(CryptoUtil.rsaDecrypt(cipherText, privateKey("rsa", KeyAlgorithm.RSA)))
-                .isEqualTo(PLAIN_TEXT);
     }
 
     @Test

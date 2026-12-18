@@ -5,17 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.aes.AesKeySize;
-import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
-import io.github.avec112.security.crypto.rsa.RsaCipher;
+import io.github.avec112.security.crypto.rsa.RsaUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -100,9 +100,8 @@ class HybridCipherTest {
     @Test
     void formatCanBeReadWithPlainJca() throws Exception {
         HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
-        PlainText encodedKey =
-                RsaCipher.withDefaults().decrypt(new CipherText(result.getEncryptedKey()), keyPair.getPrivate());
-        SecretKeySpec key = new SecretKeySpec(EncodingUtil.base64Decode(encodedKey.getValue()), "AES");
+        byte[] encodedKey = RsaUtil.decrypt(EncodingUtil.base64Decode(result.getEncryptedKey()), keyPair.getPrivate());
+        SecretKeySpec key = new SecretKeySpec(Base64.getDecoder().decode(encodedKey), "AES");
         byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
 
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");

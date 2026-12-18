@@ -20,8 +20,7 @@ import java.security.PublicKey;
 /**
  * Encryption of short texts with RSA-OAEP-SHA256. Use hybrid encryption for longer ones.
  *
- * <p>The cipher text has the format {@code v1.<data>}, where the data is Base64 encoded. Until 0.9.0 it was only the
- * data, which can still be decrypted.</p>
+ * <p>The cipher text has the format {@code v1.<data>}, where the data is Base64 encoded.</p>
  *
  * <p>Instances are immutable, so they can be reused and shared between threads.</p>
  *
@@ -82,11 +81,10 @@ public final class RsaCipher {
         Validate.nonNull(privateKey, MissingPrivateKeyException::new);
 
         String value = cipherText.getValue().strip();
-        String data = value.startsWith(HEADER) ? value.substring(HEADER.length()) : value;
-        if (data.isEmpty() || data.contains(".")) { // never part of Base64, so it is another version
+        if (!value.startsWith(HEADER) || value.length() == HEADER.length()) {
             throw new BadCipherTextException("Unknown cipher text format");
         }
-        byte[] decrypted = RsaUtil.decrypt(EncodingUtil.base64Decode(data), privateKey);
+        byte[] decrypted = RsaUtil.decrypt(EncodingUtil.base64Decode(value.substring(HEADER.length())), privateKey);
         return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
     }
 }

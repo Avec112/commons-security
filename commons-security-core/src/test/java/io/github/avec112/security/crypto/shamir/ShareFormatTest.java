@@ -12,10 +12,6 @@ class ShareFormatTest {
     private static final String HEADER = "v1.";
     private static final Secret SECRET = new Secret("My secret æøå");
 
-    // The format until 0.9.0, without a version
-    private static final Share OLD_SHARE_1 = oldShare(1, 'a');
-    private static final Share OLD_SHARE_2 = oldShare(2, 'b');
-
     private final Shares shares = Shamir.getShares(SECRET, 5, 3);
 
     @Test
@@ -44,9 +40,11 @@ class ShareFormatTest {
     }
 
     @Test
-    void rejectsShareInTheOldFormatTogetherWithNewOnes() {
-        assertRejected("do not belong together", shares.get(0), shares.get(1), shares.get(2), OLD_SHARE_1);
-        assertRejected("do not belong together", OLD_SHARE_1, shares.get(0));
+    void rejectsShareWithoutVersion() {
+        Share unversioned = new Share(shares.get(1).getValue().substring(HEADER.length()));
+
+        assertRejected("Invalid share format", shares.get(0), unversioned, shares.get(2));
+        assertRejected("Invalid share format", unversioned, unversioned);
     }
 
     @Test
@@ -78,12 +76,6 @@ class ShareFormatTest {
         assertThatThrownBy(() -> Shamir.getShares(new Secret(""), 5, 3)).isInstanceOf(IllegalArgumentException.class);
     }
 
-    @Test
-    void doesNotCheckOldShares() {
-        assertThat(Shamir.getSecret(OLD_SHARE_1, OLD_SHARE_2).getValue()).hasSize(1);
-        assertRejected("more than once", OLD_SHARE_1, OLD_SHARE_1);
-    }
-
     private static void assertRejected(String message, Share... shares) {
         assertThatThrownBy(() -> Shamir.getSecret(shares))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -98,11 +90,5 @@ class ShareFormatTest {
         byte[] payload = payload(share);
         payload[index] ^= (byte) difference;
         return new Share(HEADER + Base64.getEncoder().encodeToString(payload));
-    }
-
-    private static Share oldShare(int index, char data) {
-        Base64.Encoder encoder = Base64.getEncoder();
-        String part = encoder.encodeToString(new byte[] {(byte) data});
-        return new Share(encoder.encodeToString((index + "+" + part).getBytes()));
     }
 }

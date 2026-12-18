@@ -26,12 +26,12 @@ final class ShareContent {
         this.part = part;
     }
 
-    static boolean isSupported(Share share) {
-        return share.getValue().strip().startsWith(HEADER);
-    }
-
     static ShareContent decode(Share share) {
-        String encoded = share.getValue().strip().substring(HEADER.length());
+        String value = share.getValue().strip();
+        if (!value.startsWith(HEADER)) {
+            throw new IllegalArgumentException("Invalid share format"); // must not include the share
+        }
+        String encoded = value.substring(HEADER.length());
         byte[] data = encoded.isEmpty() ? new byte[0] : EncodingUtil.base64Decode(encoded);
         if (data.length <= PREFIX_LENGTH) {
             throw new IllegalArgumentException("Invalid share format. The share is too short");

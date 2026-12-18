@@ -130,11 +130,9 @@ NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `
 [IMPORTANT]
 .Data from 0.9.0
 ====
-`0.10.0` introduces new data formats. It can not decrypt AES, hybrid or ECIES data from `0.9.0`, or verify ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys. Decrypt such data with `0.9.0` before upgrading.
+`0.10.0` introduces new data formats, and does not support encrypted data or Shamir shares from `0.9.0`. Decrypt the data and combine the shares with `0.9.0` before upgrading. ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys can not be verified.
 
-RSA data and signatures, ECDSA signatures with secp256r1, encoded passwords and Shamir shares from `0.9.0` still work.
-
-The AES, RSA, hybrid and ECIES formats are versioned. Data created by `0.10.0` will remain readable in later versions.
+The formats for AES, RSA, hybrid, ECIES and Shamir shares are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
 == Command-line demo
@@ -198,7 +196,7 @@ CipherText cipherText = rsaCipher.encrypt(new PlainText("My secret"), keyPair.ge
 PlainText plainText = rsaCipher.decrypt(cipherText, keyPair.getPrivate());
 ----
 
-The format is `v1.<data>`, where the data is Base64 encoded. RSA data from versions before `0.10.0` has no version, and can still be decrypted. Text that is too long for the key gives `PlainTextTooLongException`.
+The format is `v1.<data>`, where the data is Base64 encoded. Text that is too long for the key gives `PlainTextTooLongException`.
 
 === ECC (Elliptic Curve Cryptography)
 
@@ -488,8 +486,6 @@ Secret reconstructed = CryptoUtil.getShamirSecret(bob, alice);
 NOTE: The API validates invalid configurations such as `threshold < 2` or `threshold > totalShares`.
 
 A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `getShamirSecret()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
-
-WARNING: Shares from versions before `0.10.0` can still be combined, but they do not contain what is needed to detect errors. With too few or wrong shares, the result is a wrong secret. Shares from these versions also reveal a little about the secret to someone with fewer shares than the threshold, and more if the same secret has been split many times. Split the secret again to get shares in the new format, and destroy the old ones.
 
 [source,java]
 .Alternative

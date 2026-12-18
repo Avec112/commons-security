@@ -121,7 +121,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
     void cipherTextTooLargeForTheKeyIsReportedAsBadCipherText(int length) throws Exception {
         byte[] tooLarge = new byte[length];
         Arrays.fill(tooLarge, (byte) 0xFF);
-        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(tooLarge));
+        CipherText cipherText = new CipherText("v1." + EncodingUtil.base64Encode(tooLarge));
         PrivateKey privateKey = KeyGeneratorUtil.generateRsaKeyPair2048().getPrivate();
 
         assertThrows(
@@ -139,21 +139,8 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
         assertTrue(value.startsWith("v1."), value);
     }
 
-    /** The format until 0.9.0. */
-    @Test
-    void decryptsCipherTextWithoutVersion() throws Exception {
-        KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
-        RsaCipher cipher = RsaCipher.withDefaults();
-        PlainText expected = new PlainText("Secret");
-        String value = cipher.encrypt(expected, keyPair.getPublic()).getValue();
-
-        CipherText unversioned = new CipherText(value.substring("v1.".length()));
-
-        assertEquals(expected, cipher.decrypt(unversioned, keyPair.getPrivate()));
-    }
-
     @ParameterizedTest
-    @ValueSource(strings = {"v1.", "v2.AAAA", "AAAA.AAAA"})
+    @ValueSource(strings = {"v1.", "v2.AAAA", "AAAA"})
     void unknownFormatIsReportedAsBadCipherText(String value) throws Exception {
         PrivateKey privateKey = KeyGeneratorUtil.generateRsaKeyPair2048().getPrivate();
 
