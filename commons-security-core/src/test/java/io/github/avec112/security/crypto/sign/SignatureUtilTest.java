@@ -2,6 +2,7 @@ package io.github.avec112.security.crypto.sign;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
@@ -9,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -21,7 +23,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * This test class validates RSA signatures (RSASSA-PSS), Ed25519 signatures, and ECDSA signatures.
  */
 @Execution(ExecutionMode.SAME_THREAD)
-class SignatureUtilTest {
+class SignatureUtilTest extends BouncyCastleProviderInitializer {
 
     @ParameterizedTest
     @EnumSource(RsaKeySize.class)
@@ -161,7 +163,7 @@ class SignatureUtilTest {
         // Arrange
         KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
         String testData = "Hello, Ed25519!";
-        byte[] data = testData.getBytes();
+        byte[] data = testData.getBytes(StandardCharsets.UTF_8);
 
         // Act
         byte[] signature = SignatureUtil.signEd25519(data, keyPair.getPrivate());
@@ -312,7 +314,7 @@ class SignatureUtilTest {
         // Arrange
         KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
         String testData = "Hello, ECDSA!";
-        byte[] data = testData.getBytes();
+        byte[] data = testData.getBytes(StandardCharsets.UTF_8);
 
         // Act
         byte[] signature = SignatureUtil.signEcdsa(data, keyPair.getPrivate());
@@ -365,9 +367,9 @@ class SignatureUtilTest {
         byte[] signature2 = SignatureUtil.signEcdsa(testData, keyPair.getPrivate());
 
         // Assert
-        assertNotEquals(0, signature1.length);
-        assertNotEquals(0, signature2.length);
-        // Note: Signatures might occasionally be the same due to randomness, but typically differ
+        assertFalse(Arrays.equals(signature1, signature2), "ECDSA signatures should differ due to the random nonce");
+        assertTrue(SignatureUtil.verifyEcdsa(signature1, testData, keyPair.getPublic()));
+        assertTrue(SignatureUtil.verifyEcdsa(signature2, testData, keyPair.getPublic()));
     }
 
     @Test

@@ -31,27 +31,26 @@ class AesUtilTest {
     }
 
     /**
-     * 1 byte Secure Random Nonce has 129 possible results.
-     * With 10000 tries we should hit every 129 by a good margin.
+     * 1 byte Secure Random Nonce has 256 possible results.
+     * With 10000 tries we should hit every one by a good margin.
      * This test validates that SecureRandom properly distributes values.
      */
     @ParameterizedTest
     @ValueSource(ints = 10000)
     void getRandomNonce_producesFullRangeOfByteValues(int iterations) {
         // Arrange
-        Set<String> uniqueValues = new HashSet<>();
+        Set<Byte> uniqueValues = new HashSet<>();
 
         // Act
         for (int i = 0; i < iterations; i++) {
-            byte[] nonce = AesUtil.getRandomNonce(1);
-            uniqueValues.add(new String(nonce));
+            uniqueValues.add(AesUtil.getRandomNonce(1)[0]);
         }
 
         // Assert
         assertEquals(
-                129,
+                256,
                 uniqueValues.size(),
-                "1-byte nonce should produce all 129 possible byte values over " + iterations + " iterations");
+                "1-byte nonce should produce all 256 possible byte values over " + iterations + " iterations");
     }
 
     @Test

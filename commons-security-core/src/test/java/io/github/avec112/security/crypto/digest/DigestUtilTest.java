@@ -59,11 +59,11 @@ class DigestUtilTest extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Verifies the SHA-256 digest against a known fixed test vector ("OpenAI").
+     * Verifies the default SHA-512/256 digest against a known fixed test vector ("OpenAI").
      * Ensures the implementation produces the exact expected hash value.
      */
     @Test
-    void knownFixedDigestVector_sha256_OpenAI() throws Exception {
+    void knownFixedDigestVector_sha512_256_OpenAI() throws Exception {
         // Arrange
         final String data = "OpenAI";
         final String expectedHex = "88d4629ddbe9e0f14fe203e5a1cfa06a00793c20ea32a734d406452d29b6f838";

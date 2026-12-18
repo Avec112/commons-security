@@ -21,10 +21,7 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * @throws Exception if an error happens
      */
     public static byte[] digest(String data) throws Exception {
-        Validate.notBlank(data);
-        MessageDigest digest = MessageDigest.getInstance(DigestAlgorithm.SHA_512_256.getAlgorithm());
-
-        return digest.digest(data.getBytes(StandardCharsets.UTF_8));
+        return digest(data, DigestAlgorithm.SHA_512_256);
     }
 
     /**

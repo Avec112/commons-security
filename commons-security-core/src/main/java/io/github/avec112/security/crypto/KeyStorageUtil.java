@@ -84,11 +84,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static PublicKey loadPublicKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
-        byte[] keyBytes = fromPemFormat(pem);
-
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
-        X509EncodedKeySpec keySpec = new X509EncodedKeySpec(keyBytes);
-        return keyFactory.generatePublic(keySpec);
+        return toPublicKey(fromPemFormat(pem), algorithm);
     }
 
     // ========== Symmetric Key Storage ==========
@@ -201,10 +197,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static PublicKey importPublicKeyFromBase64(String base64Key, KeyAlgorithm algorithm)
             throws GeneralSecurityException {
-        byte[] keyBytes = EncodingUtil.base64Decode(base64Key);
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
-        X509EncodedKeySpec keySpec = new X509EncodedKeySpec(keyBytes);
-        return keyFactory.generatePublic(keySpec);
+        return toPublicKey(EncodingUtil.base64Decode(base64Key), algorithm);
     }
 
     // ========== Key Validation ==========
@@ -237,6 +230,11 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     // ========== Helper Methods ==========
+
+    private static PublicKey toPublicKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
+        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
+        return keyFactory.generatePublic(new X509EncodedKeySpec(keyBytes));
+    }
 
     private static int getKeySize(PrivateKey privateKey) {
         if (privateKey instanceof RSAPrivateKey) {

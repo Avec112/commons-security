@@ -3,6 +3,7 @@ package io.github.avec112.security.crypto.ecc;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,7 +54,7 @@ class EciesCipherTest {
 
     @Test
     void testEncryptAndDecryptBytes() throws Exception {
-        byte[] plaintext = testPlaintext.getBytes();
+        byte[] plaintext = testPlaintext.getBytes(StandardCharsets.UTF_8);
 
         // Encrypt
         byte[] ciphertext = EciesCipher.encrypt(plaintext, keyPair256.getPublic());

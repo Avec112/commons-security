@@ -7,6 +7,8 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @Execution(ExecutionMode.CONCURRENT)
 class PasswordEncoderUtilTest {
@@ -88,25 +90,20 @@ class PasswordEncoderUtilTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-        "{argon2}$argon2id$v=19$m=4096,t=3,p=1$fwWOqRq6rOaSHGzCEA1p7A$lpxeUs+74bvj+kZdRO4Mna/jerRp0NueMZMZGRc+k1c",
-        "{bcrypt}$2a$10$1GP39z1I.C.JHX9Qn7AepezSCYYQ53eINFFlcfnKpkHDwNemmGLyK",
-        "{scrypt}$e0801$3WQIalromBXCD0qL+q1j1R0pWmyHMkO0NteGGDc+TEBaIG25JMUNtmLtH/aNcMO+xbD21pv1hrM1zX29MwJ2oQ==$vmfA1aDb6vFKVH7JfqYOjM9iVMa2STgqJqFgHbcyNoA=",
-        "{pbkdf2}3982ab2f19a3f8de63a110246301348fffc94c8fe96955771cdfd14ad41e3461946af959f92699bf31efc7cc4065592f"
-    })
-    void validateEncoderPrefixFormat(String encodedPassword) {
-        assertTrue(
-                encodedPassword.matches("^\\{(argon2|bcrypt|scrypt|pbkdf2)}.*$"),
-                () -> "Invalid prefix format in encoded password: " + encodedPassword);
+    @EnumSource(PasswordEncoderType.class)
+    void encodeAddsPrefixOfEncoderType(PasswordEncoderType encoderType) {
+        String encodedPassword = PasswordEncoderUtil.encode("Password", encoderType);
+
+        assertTrue(encodedPassword.startsWith("{" + encoderType.id() + "}"));
+        assertEquals(encoderType, PasswordEncoderUtil.getPasswordEncoderType(encodedPassword));
+        assertTrue(PasswordEncoderUtil.matches("Password", encodedPassword));
     }
 
-    // Optionally test that invalid prefixes are detected
     @ParameterizedTest
-    @CsvSource({"{UNKNOWN}abcdef", "ARGON2$missingBraces", "{bcrypt}$lowercasePrefix"})
-    void validateInvalidPrefixFormat(String encodedPassword) {
-        assertFalse(
-                encodedPassword.matches("^\\{(ARGON2|BCRYPT|SCRYPT|PBKDF2)}.*$"),
-                () -> "Invalid prefix should not match: " + encodedPassword);
+    @ValueSource(strings = {"{UNKNOWN}abcdef", "ARGON2$missingBraces", "$2a$10$noPrefix"})
+    void invalidPrefixIsRejected(String encodedPassword) {
+        assertThrows(IllegalArgumentException.class, () -> PasswordEncoderUtil.getPasswordEncoderType(encodedPassword));
+        assertThrows(IllegalArgumentException.class, () -> PasswordEncoderUtil.matches("Password", encodedPassword));
     }
 
     @ParameterizedTest

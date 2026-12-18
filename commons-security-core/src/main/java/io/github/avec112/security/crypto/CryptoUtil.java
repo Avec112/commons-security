@@ -57,15 +57,15 @@ public class CryptoUtil {
     /**
      * Decrypts the provided ciphertext using AES decryption with the given password.
      *
-     * @param ciperText the ciphertext to be decrypted
+     * @param cipherText the ciphertext to be decrypted
      * @param password the password to use for decryption
      * @return the decrypted plaintext
      * @throws BadCipherConfigurationException if an error occurs during decryption configuration
      * @throws BadCipherTextException if the provided ciphertext is invalid or decryption fails
      */
-    public static PlainText aesDecrypt(CipherText ciperText, Password password)
+    public static PlainText aesDecrypt(CipherText cipherText, Password password)
             throws BadCipherConfigurationException, BadCipherTextException {
-        return AesDecryptor.withPasswordAndCipherText(password, ciperText).decrypt();
+        return AesDecryptor.withPasswordAndCipherText(password, cipherText).decrypt();
     }
 
     // ========== Asymmetric Encryption Methods ==========
@@ -88,14 +88,14 @@ public class CryptoUtil {
     /**
      * Decrypts the provided ciphertext using RSA decryption with the given private key.
      *
-     * @param ciperText the ciphertext to be decrypted
+     * @param cipherText the ciphertext to be decrypted
      * @param privateKey the private key to use for decryption
      * @return the decrypted plaintext
      * @throws Exception if an error occurs during decryption
      */
-    public static PlainText rsaDecrypt(CipherText ciperText, PrivateKey privateKey) throws Exception {
+    public static PlainText rsaDecrypt(CipherText cipherText, PrivateKey privateKey) throws Exception {
         RsaCipher cipher = new RsaCipher();
-        return cipher.decrypt(ciperText, privateKey);
+        return cipher.decrypt(cipherText, privateKey);
     }
 
     // ECIES Encryption (ECC-based)

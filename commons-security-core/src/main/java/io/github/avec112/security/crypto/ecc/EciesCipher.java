@@ -2,6 +2,8 @@ package io.github.avec112.security.crypto.ecc;
 
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.Key;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.util.Objects;
@@ -89,12 +91,7 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
             throw new IllegalArgumentException("Public key must be an EC key");
         }
 
-        IESParameterSpec params =
-                new IESParameterSpec(DEFAULT_DERIVATION, DEFAULT_ENCODING, MAC_KEY_SIZE, CIPHER_KEY_SIZE, null);
-
-        Cipher cipher = Cipher.getInstance(ALGORITHM);
-        cipher.init(Cipher.ENCRYPT_MODE, publicKey, params);
-        return cipher.doFinal(plaintext);
+        return processCipher(Cipher.ENCRYPT_MODE, publicKey, plaintext);
     }
 
     /**
@@ -131,11 +128,15 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
             throw new IllegalArgumentException("Private key must be an EC key");
         }
 
+        return processCipher(Cipher.DECRYPT_MODE, privateKey, ciphertext);
+    }
+
+    private static byte[] processCipher(int cipherMode, Key key, byte[] input) throws GeneralSecurityException {
         IESParameterSpec params =
                 new IESParameterSpec(DEFAULT_DERIVATION, DEFAULT_ENCODING, MAC_KEY_SIZE, CIPHER_KEY_SIZE, null);
 
         Cipher cipher = Cipher.getInstance(ALGORITHM);
-        cipher.init(Cipher.DECRYPT_MODE, privateKey, params);
-        return cipher.doFinal(ciphertext);
+        cipher.init(cipherMode, key, params);
+        return cipher.doFinal(input);
     }
 }

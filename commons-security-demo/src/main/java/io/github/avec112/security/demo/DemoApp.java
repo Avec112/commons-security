@@ -7,7 +7,6 @@ import picocli.CommandLine;
 @CommandLine.Command(
         name = "commons-security-demo",
         mixinStandardHelpOptions = true,
-        //        version = "1.0-SNAPSHOT",
         versionProvider = DemoApp.VersionProvider.class,
         description = "Demonstration of commons-security features",
         subcommands = {CryptoUtilsCommand.class})

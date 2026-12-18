@@ -85,11 +85,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        Signature signature = Signature.getInstance(RSA_ALGORITHM);
-        signature.setParameter(PSS_SHA256_PARAMS);
-        signature.initSign(privateKey);
-        signature.update(data);
-        return signature.sign();
+        return signWith(rsaPssSignature(), data, privateKey);
     }
 
     /**
@@ -123,11 +119,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data);
         Objects.requireNonNull(publicKey);
 
-        Signature signature = Signature.getInstance(RSA_ALGORITHM);
-        signature.setParameter(PSS_SHA256_PARAMS);
-        signature.initVerify(publicKey);
-        signature.update(data);
-        return signature.verify(signatureBytes);
+        return verifyWith(rsaPssSignature(), signatureBytes, data, publicKey);
     }
 
     // ========== Ed25519 Signatures (ECC-based) ==========
@@ -162,10 +154,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        Signature signature = Signature.getInstance(ED25519_ALGORITHM);
-        signature.initSign(privateKey);
-        signature.update(data);
-        return signature.sign();
+        return signWith(Signature.getInstance(ED25519_ALGORITHM), data, privateKey);
     }
 
     /**
@@ -201,10 +190,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        Signature signature = Signature.getInstance(ED25519_ALGORITHM);
-        signature.initVerify(publicKey);
-        signature.update(data);
-        return signature.verify(signatureBytes);
+        return verifyWith(Signature.getInstance(ED25519_ALGORITHM), signatureBytes, data, publicKey);
     }
 
     // ========== ECDSA Signatures (ECC-based) ==========
@@ -239,11 +225,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        String algorithm = determineEcdsaAlgorithm(privateKey);
-        Signature signature = Signature.getInstance(algorithm);
-        signature.initSign(privateKey);
-        signature.update(data);
-        return signature.sign();
+        return signWith(Signature.getInstance(determineEcdsaAlgorithm(privateKey)), data, privateKey);
     }
 
     /**
@@ -279,8 +261,26 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        String algorithm = determineEcdsaAlgorithm(publicKey);
-        Signature signature = Signature.getInstance(algorithm);
+        return verifyWith(Signature.getInstance(determineEcdsaAlgorithm(publicKey)), signatureBytes, data, publicKey);
+    }
+
+    // ========== Helper Methods ==========
+
+    private static Signature rsaPssSignature() throws GeneralSecurityException {
+        Signature signature = Signature.getInstance(RSA_ALGORITHM);
+        signature.setParameter(PSS_SHA256_PARAMS);
+        return signature;
+    }
+
+    private static byte[] signWith(Signature signature, byte[] data, PrivateKey privateKey)
+            throws GeneralSecurityException {
+        signature.initSign(privateKey);
+        signature.update(data);
+        return signature.sign();
+    }
+
+    private static boolean verifyWith(Signature signature, byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
         signature.initVerify(publicKey);
         signature.update(data);
         return signature.verify(signatureBytes);
