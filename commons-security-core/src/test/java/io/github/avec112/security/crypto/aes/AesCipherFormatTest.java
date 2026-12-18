@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The format is {@code v1.<key size>.<Base64 of IV, salt and encrypted data>}. The header is authenticated. */
+/** The format is {@code v1.<key size>.<Base64 of salt, IV and encrypted data>}. The header is authenticated. */
 class AesCipherFormatTest {
 
     private static final PlainText PLAIN_TEXT = new PlainText("My secret text!");
@@ -41,13 +41,13 @@ class AesCipherFormatTest {
         String value = AesCipher.withDefaults().encrypt(PLAIN_TEXT, PASSWORD).getValue();
         String header = "v1.256.";
         byte[] data = Base64.getDecoder().decode(value.substring(header.length()));
-        byte[] salt = Arrays.copyOfRange(data, 12, 28);
+        byte[] salt = Arrays.copyOfRange(data, 0, 16);
         byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(new PBEKeySpec(PASSWORD.getValue().toCharArray(), salt, 65536, 256))
+                .generateSecret(new PBEKeySpec(PASSWORD.getValue().toCharArray(), salt, 600_000, 256))
                 .getEncoded();
 
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, data, 0, 12));
+        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, data, 16, 12));
         cipher.updateAAD(header.getBytes(StandardCharsets.US_ASCII));
         byte[] decrypted = cipher.doFinal(data, 28, data.length - 28);
 
@@ -64,12 +64,21 @@ class AesCipherFormatTest {
     }
 
     @Test
-    void headerAddedToOldDataIsDetected() throws Exception {
-        String old = AesUtil.encrypt(PLAIN_TEXT, PASSWORD, AesKeySize.BIT_256).getValue();
-        CipherText withHeader = new CipherText("v1.256." + old);
+    void alteredKeySizeIsDetected() throws Exception {
+        String value = AesCipher.withDefaults().encrypt(PLAIN_TEXT, PASSWORD).getValue();
+        CipherText altered = new CipherText(value.replace("v1.256.", "v1.128."));
 
         assertThrows(
-                BadCipherTextException.class, () -> AesCipher.withDefaults().decrypt(withHeader, PASSWORD));
+                BadCipherTextException.class, () -> AesCipher.withDefaults().decrypt(altered, PASSWORD));
+    }
+
+    /** The format of version 0.9.0, encrypted with the password "Password". */
+    @Test
+    void dataWithoutHeaderIsRejected() {
+        CipherText cipherText = new CipherText("lZu3cheVaQPY0qqLnsui8dytHNDC6fY9nt12yWHBCZFdwOl+zOZchXmUXC71b7uq");
+
+        assertThrows(BadCipherTextException.class, () -> AesCipher.withDefaults()
+                .decrypt(cipherText, new Password("Password")));
     }
 
     @ParameterizedTest
@@ -84,18 +93,6 @@ class AesCipherFormatTest {
         String value = AesCipher.withDefaults().encrypt(PLAIN_TEXT, PASSWORD).getValue();
 
         PlainText decrypted = AesCipher.withDefaults().decrypt(new CipherText(" " + value + "\n"), PASSWORD);
-
-        assertThat(decrypted).isEqualTo(PLAIN_TEXT);
-    }
-
-    @ParameterizedTest
-    @EnumSource(EncryptionMode.class)
-    void aesDecryptorReadsTheNewFormat(EncryptionMode mode) throws Exception {
-        CipherText cipherText = AesCipher.withDefaults().encrypt(PLAIN_TEXT, PASSWORD);
-
-        PlainText decrypted = AesDecryptor.withPasswordAndCipherText(PASSWORD, cipherText)
-                .withMode(mode)
-                .decrypt();
 
         assertThat(decrypted).isEqualTo(PLAIN_TEXT);
     }

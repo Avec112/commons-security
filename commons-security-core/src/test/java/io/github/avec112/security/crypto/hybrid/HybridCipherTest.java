@@ -4,15 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
-import io.github.avec112.security.crypto.OldData;
 import io.github.avec112.security.crypto.aes.AesKeySize;
+import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
+import io.github.avec112.security.crypto.rsa.RsaCipher;
+import io.github.avec112.security.encoding.EncodingUtil;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,31 +63,53 @@ class HybridCipherTest {
                 .isEqualTo(AesKeySize.BIT_256);
     }
 
+    /** The parts of the result that are not encrypted are authenticated. */
     @Test
-    void ctrIsRejectedByDefault() throws Exception {
-        HybridEncryptionResult result = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
+    void alteredKeySizeIsDetected() throws Exception {
+        HybridEncryptionResult altered = encryptAndAlter("BIT_256", "BIT_128");
 
-        assertThrows(BadCipherTextException.class, () -> HybridCipher.withDefaults()
-                .decrypt(result, OldData.rsaPrivateKey()));
+        assertThrows(
+                BadCipherTextException.class, () -> HybridCipher.withDefaults().decrypt(altered, keyPair.getPrivate()));
     }
 
     @Test
-    void ctrCanBeDecryptedWhenExplicitlyAllowed() throws Exception {
-        HybridEncryptionResult result = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
+    void unknownVersionIsRejected() throws Exception {
+        HybridEncryptionResult altered = encryptAndAlter("\"version\": \"2.0\"", "\"version\": \"3.0\"");
 
-        PlainText decrypted = HybridCipher.withDefaults().allowCtrDecryption().decrypt(result, OldData.rsaPrivateKey());
+        BadCipherTextException e = assertThrows(
+                BadCipherTextException.class, () -> HybridCipher.withDefaults().decrypt(altered, keyPair.getPrivate()));
 
-        assertThat(decrypted).isEqualTo(OldData.PLAIN_TEXT);
+        assertThat(e).hasMessageContaining("3.0");
     }
 
     @Test
-    void allowCtrDecryptionDoesNotChangeTheOriginal() throws Exception {
-        HybridEncryptionResult result = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
-        HybridCipher original = HybridCipher.withDefaults();
+    void alteredCipherTextIsDetected() throws Exception {
+        HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
+        byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
+        data[12] ^= 1; // the first encrypted byte, after the IV
+        HybridEncryptionResult altered =
+                HybridEncryptionResult.fromJson("{\"version\": \"2.0\", \"cipherText\": {\"value\": \""
+                        + EncodingUtil.base64Encode(data) + "\"}, \"encryptedKey\": \"" + result.getEncryptedKey()
+                        + "\", \"aesKeySize\": \"BIT_256\"}");
 
-        original.allowCtrDecryption();
+        assertThrows(
+                BadCipherTextException.class, () -> HybridCipher.withDefaults().decrypt(altered, keyPair.getPrivate()));
+    }
 
-        assertThrows(BadCipherTextException.class, () -> original.decrypt(result, OldData.rsaPrivateKey()));
+    /** Pins the format, so that a change does not make existing data unreadable. */
+    @Test
+    void formatCanBeReadWithPlainJca() throws Exception {
+        HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
+        PlainText encodedKey = new RsaCipher().decrypt(new CipherText(result.getEncryptedKey()), keyPair.getPrivate());
+        SecretKeySpec key = new SecretKeySpec(EncodingUtil.base64Decode(encodedKey.getValue()), "AES");
+        byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
+
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, data, 0, 12));
+        cipher.updateAAD("hybrid.2.0.256".getBytes(StandardCharsets.US_ASCII));
+        byte[] decrypted = cipher.doFinal(data, 12, data.length - 12);
+
+        assertThat(new String(decrypted, StandardCharsets.UTF_8)).isEqualTo(PLAIN_TEXT.getValue());
     }
 
     @Test
@@ -112,5 +140,13 @@ class HybridCipherTest {
         assertThrows(NullPointerException.class, () -> cipher.decrypt(null, keyPair.getPrivate()));
         assertThrows(MissingPrivateKeyException.class, () -> cipher.decrypt(result, null));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
+    }
+
+    private static HybridEncryptionResult encryptAndAlter(String target, String replacement) throws Exception {
+        String json = HybridCipher.withDefaults()
+                .encrypt(PLAIN_TEXT, keyPair.getPublic())
+                .toJson();
+        assertThat(json).contains(target);
+        return HybridEncryptionResult.fromJson(json.replace(target, replacement));
     }
 }

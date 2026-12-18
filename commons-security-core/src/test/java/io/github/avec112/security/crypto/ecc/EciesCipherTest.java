@@ -16,159 +16,65 @@ import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
-import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests for ECIES encryption and decryption.
  */
-@SuppressWarnings("deprecation") // the String methods must keep working until they are removed
 class EciesCipherTest {
 
     private KeyPair keyPair256;
-    private KeyPair keyPair384;
     private String testPlaintext;
 
     @BeforeEach
     void setUp() throws Exception {
         keyPair256 = KeyGeneratorUtil.generateSecp256r1KeyPair();
-        keyPair384 = KeyGeneratorUtil.generateSecp384r1KeyPair();
         testPlaintext = "Hello, ECIES encryption!";
     }
 
-    @Test
-    void testEncryptAndDecryptWithSecp256r1() throws Exception {
-        // Encrypt
-        byte[] ciphertext = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
-
-        // Verify ciphertext is not null and not empty
-        assertNotNull(ciphertext);
-        assertTrue(ciphertext.length > 0);
-
-        // Decrypt
-        String decrypted = EciesCipher.decrypt(ciphertext, keyPair256.getPrivate());
-
-        // Verify
-        assertEquals(testPlaintext, decrypted, "Decrypted text should match original plaintext");
-    }
-
-    @Test
-    void testEncryptAndDecryptWithSecp384r1() throws Exception {
-        byte[] ciphertext = EciesCipher.encrypt(testPlaintext, keyPair384.getPublic());
-
-        assertNotNull(ciphertext);
-        assertTrue(ciphertext.length > 0);
-
-        String decrypted = EciesCipher.decrypt(ciphertext, keyPair384.getPrivate());
-        assertEquals(testPlaintext, decrypted);
-    }
-
-    @Test
-    void testEncryptAndDecryptBytes() throws Exception {
+    @ParameterizedTest
+    @EnumSource(
+            value = EccCurve.class,
+            names = {"SECP256R1", "SECP384R1", "SECP521R1"})
+    void bytesRoundTrip(EccCurve curve) throws Exception {
+        KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair(curve);
         byte[] plaintext = testPlaintext.getBytes(StandardCharsets.UTF_8);
 
-        // Encrypt
-        byte[] ciphertext = EciesCipher.encrypt(plaintext, keyPair256.getPublic());
+        byte[] ciphertext = EciesCipher.encrypt(plaintext, keyPair.getPublic());
 
-        // Decrypt
-        byte[] decrypted = EciesCipher.decryptToBytes(ciphertext, keyPair256.getPrivate());
-
-        // Verify
-        assertArrayEquals(plaintext, decrypted, "Decrypted bytes should match original plaintext bytes");
+        assertArrayEquals(plaintext, EciesCipher.decryptToBytes(ciphertext, keyPair.getPrivate()));
     }
 
     @Test
-    void testEncryptProducesDifferentCiphertext() throws Exception {
-        // ECIES includes random ephemeral keys, so each encryption should produce different ciphertext
-        byte[] ciphertext1 = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
-        byte[] ciphertext2 = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
+    void encryptionIsRandomized() throws Exception {
+        PlainText plainText = new PlainText(testPlaintext);
 
-        // Ciphertexts should be different
-        assertFalse(Arrays.equals(ciphertext1, ciphertext2), "ECIES should produce different ciphertexts");
-
-        // But both should decrypt to same plaintext
-        String decrypted1 = EciesCipher.decrypt(ciphertext1, keyPair256.getPrivate());
-        String decrypted2 = EciesCipher.decrypt(ciphertext2, keyPair256.getPrivate());
-
-        assertEquals(testPlaintext, decrypted1);
-        assertEquals(testPlaintext, decrypted2);
+        assertNotEquals(
+                EciesCipher.encrypt(plainText, keyPair256.getPublic()),
+                EciesCipher.encrypt(plainText, keyPair256.getPublic()));
     }
 
     @Test
-    void testDecryptWithWrongKey() throws Exception {
-        byte[] ciphertext = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
+    void largeTextRoundTrip() throws Exception {
+        PlainText expected = new PlainText("X".repeat(10_000));
 
-        // Try to decrypt with a different key pair
-        KeyPair wrongKeyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
+        CipherText cipherText = EciesCipher.encrypt(expected, keyPair256.getPublic());
 
-        assertThrows(
-                Exception.class,
-                () -> {
-                    EciesCipher.decrypt(ciphertext, wrongKeyPair.getPrivate());
-                },
-                "Decryption with wrong key should fail");
+        assertEquals(expected, EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
     }
 
     @Test
-    void testEncryptEmptyString() throws Exception {
-        String emptyString = "";
-        byte[] ciphertext = EciesCipher.encrypt(emptyString, keyPair256.getPublic());
+    void missingByteArgumentsAreRejected() {
+        byte[] data = {1};
 
-        assertNotNull(ciphertext);
-
-        String decrypted = EciesCipher.decrypt(ciphertext, keyPair256.getPrivate());
-        assertEquals(emptyString, decrypted);
-    }
-
-    @Test
-    void testEncryptLargeData() throws Exception {
-        // Create a large string (10KB)
-        StringBuilder largeData = new StringBuilder();
-        for (int i = 0; i < 10000; i++) {
-            largeData.append("X");
-        }
-        String largePlaintext = largeData.toString();
-
-        byte[] ciphertext = EciesCipher.encrypt(largePlaintext, keyPair256.getPublic());
-
-        assertNotNull(ciphertext);
-        assertTrue(ciphertext.length > 0);
-
-        String decrypted = EciesCipher.decrypt(ciphertext, keyPair256.getPrivate());
-        assertEquals(largePlaintext, decrypted);
-    }
-
-    @Test
-    void testEncryptWithNullPlaintext() {
-        assertThrows(NullPointerException.class, () -> {
-            EciesCipher.encrypt((String) null, keyPair256.getPublic());
-        });
-    }
-
-    @Test
-    void testEncryptWithNullPublicKey() {
-        assertThrows(NullPointerException.class, () -> {
-            EciesCipher.encrypt(testPlaintext, null);
-        });
-    }
-
-    @Test
-    void testDecryptWithNullCiphertext() {
-        assertThrows(NullPointerException.class, () -> {
-            EciesCipher.decrypt((byte[]) null, keyPair256.getPrivate());
-        });
-    }
-
-    @Test
-    void testDecryptWithNullPrivateKey() throws Exception {
-        byte[] ciphertext = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
-
-        assertThrows(NullPointerException.class, () -> {
-            EciesCipher.decrypt(ciphertext, null);
-        });
+        assertThrows(NullPointerException.class, () -> EciesCipher.encrypt((byte[]) null, keyPair256.getPublic()));
+        assertThrows(NullPointerException.class, () -> EciesCipher.encrypt(data, null));
+        assertThrows(NullPointerException.class, () -> EciesCipher.decryptToBytes(null, keyPair256.getPrivate()));
+        assertThrows(NullPointerException.class, () -> EciesCipher.decryptToBytes(data, null));
     }
 
     @Test
@@ -182,7 +88,7 @@ class EciesCipherTest {
 
     @Test
     void cipherTextIsTheBase64EncodedBytes() throws Exception {
-        byte[] bytes = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
+        byte[] bytes = EciesCipher.encrypt(testPlaintext.getBytes(StandardCharsets.UTF_8), keyPair256.getPublic());
         CipherText cipherText = new CipherText(EncodingUtil.base64Encode(bytes));
 
         assertEquals(new PlainText(testPlaintext), EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
@@ -225,9 +131,7 @@ class EciesCipherTest {
         assertThrows(
                 BlankPlainTextException.class, () -> EciesCipher.encrypt(new PlainText(" "), keyPair256.getPublic()));
         assertThrows(MissingPublicKeyException.class, () -> EciesCipher.encrypt(plainText, null));
-        assertThrows(
-                MissingCipherTextException.class,
-                () -> EciesCipher.decrypt((CipherText) null, keyPair256.getPrivate()));
+        assertThrows(MissingCipherTextException.class, () -> EciesCipher.decrypt(null, keyPair256.getPrivate()));
         assertThrows(
                 BlankCipherTextException.class,
                 () -> EciesCipher.decrypt(new CipherText(" "), keyPair256.getPrivate()));

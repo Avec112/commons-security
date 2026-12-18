@@ -71,8 +71,8 @@ For production systems, please use well-established and actively maintained secu
 .Features
 
 * *Asymmetric encryption* and decryption with _public key_ and _private key_. `RSA` and `ECIES` (ECC-based) are supported.
-* *Symmetric encryption* and decryption with one (same) key. `AES/GCM` is supported. `AES/CTR` is supported for decrypting existing data.
-* *Hybrid encryption* combines RSA and AES for secure and efficient encryption of large data. RSA encrypts a random password that the AES key is derived from, while AES encrypts the actual data.
+* *Symmetric encryption* and decryption with one (same) key. `AES/GCM` is supported.
+* *Hybrid encryption* combines RSA and AES for secure and efficient encryption of large data. RSA encrypts a random AES key, while AES encrypts the actual data.
 * *Shamir's Secret Sharing* is a way to split a secret into shares. The secret can be recreated by putting the minimum required amount of shares back together.
 * *Digest* or message digest is the result of hashing and is a way to integrity check our data. A typical use case could be to compare content (hashed) with a stored hash to verify if the data has been altered.
 * Digital *Signature* and *verification* using RSA keypair with modern `RSASSA-PSS` padding, or ECC with `Ed25519` (modern, fast) or `ECDSA` (standards-compliant). The user signs data with their _private key_ and others verify the signature with the originator's _public key_.
@@ -122,6 +122,14 @@ The library is published to Maven Central. The latest release is `0.9.0`:
 ----
 
 NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `Java 17` or higher is required.
+
+[IMPORTANT]
+.Data from 0.9.0
+====
+`0.10.0` introduces new data formats. It can not decrypt AES or hybrid data from `0.9.0`, or verify ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys. Decrypt such data with `0.9.0` before upgrading.
+
+The AES and hybrid formats are versioned. Data created by `0.10.0` will remain readable in later versions.
+====
 
 == Asymmetric Encryption
 
@@ -242,8 +250,6 @@ CipherText cipherText = EciesCipher.encrypt(new PlainText("Secret message"), key
 PlainText plainText = EciesCipher.decrypt(cipherText, keyPair.getPrivate());
 ----
 
-NOTE: From `0.10.0`, ECIES uses `PlainText` and `CipherText` like the other ciphers. The methods taking `String` and returning `byte[]` are deprecated. Their data can be read by wrapping it: `new CipherText(EncodingUtil.base64Encode(bytes))`.
-
 TIP: ECIES provides built-in integrity protection (MAC) and uses smaller keys than RSA for the same security level.
 
 == Symmetric Encryption
@@ -261,12 +267,8 @@ TIP: Useful for encryption larger files compared to
 asymmetric encryption. A symmetric key can be shared (distributed) by using _RSA public key encryption_, _Diffie-Hellman_ or even
 _Sharmir's Secret Sharing_ if needed.
 
-Modes supported: `GCM`. Data encrypted with `CTR` by earlier versions can still be decrypted +
+Mode: `GCM` +
 Key sizes supported: `128`, `192`, `256` (default)
-
-WARNING: `CTR` provides confidentiality only. Unlike `GCM` it does not detect whether the cipher text has been altered. From `0.10.0` it can no longer be used for encryption.
-
-NOTE: From `0.10.0`, a wrong password or altered `GCM` data gives `BadCipherTextException`. Earlier versions threw `BadCipherConfigurationException`.
 
 ==== AES Encryption and Decryption
 
@@ -290,24 +292,13 @@ CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), password);
 PlainText plainText = cipher.decrypt(cipherText, password);
 ----
 
-The key size is stored in the cipher text, so the recipient does not need to know it. The format is `v1.<key size>.<data>`, where the data is the Base64 encoded IV, salt and encrypted text. The header is authenticated and `v1` always means `GCM`.
+The key size is stored in the cipher text, so the recipient does not need to know it. The format is `v1.<key size>.<data>`, where the data is the Base64 encoded salt, IV and encrypted text. The header is authenticated. `v1` means `GCM` with a key derived by PBKDF2 (HMAC-SHA256, 600 000 iterations), which deliberately makes each operation take a noticeable amount of time.
 
-IMPORTANT: The format is new in `0.10.0`. Data from earlier versions can still be decrypted, but data encrypted by `CryptoUtil.aesEncrypt()`, `AesCipher` or `KeyStorageUtil.saveAesKeyEncrypted()` in `0.10.0` can not be read by earlier versions. Earlier data with another key size than `256` must be decrypted with the matching `withKeySize()`.
-
-NOTE: `AesEncryptor` is deprecated. Use `AesCipher` instead.
-
-[source,java,opts=novalidate]
-.Decrypt `CTR` data from versions before `0.10.0`
-----
-PlainText plainText = AesDecryptor.withPasswordAndCipherText(password, cipherText)
-    .withMode(EncryptionMode.CTR)
-    .withKeySize(AesKeySize.BIT_192)
-    .decrypt();
-----
+A wrong password or altered data gives `BadCipherTextException`.
 
 == Hybrid Encryption
 
-Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated password (256 bits of entropy) which the AES key is derived from using PBKDF2, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
+Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated AES key, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
 
 [quote]
 RSA can only encrypt small amounts of data (typically < 200 bytes depending on key size and padding). Hybrid encryption solves this by using RSA to encrypt a symmetric key, which then encrypts arbitrarily large data.
@@ -344,11 +335,7 @@ HybridEncryptionResult result = cipher.encrypt(plainText, keyPair.getPublic());
 PlainText decrypted = cipher.decrypt(result, keyPair.getPrivate());
 ----
 
-NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted random password (`encryptedKey`), and metadata about the encryption mode and key size used.
-
-IMPORTANT: From `0.10.0`, hybrid encryption uses `GCM` and decryption rejects `CTR` data by default. The mode stored in the result is not protected, so accepting `CTR` lets an attacker alter `GCM` data unnoticed. Existing `CTR` data from a trusted source can be read with `HybridCipher.withDefaults().allowCtrDecryption()`.
-
-NOTE: `EncryptBuilder` and `DecryptBuilder` are deprecated. Use `HybridCipher` instead.
+NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted AES key (`encryptedKey`), the format version and the key size. The version and key size are authenticated, so altering them makes decryption fail.
 
 === JSON Serialization
 
@@ -370,16 +357,15 @@ HybridEncryptionResult restored = HybridEncryptionResult.fromJson(json);
 PlainText decrypted = CryptoUtil.hybridDecrypt(restored, keyPair.getPrivate());
 ----
 
-The JSON format includes a version field for future compatibility:
+The JSON format includes a version field. Data with an unknown version is rejected:
 [source,json]
 ----
 {
-  "version": "1.0",
+  "version": "2.0",
   "cipherText": {
     "value": "encrypted-data-here"
   },
   "encryptedKey": "rsa-encrypted-key-here",
-  "aesEncryptionMode": "GCM",
   "aesKeySize": "BIT_256"
 }
 ----
@@ -598,8 +584,6 @@ boolean verified = SignatureUtil.verifyEcdsa(signature, "My data", keyPair.getPu
 ----
 
 The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
-
-NOTE: Versions before `0.10.0` used `SHA-256` for all curves. Those signatures can still be verified. Signatures created by `0.10.0` with secp384r1 or secp521r1 keys can not be verified by earlier versions.
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 

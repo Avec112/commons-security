@@ -119,24 +119,6 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Encrypts a plaintext string using ECIES with the recipient's public key.
-     *
-     * @param plaintext the text to encrypt
-     * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
-     * @return the encrypted ciphertext bytes
-     * @throws GeneralSecurityException if encryption fails
-     * @throws IllegalArgumentException if plaintext is null or publicKey is null
-     * @deprecated use {@link #encrypt(PlainText, PublicKey)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static byte[] encrypt(String plaintext, PublicKey publicKey) throws GeneralSecurityException {
-        Objects.requireNonNull(plaintext, "plaintext cannot be null");
-        Objects.requireNonNull(publicKey, "publicKey cannot be null");
-
-        return encrypt(plaintext.getBytes(StandardCharsets.UTF_8), publicKey);
-    }
-
-    /**
      * Encrypts plaintext bytes using ECIES with the recipient's public key.
      *
      * @param plaintext the data to encrypt
@@ -154,25 +136,6 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
         }
 
         return processCipher(Cipher.ENCRYPT_MODE, publicKey, plaintext);
-    }
-
-    /**
-     * Decrypts ECIES ciphertext using the recipient's private key.
-     *
-     * @param ciphertext the encrypted data
-     * @param privateKey the recipient's EC private key
-     * @return the decrypted plaintext string
-     * @throws GeneralSecurityException if decryption fails
-     * @throws IllegalArgumentException if ciphertext or privateKey is null
-     * @deprecated use {@link #decrypt(CipherText, PrivateKey)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static String decrypt(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
-        Objects.requireNonNull(ciphertext, "ciphertext cannot be null");
-        Objects.requireNonNull(privateKey, "privateKey cannot be null");
-
-        byte[] plaintext = decryptToBytes(ciphertext, privateKey);
-        return new String(plaintext, StandardCharsets.UTF_8);
     }
 
     /**

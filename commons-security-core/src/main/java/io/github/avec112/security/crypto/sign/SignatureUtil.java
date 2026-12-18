@@ -44,7 +44,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     private static final String RSA_ALGORITHM = "RSASSA-PSS";
     private static final String ED25519_ALGORITHM = "Ed25519";
-    private static final String ECDSA_SHA256 = "SHA256withECDSA";
 
     // Recommended parameters for SHA-256 PSS
     private static final PSSParameterSpec PSS_SHA256_PARAMS = new PSSParameterSpec(
@@ -253,8 +252,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Verifies an ECDSA signature for the given byte array. Signatures from versions before 0.10.0, which used SHA-256
-     * for all curves, are also accepted.
+     * Verifies an ECDSA signature for the given byte array.
      *
      * @param signatureBytes the signature to verify
      * @param data           the original data
@@ -269,13 +267,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        String algorithm = determineEcdsaAlgorithm(publicKey);
-        if (verifyWith(Signature.getInstance(algorithm), signatureBytes, data, publicKey)) {
-            return true;
-        }
-        // Versions before 0.10.0 used SHA-256 for all curves
-        return !ECDSA_SHA256.equals(algorithm)
-                && verifyWith(Signature.getInstance(ECDSA_SHA256), signatureBytes, data, publicKey);
+        return verifyWith(Signature.getInstance(determineEcdsaAlgorithm(publicKey)), signatureBytes, data, publicKey);
     }
 
     // ========== Helper Methods ==========
@@ -314,7 +306,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         }
         int curveSize = ((ECKey) key).getParams().getOrder().bitLength();
         if (curveSize <= 256) {
-            return ECDSA_SHA256;
+            return "SHA256withECDSA";
         }
         return curveSize <= 384 ? "SHA384withECDSA" : "SHA512withECDSA";
     }

@@ -1,20 +1,20 @@
 package io.github.avec112.security.crypto.aes;
 
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
-import io.github.avec112.security.crypto.domain.CipherText;
-import io.github.avec112.security.crypto.domain.Password;
-import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
-import io.github.avec112.security.encoding.EncodingUtil;
-import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.security.*;
+import java.security.GeneralSecurityException;
+import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.KeySpec;
-import javax.crypto.*;
+import javax.crypto.BadPaddingException;
+import javax.crypto.Cipher;
+import javax.crypto.IllegalBlockSizeException;
+import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -22,89 +22,67 @@ import javax.crypto.spec.SecretKeySpec;
  * This class provides utility methods for AES encryption and decryption.
  * AES = Advanced Encryption Standard.
  * AES uses the same key for encryption also called symmetrical encryption.
+ *
+ * <p>The values used here are part of the data formats. Changing them requires a new format version.</p>
  */
 public class AesUtil extends BouncyCastleProviderInitializer {
 
-    private static final int SALT_LENGTH_BYTE = 16;
+    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int IV_LENGTH_BYTE = 12; // recommended by NIST for GCM
+    private static final int TAG_LENGTH_BIT = 128;
+
+    /** Recommended by OWASP for PBKDF2 with HMAC-SHA256. */
+    private static final int PBKDF2_ITERATIONS = 600_000;
 
     private AesUtil() {}
 
     /**
-     * Encrypts the plain text with AES-GCM and a key derived from the password.
+     * Encrypts data with AES-GCM and a random IV.
      *
-     * @param plainText  The text to encrypt.
-     * @param password   The password from which the AES key is derived.
-     * @param aesKeySize The size of the derived key.
-     * @return IV, salt and encrypted data, Base64 encoded.
+     * @param data   The data to encrypt.
+     * @param key    The AES key.
+     * @param header Data that is not encrypted, but must be the same when decrypting.
+     * @return IV and encrypted data.
      * @throws BadCipherConfigurationException if the cipher cannot be set up.
      */
-    public static CipherText encrypt(PlainText plainText, Password password, AesKeySize aesKeySize)
-            throws BadCipherConfigurationException {
-        return encrypt(plainText, password, aesKeySize, new byte[0]);
-    }
-
-    /** As above, but also authenticates the header. */
-    static CipherText encrypt(PlainText plainText, Password password, AesKeySize aesKeySize, byte[] header)
-            throws BadCipherConfigurationException {
-        byte[] iv = getRandomNonce(EncryptionMode.GCM.getIvLength());
-        byte[] salt = getRandomNonce(SALT_LENGTH_BYTE);
+    public static byte[] encrypt(byte[] data, SecretKey key, byte[] header) throws BadCipherConfigurationException {
+        byte[] iv = getRandomNonce(IV_LENGTH_BYTE);
         try {
-            Cipher cipher =
-                    createCipher(password, salt, iv, Cipher.ENCRYPT_MODE, EncryptionMode.GCM, aesKeySize.getKeySize());
-            if (header.length > 0) {
-                cipher.updateAAD(header);
-            }
-            byte[] encrypted = cipher.doFinal(plainText.getValue().getBytes(StandardCharsets.UTF_8));
-            byte[] output = ByteBuffer.allocate(iv.length + salt.length + encrypted.length)
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, iv));
+            cipher.updateAAD(header);
+            byte[] encrypted = cipher.doFinal(data);
+            return ByteBuffer.allocate(iv.length + encrypted.length)
                     .put(iv)
-                    .put(salt)
                     .put(encrypted)
                     .array();
-            return new CipherText(EncodingUtil.base64Encode(output));
         } catch (GeneralSecurityException e) {
             throw new BadCipherConfigurationException(e);
         }
     }
 
     /**
-     * Decrypts data without a header, created by {@link #encrypt} or by versions before 0.10.0.
+     * Decrypts data created by {@link #encrypt}.
      *
-     * @param cipherText The data to decrypt.
-     * @param password   The password from which the AES key is derived.
-     * @param mode       The encryption mode used for encryption.
-     * @param aesKeySize The key size used for encryption.
-     * @return The decrypted text.
-     * @throws BadCipherTextException if the data is invalid or the password is wrong. CTR cannot detect this.
+     * @param data   IV and encrypted data.
+     * @param key    The AES key.
+     * @param header The same header as used for encryption.
+     * @return The decrypted data.
+     * @throws BadCipherTextException if the data or header is altered, or the key is wrong.
      * @throws BadCipherConfigurationException if the cipher cannot be set up.
      */
-    public static PlainText decrypt(
-            CipherText cipherText, Password password, EncryptionMode mode, AesKeySize aesKeySize)
+    public static byte[] decrypt(byte[] data, SecretKey key, byte[] header)
             throws BadCipherConfigurationException, BadCipherTextException {
-        return decrypt(cipherText, password, mode, aesKeySize, new byte[0]);
-    }
-
-    /** As above, but also authenticates the header, which only works with GCM. */
-    static PlainText decrypt(
-            CipherText cipherText, Password password, EncryptionMode mode, AesKeySize aesKeySize, byte[] header)
-            throws BadCipherConfigurationException, BadCipherTextException {
+        if (data.length < IV_LENGTH_BYTE + TAG_LENGTH_BIT / Byte.SIZE) {
+            throw new BadCipherTextException("The cipher text is too short");
+        }
         try {
-            ByteBuffer buffer = ByteBuffer.wrap(EncodingUtil.base64Decode(cipherText.getValue()));
-            byte[] iv = new byte[mode.getIvLength()];
-            buffer.get(iv);
-            byte[] salt = new byte[SALT_LENGTH_BYTE];
-            buffer.get(salt);
-            byte[] encrypted = new byte[buffer.remaining()];
-            buffer.get(encrypted);
-
-            Cipher cipher = createCipher(password, salt, iv, Cipher.DECRYPT_MODE, mode, aesKeySize.getKeySize());
-            if (header.length > 0) {
-                cipher.updateAAD(header);
-            }
-            return new PlainText(new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8));
-        } catch (BufferUnderflowException e) {
-            throw new BadCipherTextException("Please provide valid cipher text", e);
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, data, 0, IV_LENGTH_BYTE));
+            cipher.updateAAD(header);
+            return cipher.doFinal(data, IV_LENGTH_BYTE, data.length - IV_LENGTH_BYTE);
         } catch (BadPaddingException | IllegalBlockSizeException e) {
-            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong password", e);
+            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);
         } catch (GeneralSecurityException e) {
             throw new BadCipherConfigurationException(e);
         }
@@ -134,29 +112,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
             throws NoSuchAlgorithmException, InvalidKeySpecException {
         SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
         // PBE = Password-based Encryption
-        KeySpec spec = new PBEKeySpec(password, salt, 65536, keyLength);
+        KeySpec spec = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS, keyLength);
         return new SecretKeySpec(factory.generateSecret(spec).getEncoded(), "AES");
-    }
-
-    /**
-     * Creates a Cipher object for encryption or decryption using the specified parameters.
-     *
-     * @param password          The password from which the AES key is derived.
-     * @param salt              The salt used for key derivation.
-     * @param iv                The initialization vector (IV) used for encryption or decryption.
-     * @param mode              The mode of operation for the cipher: Cipher.ENCRYPT_MODE or Cipher.DECRYPT_MODE.
-     * @param encryptionMode    The encryption mode to be used. See {@link EncryptionMode} for available modes.
-     * @param keyLength         The desired length of the AES key.
-     * @return The created Cipher object.
-     *
-     */
-    public static Cipher createCipher(
-            Password password, byte[] salt, byte[] iv, int mode, EncryptionMode encryptionMode, int keyLength)
-            throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,
-                    InvalidAlgorithmParameterException, InvalidKeySpecException {
-        Key key = AesUtil.getAESKeyFromPassword(password.getValue().toCharArray(), salt, keyLength);
-        Cipher cipher = Cipher.getInstance(encryptionMode.getAlgorithm());
-        cipher.init(mode, key, encryptionMode.getAlgorithmParameterSpec(iv));
-        return cipher;
     }
 }

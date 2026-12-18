@@ -3,7 +3,6 @@ package io.github.avec112.security.crypto.hybrid;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.github.avec112.security.crypto.aes.AesKeySize;
-import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -17,20 +16,20 @@ import lombok.Getter;
 @AllArgsConstructor
 public class HybridEncryptionResult {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String VERSION = "1.0";
+
+    /** Decides the algorithms and the layout of the data. 1.0 was used by version 0.9.0. */
+    static final String VERSION = "2.0";
 
     private final String version;
     private final CipherText cipherText;
     private final String encryptedKey;
-    private final EncryptionMode aesEncryptionMode;
     private final AesKeySize aesKeySize;
 
     /**
      * Creates a new HybridEncryptionResult with the current version.
      */
-    public HybridEncryptionResult(
-            CipherText cipherText, String encryptedKey, EncryptionMode aesEncryptionMode, AesKeySize aesKeySize) {
-        this(VERSION, cipherText, encryptedKey, aesEncryptionMode, aesKeySize);
+    public HybridEncryptionResult(CipherText cipherText, String encryptedKey, AesKeySize aesKeySize) {
+        this(VERSION, cipherText, encryptedKey, aesKeySize);
     }
 
     /**
@@ -59,6 +58,6 @@ public class HybridEncryptionResult {
      * @return a string in the format "MODE@KEY_SIZE-bit" (e.g., "GCM@256-bit")
      */
     public String describe() {
-        return String.format("%s@%d-bit", aesEncryptionMode, aesKeySize.getKeySize());
+        return String.format("GCM@%d-bit", aesKeySize.getKeySize());
     }
 }

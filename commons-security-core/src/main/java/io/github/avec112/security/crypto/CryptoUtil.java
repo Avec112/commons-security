@@ -130,35 +130,6 @@ public class CryptoUtil {
         return EciesCipher.decrypt(cipherText, privateKey);
     }
 
-    /**
-     * Encrypts plaintext using ECIES (Elliptic Curve Integrated Encryption Scheme).
-     * ECIES is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption.
-     *
-     * @param plainText the plaintext to encrypt
-     * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
-     * @return the encrypted ciphertext bytes
-     * @throws GeneralSecurityException if an error occurs during encryption
-     * @deprecated use {@link #eciesEncrypt(PlainText, PublicKey)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static byte[] eciesEncrypt(String plainText, PublicKey publicKey) throws GeneralSecurityException {
-        return EciesCipher.encrypt(plainText, publicKey);
-    }
-
-    /**
-     * Decrypts ECIES ciphertext using the recipient's private key.
-     *
-     * @param ciphertext the encrypted data
-     * @param privateKey the recipient's EC private key
-     * @return the decrypted plaintext string
-     * @throws GeneralSecurityException if an error occurs during decryption
-     * @deprecated use {@link #eciesDecrypt(CipherText, PrivateKey)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static String eciesDecrypt(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
-        return EciesCipher.decrypt(ciphertext, privateKey);
-    }
-
     // ========== Shamir's Secret Sharing Methods ==========
 
     /**
@@ -322,8 +293,7 @@ public class CryptoUtil {
     }
 
     /**
-     * Decrypts data encrypted using hybrid encryption. Data encrypted with AES-CTR is rejected, see
-     * {@link HybridCipher#allowCtrDecryption()}.
+     * Decrypts data encrypted using hybrid encryption.
      *
      * @param result     the HybridEncryptionResult containing the encrypted data and metadata
      * @param privateKey the private key to use for decrypting the symmetric key

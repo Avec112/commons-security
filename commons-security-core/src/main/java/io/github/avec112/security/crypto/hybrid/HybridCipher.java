@@ -2,9 +2,7 @@ package io.github.avec112.security.crypto.hybrid;
 
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.aes.AesUtil;
-import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
-import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
@@ -15,13 +13,18 @@ import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
 import io.github.avec112.security.crypto.validate.Validate;
+import io.github.avec112.security.encoding.EncodingUtil;
+import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * Hybrid encryption. The data is encrypted with AES-GCM, using a key derived from a random password. The password is
- * encrypted with RSA-OAEP-SHA256.
+ * Hybrid encryption. The data is encrypted with AES-GCM and a random key. The key is encrypted with RSA-OAEP-SHA256.
+ *
+ * <p>The version and key size in the result are authenticated, so they cannot be altered unnoticed.</p>
  *
  * <p>Instances are immutable and only hold settings, so they can be reused and shared between threads.</p>
  *
@@ -33,17 +36,12 @@ import org.apache.commons.lang3.StringUtils;
  */
 public final class HybridCipher {
 
-    /** 256 bits of entropy, so the password is never weaker than the strongest AES key. */
-    private static final int RANDOM_PASSWORD_BYTES = 32;
-
-    private static final HybridCipher DEFAULTS = new HybridCipher(AesKeySize.BIT_256, false);
+    private static final HybridCipher DEFAULTS = new HybridCipher(AesKeySize.BIT_256);
 
     private final AesKeySize aesKeySize;
-    private final boolean ctrDecryptionAllowed;
 
-    private HybridCipher(AesKeySize aesKeySize, boolean ctrDecryptionAllowed) {
+    private HybridCipher(AesKeySize aesKeySize) {
         this.aesKeySize = aesKeySize;
-        this.ctrDecryptionAllowed = ctrDecryptionAllowed;
     }
 
     /**
@@ -63,20 +61,7 @@ public final class HybridCipher {
      */
     public HybridCipher withKeySize(AesKeySize aesKeySize) {
         Validate.nonNull(aesKeySize, "aesKeySize");
-        return new HybridCipher(aesKeySize, ctrDecryptionAllowed);
-    }
-
-    /**
-     * Returns a copy that also decrypts data encrypted with AES-CTR.
-     *
-     * <p><b>Warning:</b> CTR does not detect altered data. The mode in a {@link HybridEncryptionResult} is not
-     * protected either, so an attacker can relabel GCM data as CTR and alter it unnoticed. Only use this for existing
-     * CTR data from a source you trust.</p>
-     *
-     * @return a new cipher
-     */
-    public HybridCipher allowCtrDecryption() {
-        return new HybridCipher(aesKeySize, true);
+        return new HybridCipher(aesKeySize);
     }
 
     /**
@@ -93,11 +78,15 @@ public final class HybridCipher {
         Validate.nonNull(plainText, MissingPlainTextException::new);
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
 
-        String randomPassword = RandomUtil.randomString(RANDOM_PASSWORD_BYTES);
-        CipherText encryptedKey = new RsaCipher().encrypt(new PlainText(randomPassword), publicKey);
-        CipherText cipherText = AesUtil.encrypt(plainText, new Password(randomPassword), aesKeySize);
+        byte[] key = RandomUtil.randomBytes(aesKeySize.getKeySize() / Byte.SIZE);
+        CipherText encryptedKey = new RsaCipher().encrypt(new PlainText(EncodingUtil.base64Encode(key)), publicKey);
+        byte[] encrypted = AesUtil.encrypt(
+                plainText.getValue().getBytes(StandardCharsets.UTF_8),
+                new SecretKeySpec(key, "AES"),
+                header(aesKeySize));
 
-        return new HybridEncryptionResult(cipherText, encryptedKey.getValue(), EncryptionMode.GCM, aesKeySize);
+        return new HybridEncryptionResult(
+                new CipherText(EncodingUtil.base64Encode(encrypted)), encryptedKey.getValue(), aesKeySize);
     }
 
     /**
@@ -106,8 +95,8 @@ public final class HybridCipher {
      * @param result     the encrypted data
      * @param privateKey the RSA private key of the recipient
      * @return the decrypted text
-     * @throws BadCipherTextException if the data is incomplete or altered, the key is wrong, or the data uses CTR
-     *     without {@link #allowCtrDecryption()}
+     * @throws BadCipherTextException if the data is incomplete or altered, has an unknown version, or the key is
+     *     wrong
      * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      */
     public PlainText decrypt(HybridEncryptionResult result, PrivateKey privateKey)
@@ -115,17 +104,31 @@ public final class HybridCipher {
         Validate.nonNull(result, "result");
         Validate.nonNull(privateKey, MissingPrivateKeyException::new);
         requireComplete(result);
-        if (result.getAesEncryptionMode() != EncryptionMode.GCM && !ctrDecryptionAllowed) {
-            throw new BadCipherTextException("Data encrypted with " + result.getAesEncryptionMode()
-                    + " is rejected because alterations cannot be detected. Use allowCtrDecryption() to accept it.");
+        if (!HybridEncryptionResult.VERSION.equals(result.getVersion())) {
+            throw new BadCipherTextException("Unknown version of the encrypted data: " + result.getVersion());
         }
 
-        PlainText password = new RsaCipher().decrypt(new CipherText(result.getEncryptedKey()), privateKey);
-        return AesUtil.decrypt(
-                result.getCipherText(),
-                new Password(password.getValue()),
-                result.getAesEncryptionMode(),
-                result.getAesKeySize());
+        SecretKey key = decryptKey(result, privateKey);
+        byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
+        byte[] decrypted = AesUtil.decrypt(data, key, header(result.getAesKeySize()));
+        return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
+    }
+
+    private static SecretKey decryptKey(HybridEncryptionResult result, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        String encoded = new RsaCipher()
+                .decrypt(new CipherText(result.getEncryptedKey()), privateKey)
+                .getValue();
+        byte[] key = StringUtils.isBlank(encoded) ? new byte[0] : EncodingUtil.base64Decode(encoded);
+        if (key.length * Byte.SIZE != result.getAesKeySize().getKeySize()) {
+            throw new BadCipherTextException("The encrypted key does not match the key size");
+        }
+        return new SecretKeySpec(key, "AES");
+    }
+
+    private static byte[] header(AesKeySize keySize) {
+        String header = "hybrid." + HybridEncryptionResult.VERSION + "." + keySize.getKeySize();
+        return header.getBytes(StandardCharsets.US_ASCII);
     }
 
     /** A result read from JSON may lack any of the fields. */
@@ -133,7 +136,6 @@ public final class HybridCipher {
         if (result.getCipherText() == null
                 || StringUtils.isBlank(result.getCipherText().getValue())
                 || StringUtils.isBlank(result.getEncryptedKey())
-                || result.getAesEncryptionMode() == null
                 || result.getAesKeySize() == null) {
             throw new BadCipherTextException("The encrypted data is incomplete");
         }

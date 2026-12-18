@@ -3,10 +3,7 @@ package io.github.avec112.security.crypto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.github.avec112.security.crypto.aes.AesDecryptor;
-import io.github.avec112.security.crypto.aes.AesEncryptor;
-import io.github.avec112.security.crypto.aes.AesKeySize;
-import io.github.avec112.security.crypto.aes.EncryptionMode;
+import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.digest.DigestUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
@@ -39,10 +36,10 @@ import org.junit.jupiter.params.provider.EnumSource;
  * <h2>Test coverage</h2>
  * <ul>
  *     <li><b>AES encryption/decryption</b> – Ensures round-trip consistency,
- *         verifies known ciphertexts, and validates proper exception handling
+ *         and validates proper exception handling
  *         on incorrect passwords.</li>
  *     <li><b>AES interoperability</b> – Confirms {@link CryptoUtil} and
- *         {@link AesEncryptor}/{@link AesDecryptor}
+ *         {@link AesCipher}
  *         produce compatible results.</li>
  *     <li><b>RSA encryption/decryption</b> – Tests all {@link RsaKeySize}
  *         variants and validates bidirectional interoperability between
@@ -82,18 +79,6 @@ class CryptoUtilFacadeTest {
     }
 
     @Test
-    void aesDecrypt() throws Exception {
-        final PlainText plainTextExpected = new PlainText("TEst");
-        final Password password = new Password("Password");
-        final CipherText cipherText =
-                new CipherText("lZu3cheVaQPY0qqLnsui8dytHNDC6fY9nt12yWHBCZFdwOl+zOZchXmUXC71b7uq");
-
-        final PlainText plainText = CryptoUtil.aesDecrypt(cipherText, password);
-
-        assertEquals(plainTextExpected, plainText);
-    }
-
-    @Test
     void aesDecryptWithWrongPassword_shouldFail() throws Exception {
         final PlainText plainTextExpected = new PlainText("Sensitive data");
         final Password correctPassword = new Password("CorrectPassword");
@@ -117,25 +102,15 @@ class CryptoUtilFacadeTest {
     }
 
     @Test
-    void compareAesEncryptorWithCryptoUtils() throws Exception {
+    void compareAesCipherWithCryptoUtils() throws Exception {
         final PlainText expected = new PlainText("Sensitive comparison test");
         final Password password = new Password("StrongPassword123!");
 
-        final AesEncryptor encryptor = AesEncryptor.withPasswordAndText(password, expected)
-                .withMode(EncryptionMode.GCM)
-                .withKeySize(AesKeySize.BIT_256);
-
-        final CipherText directCipher = encryptor.encrypt();
+        final CipherText directCipher = AesCipher.withDefaults().encrypt(expected, password);
         final CipherText utilCipher = CryptoUtil.aesEncrypt(expected, password);
 
-        final PlainText decryptedFromDirect = CryptoUtil.aesDecrypt(directCipher, password);
-        final PlainText decryptedFromUtils = AesDecryptor.withPasswordAndCipherText(password, utilCipher)
-                .withMode(EncryptionMode.GCM)
-                .withKeySize(AesKeySize.BIT_256)
-                .decrypt();
-
-        assertEquals(expected, decryptedFromDirect);
-        assertEquals(expected, decryptedFromUtils);
+        assertEquals(expected, CryptoUtil.aesDecrypt(directCipher, password));
+        assertEquals(expected, AesCipher.withDefaults().decrypt(utilCipher, password));
     }
 
     @ParameterizedTest
@@ -402,7 +377,6 @@ class CryptoUtilFacadeTest {
         assertThat(result).isNotNull();
         assertThat(result.getCipherText()).isNotNull();
         assertThat(result.getEncryptedKey()).isNotNull().isNotEmpty();
-        assertThat(result.getAesEncryptionMode()).isNotNull();
         assertThat(result.getAesKeySize()).isNotNull();
     }
 

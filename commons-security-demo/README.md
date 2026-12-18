@@ -47,7 +47,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 Example output:
 
 ```
-Encrypted: v1.256.kwr5lAaFpoDpi6srgyGs7z4nArPu1ZDhwLx/GWYwXosQjp4rGB4iznqjTJgQoQw8TZJDQ7c=
+Encrypted: v1.256.Q4F1mtD/tDnd88K0NpocRV+nLE3a6Ipz2bnounaTtXty4KFgCq2ENyyA3SJFSDr9ABAz6Yc=
 ```
 
 ---

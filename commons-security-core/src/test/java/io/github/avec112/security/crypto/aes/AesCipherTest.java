@@ -15,6 +15,7 @@ import io.github.avec112.security.encoding.EncodingUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AesCipherTest {
 
@@ -31,31 +32,13 @@ class AesCipherTest {
         assertThat(cipher.decrypt(cipherText, PASSWORD)).isEqualTo(PLAIN_TEXT);
     }
 
-    @ParameterizedTest
-    @EnumSource(AesKeySize.class)
-    void readsDataWithoutHeader(AesKeySize keySize) throws Exception {
-        CipherText cipherText = encryptWithoutHeader(keySize);
-
-        PlainText decrypted = AesCipher.withDefaults().withKeySize(keySize).decrypt(cipherText, PASSWORD);
-
-        assertThat(decrypted).isEqualTo(PLAIN_TEXT);
-    }
-
-    @Test
-    void defaultKeySizeIs256Bit() throws Exception {
-        PlainText decrypted = AesCipher.withDefaults().decrypt(encryptWithoutHeader(AesKeySize.BIT_256), PASSWORD);
-
-        assertThat(decrypted).isEqualTo(PLAIN_TEXT);
-    }
-
     @Test
     void withKeySizeDoesNotChangeTheOriginal() throws Exception {
         AesCipher original = AesCipher.withDefaults();
 
         original.withKeySize(AesKeySize.BIT_128);
 
-        assertThat(original.decrypt(encryptWithoutHeader(AesKeySize.BIT_256), PASSWORD))
-                .isEqualTo(PLAIN_TEXT);
+        assertThat(original.encrypt(PLAIN_TEXT, PASSWORD).getValue()).startsWith("v1.256.");
     }
 
     @Test
@@ -66,9 +49,10 @@ class AesCipherTest {
         assertThrows(BadCipherTextException.class, () -> cipher.decrypt(cipherText, new Password("wrong")));
     }
 
-    @Test
-    void tooShortCipherTextIsReportedAsBadCipherText() {
-        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(new byte[10]));
+    @ParameterizedTest
+    @ValueSource(ints = {10, 16, 28, 43})
+    void tooShortCipherTextIsReportedAsBadCipherText(int length) {
+        CipherText cipherText = new CipherText("v1.256." + EncodingUtil.base64Encode(new byte[length]));
 
         assertThrows(
                 BadCipherTextException.class, () -> AesCipher.withDefaults().decrypt(cipherText, PASSWORD));
@@ -88,9 +72,5 @@ class AesCipherTest {
         assertThrows(NullPointerException.class, () -> cipher.decrypt(cipherText, null));
         assertThrows(IllegalArgumentException.class, () -> cipher.decrypt(cipherText, new Password(" ")));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
-    }
-
-    private static CipherText encryptWithoutHeader(AesKeySize keySize) throws Exception {
-        return AesUtil.encrypt(PLAIN_TEXT, PASSWORD, keySize);
     }
 }

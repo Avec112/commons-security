@@ -424,4 +424,15 @@ class SignatureUtilTest extends BouncyCastleProviderInitializer {
         verifier.update(data);
         assertTrue(verifier.verify(signatureBytes));
     }
+
+    @Test
+    void ecdsaRejectsAnotherHashThanTheOneForTheCurve() throws Exception {
+        KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP384R1);
+        byte[] data = "Curve specific hash".getBytes(StandardCharsets.UTF_8);
+        Signature signer = Signature.getInstance("SHA256withECDSA");
+        signer.initSign(keyPair.getPrivate());
+        signer.update(data);
+
+        assertFalse(SignatureUtil.verifyEcdsa(signer.sign(), data, keyPair.getPublic()));
+    }
 }
