@@ -536,29 +536,29 @@ class CryptoUtilFacadeTest {
 
     @Test
     void eciesEncryptAndDecrypt() throws Exception {
-        final String plainTextExpected = "ECIES facade test message";
+        final PlainText plainTextExpected = new PlainText("ECIES facade test message");
         final KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP256R1);
 
-        final byte[] ciphertext = CryptoUtil.eciesEncrypt(plainTextExpected, keyPair.getPublic());
-        final String decrypted = CryptoUtil.eciesDecrypt(ciphertext, keyPair.getPrivate());
+        final CipherText ciphertext = CryptoUtil.eciesEncrypt(plainTextExpected, keyPair.getPublic());
+        final PlainText decrypted = CryptoUtil.eciesDecrypt(ciphertext, keyPair.getPrivate());
 
         assertEquals(plainTextExpected, decrypted);
     }
 
     @Test
     void compareEciesCipherWithCryptoUtils() throws Exception {
-        final String expected = "ECIES interoperability test";
+        final PlainText expected = new PlainText("ECIES interoperability test");
         final KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP256R1);
 
         // Encrypt directly with EciesCipher
-        final byte[] directCipher = EciesCipher.encrypt(expected, keyPair.getPublic());
+        final CipherText directCipher = EciesCipher.encrypt(expected, keyPair.getPublic());
 
         // Encrypt via CryptoUtil
-        final byte[] utilCipher = CryptoUtil.eciesEncrypt(expected, keyPair.getPublic());
+        final CipherText utilCipher = CryptoUtil.eciesEncrypt(expected, keyPair.getPublic());
 
         // Cross-decrypt both
-        final String decryptedFromDirect = CryptoUtil.eciesDecrypt(directCipher, keyPair.getPrivate());
-        final String decryptedFromUtils = EciesCipher.decrypt(utilCipher, keyPair.getPrivate());
+        final PlainText decryptedFromDirect = CryptoUtil.eciesDecrypt(directCipher, keyPair.getPrivate());
+        final PlainText decryptedFromUtils = EciesCipher.decrypt(utilCipher, keyPair.getPrivate());
 
         assertEquals(
                 expected,

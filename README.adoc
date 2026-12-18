@@ -227,10 +227,10 @@ ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption schem
 KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
 // Encrypt
-byte[] ciphertext = CryptoUtil.eciesEncrypt("Secret message", keyPair.getPublic());
+CipherText cipherText = CryptoUtil.eciesEncrypt(new PlainText("Secret message"), keyPair.getPublic());
 
 // Decrypt
-String plaintext = CryptoUtil.eciesDecrypt(ciphertext, keyPair.getPrivate());
+PlainText plainText = CryptoUtil.eciesDecrypt(cipherText, keyPair.getPrivate());
 ----
 
 [source,java]
@@ -238,9 +238,11 @@ String plaintext = CryptoUtil.eciesDecrypt(ciphertext, keyPair.getPrivate());
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
-byte[] ciphertext = EciesCipher.encrypt("Secret message", keyPair.getPublic());
-String plaintext = EciesCipher.decrypt(ciphertext, keyPair.getPrivate());
+CipherText cipherText = EciesCipher.encrypt(new PlainText("Secret message"), keyPair.getPublic());
+PlainText plainText = EciesCipher.decrypt(cipherText, keyPair.getPrivate());
 ----
+
+NOTE: From `0.10.0`, ECIES uses `PlainText` and `CipherText` like the other ciphers. The methods taking `String` and returning `byte[]` are deprecated. Their data can be read by wrapping it: `new CipherText(EncodingUtil.base64Encode(bytes))`.
 
 TIP: ECIES provides built-in integrity protection (MAC) and uses smaller keys than RSA for the same security level.
 
@@ -869,7 +871,7 @@ byte[] decrypted = EciesCipher.decryptToBytes(encrypted, encryptionKeys.getPriva
 String version = CryptoUtil.getVersion();
 ----
 
-NOTE: Blank text is rejected with an exception by AES, RSA and hybrid encryption, digests, signatures and password encoding.
+NOTE: Blank text is rejected with an exception by AES, RSA, ECIES and hybrid encryption, digests, signatures and password encoding.
 
 NOTE: Other public classes, such as `AesUtil` and `Validate`, are internal helpers. They may change without notice.
 

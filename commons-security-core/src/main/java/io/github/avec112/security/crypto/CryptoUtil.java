@@ -104,6 +104,34 @@ public class CryptoUtil {
     // ECIES Encryption (ECC-based)
 
     /**
+     * Encrypts plain text using ECIES (Elliptic Curve Integrated Encryption Scheme).
+     * ECIES is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption.
+     *
+     * @param plainText the plain text to encrypt
+     * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     */
+    public static CipherText eciesEncrypt(PlainText plainText, PublicKey publicKey)
+            throws BadCipherConfigurationException {
+        return EciesCipher.encrypt(plainText, publicKey);
+    }
+
+    /**
+     * Decrypts ECIES cipher text using the recipient's private key.
+     *
+     * @param cipherText the encrypted data
+     * @param privateKey the recipient's EC private key
+     * @return the decrypted plain text
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or the key is wrong
+     */
+    public static PlainText eciesDecrypt(CipherText cipherText, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return EciesCipher.decrypt(cipherText, privateKey);
+    }
+
+    /**
      * Encrypts plaintext using ECIES (Elliptic Curve Integrated Encryption Scheme).
      * ECIES is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption.
      *
@@ -111,7 +139,9 @@ public class CryptoUtil {
      * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
      * @return the encrypted ciphertext bytes
      * @throws GeneralSecurityException if an error occurs during encryption
+     * @deprecated use {@link #eciesEncrypt(PlainText, PublicKey)}
      */
+    @Deprecated(since = "0.10.0")
     public static byte[] eciesEncrypt(String plainText, PublicKey publicKey) throws GeneralSecurityException {
         return EciesCipher.encrypt(plainText, publicKey);
     }
@@ -123,7 +153,9 @@ public class CryptoUtil {
      * @param privateKey the recipient's EC private key
      * @return the decrypted plaintext string
      * @throws GeneralSecurityException if an error occurs during decryption
+     * @deprecated use {@link #eciesDecrypt(CipherText, PrivateKey)}
      */
+    @Deprecated(since = "0.10.0")
     public static String eciesDecrypt(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
         return EciesCipher.decrypt(ciphertext, privateKey);
     }

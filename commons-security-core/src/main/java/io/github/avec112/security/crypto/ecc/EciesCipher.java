@@ -1,6 +1,18 @@
 package io.github.avec112.security.crypto.ecc;
 
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
+import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.crypto.error.BlankCipherTextException;
+import io.github.avec112.security.crypto.error.BlankPlainTextException;
+import io.github.avec112.security.crypto.error.MissingCipherTextException;
+import io.github.avec112.security.crypto.error.MissingPlainTextException;
+import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
+import io.github.avec112.security.crypto.error.MissingPublicKeyException;
+import io.github.avec112.security.crypto.validate.Validate;
+import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.Key;
@@ -35,14 +47,10 @@ import org.bouncycastle.jce.spec.IESParameterSpec;
  *
  * <p><b>Example usage:</b></p>
  * <pre>{@code
- * KeyPair keyPair = EccKeyUtils.generateSecp256r1KeyPair();
+ * KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
  *
- * // Encrypt
- * String plaintext = "Secret message";
- * byte[] ciphertext = EciesCipher.encrypt(plaintext, keyPair.getPublic());
- *
- * // Decrypt
- * String decrypted = EciesCipher.decrypt(ciphertext, keyPair.getPrivate());
+ * CipherText cipherText = EciesCipher.encrypt(new PlainText("Secret message"), keyPair.getPublic());
+ * PlainText plainText = EciesCipher.decrypt(cipherText, keyPair.getPrivate());
  * }</pre>
  */
 public class EciesCipher extends BouncyCastleProviderInitializer {
@@ -59,6 +67,58 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
     private EciesCipher() {}
 
     /**
+     * Encrypts plain text using ECIES with the recipient's public key.
+     *
+     * @param plainText the text to encrypt, cannot be blank
+     * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
+     * @return the encrypted data, Base64 encoded
+     * @throws BadCipherConfigurationException if encryption fails, for example because the key is not an EC key
+     */
+    public static CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
+        Validate.nonNull(plainText, MissingPlainTextException::new);
+        Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
+        Validate.nonNull(publicKey, MissingPublicKeyException::new);
+
+        try {
+            byte[] encrypted = encrypt(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);
+            return new CipherText(EncodingUtil.base64Encode(encrypted));
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            throw new BadCipherConfigurationException("ECIES encryption failed", e);
+        }
+    }
+
+    /**
+     * Decrypts ECIES cipher text using the recipient's private key.
+     *
+     * @param cipherText the encrypted data, Base64 encoded
+     * @param privateKey the recipient's EC private key
+     * @return the decrypted text
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or the key is wrong
+     */
+    public static PlainText decrypt(CipherText cipherText, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        Validate.nonNull(cipherText, MissingCipherTextException::new);
+        Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
+        Validate.nonNull(privateKey, MissingPrivateKeyException::new);
+
+        Cipher cipher;
+        try {
+            cipher = initCipher(Cipher.DECRYPT_MODE, requireEcKey(privateKey));
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            throw new BadCipherConfigurationException("ECIES cipher configuration failed", e);
+        }
+
+        try {
+            byte[] decrypted = cipher.doFinal(EncodingUtil.base64Decode(cipherText.getValue()));
+            return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
+        } catch (GeneralSecurityException | RuntimeException e) {
+            // BouncyCastle throws unchecked exceptions for some kinds of malformed data
+            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);
+        }
+    }
+
+    /**
      * Encrypts a plaintext string using ECIES with the recipient's public key.
      *
      * @param plaintext the text to encrypt
@@ -66,7 +126,9 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @return the encrypted ciphertext bytes
      * @throws GeneralSecurityException if encryption fails
      * @throws IllegalArgumentException if plaintext is null or publicKey is null
+     * @deprecated use {@link #encrypt(PlainText, PublicKey)}
      */
+    @Deprecated(since = "0.10.0")
     public static byte[] encrypt(String plaintext, PublicKey publicKey) throws GeneralSecurityException {
         Objects.requireNonNull(plaintext, "plaintext cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
@@ -102,7 +164,9 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @return the decrypted plaintext string
      * @throws GeneralSecurityException if decryption fails
      * @throws IllegalArgumentException if ciphertext or privateKey is null
+     * @deprecated use {@link #decrypt(CipherText, PrivateKey)}
      */
+    @Deprecated(since = "0.10.0")
     public static String decrypt(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(ciphertext, "ciphertext cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
@@ -124,19 +188,26 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(ciphertext, "ciphertext cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
+        return processCipher(Cipher.DECRYPT_MODE, requireEcKey(privateKey), ciphertext);
+    }
+
+    private static PrivateKey requireEcKey(PrivateKey privateKey) {
         if (!(privateKey instanceof ECPrivateKey)) {
             throw new IllegalArgumentException("Private key must be an EC key");
         }
-
-        return processCipher(Cipher.DECRYPT_MODE, privateKey, ciphertext);
+        return privateKey;
     }
 
     private static byte[] processCipher(int cipherMode, Key key, byte[] input) throws GeneralSecurityException {
+        return initCipher(cipherMode, key).doFinal(input);
+    }
+
+    private static Cipher initCipher(int cipherMode, Key key) throws GeneralSecurityException {
         IESParameterSpec params =
                 new IESParameterSpec(DEFAULT_DERIVATION, DEFAULT_ENCODING, MAC_KEY_SIZE, CIPHER_KEY_SIZE, null);
 
         Cipher cipher = Cipher.getInstance(ALGORITHM);
         cipher.init(cipherMode, key, params);
-        return cipher.doFinal(input);
+        return cipher;
     }
 }

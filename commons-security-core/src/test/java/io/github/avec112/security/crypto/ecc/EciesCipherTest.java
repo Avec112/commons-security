@@ -3,15 +3,29 @@ package io.github.avec112.security.crypto.ecc;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.crypto.error.BlankCipherTextException;
+import io.github.avec112.security.crypto.error.BlankPlainTextException;
+import io.github.avec112.security.crypto.error.MissingCipherTextException;
+import io.github.avec112.security.crypto.error.MissingPlainTextException;
+import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
+import io.github.avec112.security.crypto.error.MissingPublicKeyException;
+import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests for ECIES encryption and decryption.
  */
+@SuppressWarnings("deprecation") // the String methods must keep working until they are removed
 class EciesCipherTest {
 
     private KeyPair keyPair256;
@@ -144,7 +158,7 @@ class EciesCipherTest {
     @Test
     void testDecryptWithNullCiphertext() {
         assertThrows(NullPointerException.class, () -> {
-            EciesCipher.decrypt(null, keyPair256.getPrivate());
+            EciesCipher.decrypt((byte[]) null, keyPair256.getPrivate());
         });
     }
 
@@ -155,5 +169,68 @@ class EciesCipherTest {
         assertThrows(NullPointerException.class, () -> {
             EciesCipher.decrypt(ciphertext, null);
         });
+    }
+
+    @Test
+    void plainTextRoundTrip() throws Exception {
+        PlainText expected = new PlainText(testPlaintext);
+
+        CipherText cipherText = EciesCipher.encrypt(expected, keyPair256.getPublic());
+
+        assertEquals(expected, EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
+    }
+
+    @Test
+    void cipherTextIsTheBase64EncodedBytes() throws Exception {
+        byte[] bytes = EciesCipher.encrypt(testPlaintext, keyPair256.getPublic());
+        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(bytes));
+
+        assertEquals(new PlainText(testPlaintext), EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
+    }
+
+    @Test
+    void wrongKeyIsReportedAsBadCipherText() throws Exception {
+        CipherText cipherText = EciesCipher.encrypt(new PlainText(testPlaintext), keyPair256.getPublic());
+        KeyPair other = KeyGeneratorUtil.generateSecp256r1KeyPair();
+
+        assertThrows(BadCipherTextException.class, () -> EciesCipher.decrypt(cipherText, other.getPrivate()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 64, 65, 70, 100})
+    void invalidCipherTextIsReportedAsBadCipherText(int length) {
+        CipherText cipherText = new CipherText(EncodingUtil.base64Encode(new byte[length]));
+
+        assertThrows(BadCipherTextException.class, () -> EciesCipher.decrypt(cipherText, keyPair256.getPrivate()));
+    }
+
+    @Test
+    void keyOfWrongTypeIsReportedAsBadConfiguration() throws Exception {
+        KeyPair rsa = KeyGeneratorUtil.generateRsaKeyPair2048();
+        CipherText cipherText = EciesCipher.encrypt(new PlainText(testPlaintext), keyPair256.getPublic());
+
+        assertThrows(
+                BadCipherConfigurationException.class,
+                () -> EciesCipher.encrypt(new PlainText(testPlaintext), rsa.getPublic()));
+        assertThrows(BadCipherConfigurationException.class, () -> EciesCipher.decrypt(cipherText, rsa.getPrivate()));
+    }
+
+    @Test
+    void missingOrBlankArgumentsAreRejected() {
+        PlainText plainText = new PlainText(testPlaintext);
+        CipherText cipherText = new CipherText("abc");
+
+        assertThrows(
+                MissingPlainTextException.class, () -> EciesCipher.encrypt((PlainText) null, keyPair256.getPublic()));
+        assertThrows(
+                BlankPlainTextException.class, () -> EciesCipher.encrypt(new PlainText(" "), keyPair256.getPublic()));
+        assertThrows(MissingPublicKeyException.class, () -> EciesCipher.encrypt(plainText, null));
+        assertThrows(
+                MissingCipherTextException.class,
+                () -> EciesCipher.decrypt((CipherText) null, keyPair256.getPrivate()));
+        assertThrows(
+                BlankCipherTextException.class,
+                () -> EciesCipher.decrypt(new CipherText(" "), keyPair256.getPrivate()));
+        assertThrows(MissingPrivateKeyException.class, () -> EciesCipher.decrypt(cipherText, null));
     }
 }
