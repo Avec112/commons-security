@@ -325,6 +325,33 @@ The format is `v1.key.<data>`, where the data is the Base64 encoded IV and encry
 
 NOTE: The IV is random, so do not use the same key for more than about four billion (2^32^) encryptions.
 
+=== Large Files and Streams
+
+`AesCipher` can encrypt streams of any length without keeping the data in memory, with a password or an AES key.
+
+[source,java]
+.Encrypt and decrypt a file as a stream
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+AesCipher cipher = AesCipher.withDefaults();
+
+try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
+        OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
+    cipher.encrypt(in, out, key);
+}
+
+try (InputStream in = Files.newInputStream(Path.of("backup.zip.enc"));
+        OutputStream out = Files.newOutputStream(Path.of("restored.zip"))) {
+    cipher.decrypt(in, out, key);
+}
+----
+
+WARNING: The data is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded.
+
+The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Streams have their own format, which the methods for `byte[]` cannot read, and the other way around.
+
+TIP: To encrypt a large file for the owner of a public key, generate an AES key for the file. Encrypt the file with the key, and the bytes of the key with `HybridCipher` or `EciesCipher`.
+
 === Associated Data
 
 Encrypted data can be bound to a context, such as a user id or a file name. Then it cannot be moved to another context without being detected. The associated data is neither encrypted nor stored. Decryption gives `BadCipherTextException` unless the same value is given.
@@ -943,7 +970,7 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-`AesCipher`, `HybridCipher`, `EciesCipher` and `SignatureUtil` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. Unlike text, the data can be empty.
+`AesCipher`, `HybridCipher`, `EciesCipher` and `SignatureUtil` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty.
 
 [source,java]
 .Sign and encrypt binary data

@@ -5,7 +5,6 @@ import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ArgGroup;
@@ -70,13 +69,13 @@ public class AesEncryptCommand implements Callable<Integer> {
                 .withKeySize(AesKeySize.getKeySize(keySize))
                 .withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
-            OutputFile.requireNew(out);
-            byte[] data = Files.readAllBytes(input.file);
-            Files.write(
-                    out,
-                    secret.isKey()
-                            ? aesCipher.encrypt(data, secret.loadKey())
-                            : aesCipher.encrypt(data, secret.toPassword()));
+            OutputFile.create(out, input.file, (source, target) -> {
+                if (secret.isKey()) {
+                    aesCipher.encrypt(source, target, secret.loadKey());
+                } else {
+                    aesCipher.encrypt(source, target, secret.toPassword());
+                }
+            });
             spec.commandLine().getOut().println("Encrypted file: " + out);
             return 0;
         }

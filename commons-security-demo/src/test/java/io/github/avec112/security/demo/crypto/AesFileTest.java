@@ -39,6 +39,17 @@ class AesFileTest {
     }
 
     @Test
+    void leavesNoFileWhenDecryptionFails() throws Exception {
+        Path encrypted = Files.write(directory.resolve("encrypted.bin"), DATA);
+        Path decrypted = directory.resolve("decrypted.bin");
+
+        CliResult result = run("aes-decrypt", encrypted, decrypted);
+
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(decrypted).doesNotExist();
+    }
+
+    @Test
     void doesNotOverwriteAnExistingFile() throws Exception {
         Path original = Files.write(directory.resolve("original.bin"), DATA);
 

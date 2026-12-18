@@ -12,13 +12,20 @@ import io.github.avec112.security.crypto.error.MissingKeyException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.util.Arrays;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.ArrayUtils;
+import org.bouncycastle.crypto.digests.SHA256Digest;
+import org.bouncycastle.crypto.generators.HKDFBytesGenerator;
+import org.bouncycastle.crypto.params.HKDFParameters;
 
 /**
  * Encryption with AES-GCM and either a password or an AES key. With a password, the key is derived with PBKDF2.
@@ -30,6 +37,10 @@ import org.apache.commons.lang3.ArrayUtils;
  *
  * <p>With an AES key, the format is {@code v1.key.<data>}, where the data is the IV and encrypted text. In the byte
  * variant, the key size is 0.</p>
+ *
+ * <p>Streams have version 2 of the byte format: the version, the key size (0 with an AES key), a 16 byte salt, and chunks
+ * of 64 KiB, each with a 16 byte tag. The key for the stream is derived from the salt and the password with PBKDF2, or
+ * the AES key with HKDF and HMAC-SHA256.</p>
  *
  * <p>Instances are immutable and only hold settings, so they can be reused and shared between threads.</p>
  *
@@ -44,6 +55,10 @@ public final class AesCipher {
     private static final byte VERSION = 1;
     private static final int BYTES_HEADER_LENGTH = 2; // version and key size
     private static final int SALT_LENGTH_BYTE = 16;
+
+    private static final byte STREAM_VERSION = 2;
+    private static final byte[] STREAM_INFO =
+            ("commons-security AES stream v" + STREAM_VERSION).getBytes(StandardCharsets.US_ASCII);
 
     // Used instead of the key size when the key is given
     private static final String KEY_TEXT_HEADER = "v" + VERSION + ".key.";
@@ -262,6 +277,143 @@ public final class AesCipher {
         }
         byte[] encrypted = Arrays.copyOfRange(data, BYTES_HEADER_LENGTH, data.length);
         return AesUtil.decrypt(encrypted, key, authenticated(KEY_TEXT_HEADER));
+    }
+
+    /**
+     * Encrypts a stream of any length with a password. Only a small part of the data is kept in memory. The
+     * streams are not closed.
+     *
+     * @param in       the data to encrypt
+     * @param out      receives the encrypted data
+     * @param password the password the key is derived from, cannot be blank
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public void encrypt(InputStream in, OutputStream out, Password password)
+            throws IOException, BadCipherConfigurationException {
+        requireStreams(in, out);
+        requirePassword(password);
+
+        byte[] salt = AesUtil.getRandomNonce(SALT_LENGTH_BYTE);
+        byte[] header = streamHeader(keySizeInBytes(aesKeySize), salt);
+        SecretKey streamKey = deriveKey(password, salt, aesKeySize);
+        out.write(header);
+        AesStream.encrypt(in, out, streamKey, ArrayUtils.addAll(header, associatedData));
+    }
+
+    /**
+     * Decrypts a stream created by {@link #encrypt(InputStream, OutputStream, Password)}. The streams are not closed.
+     *
+     * <p>The data is written as it is decrypted. What is written is always genuine, but it may be incomplete. If an
+     * exception is thrown, discard what has been written.</p>
+     *
+     * @param in       the encrypted data
+     * @param out      receives the decrypted data
+     * @param password the password used for encryption
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherTextException if the data is corrupt, altered or incomplete, or the password is wrong
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public void decrypt(InputStream in, OutputStream out, Password password)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        requireStreams(in, out);
+        requirePassword(password);
+
+        byte[] header = readStreamHeader(in);
+        for (AesKeySize keySize : AesKeySize.values()) {
+            if (header[1] == keySizeInBytes(keySize)) {
+                SecretKey streamKey = deriveKey(password, saltOf(header), keySize);
+                AesStream.decrypt(in, out, streamKey, ArrayUtils.addAll(header, associatedData));
+                return;
+            }
+        }
+        throw new BadCipherTextException("Unknown cipher text format");
+    }
+
+    /**
+     * Encrypts a stream of any length with an AES key. Only a small part of the data is kept in memory. The
+     * streams are not closed.
+     *
+     * @param in       the data to encrypt
+     * @param out      receives the encrypted data
+     * @param key      the AES key. Its value must be available, so it cannot be stored in hardware
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public void encrypt(InputStream in, OutputStream out, SecretKey key)
+            throws IOException, BadCipherConfigurationException {
+        requireStreams(in, out);
+        requireAesKey(key);
+
+        byte[] salt = AesUtil.getRandomNonce(SALT_LENGTH_BYTE);
+        byte[] header = streamHeader(KEY_MARKER, salt);
+        SecretKey streamKey = deriveStreamKey(key, salt);
+        out.write(header);
+        AesStream.encrypt(in, out, streamKey, ArrayUtils.addAll(header, associatedData));
+    }
+
+    /**
+     * Decrypts a stream created by {@link #encrypt(InputStream, OutputStream, SecretKey)}. The streams are not closed.
+     *
+     * <p>The data is written as it is decrypted. What is written is always genuine, but it may be incomplete. If an
+     * exception is thrown, discard what has been written.</p>
+     *
+     * @param in       the encrypted data
+     * @param out      receives the decrypted data
+     * @param key      the AES key used for encryption
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherTextException if the data is corrupt, altered or incomplete, or the key is wrong
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public void decrypt(InputStream in, OutputStream out, SecretKey key)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        requireStreams(in, out);
+        requireAesKey(key);
+
+        byte[] header = readStreamHeader(in);
+        if (header[1] != KEY_MARKER) {
+            throw new BadCipherTextException("Unknown cipher text format");
+        }
+        AesStream.decrypt(in, out, deriveStreamKey(key, saltOf(header)), ArrayUtils.addAll(header, associatedData));
+    }
+
+    private static byte[] streamHeader(byte keySize, byte[] salt) {
+        return ByteBuffer.allocate(BYTES_HEADER_LENGTH + SALT_LENGTH_BYTE)
+                .put(STREAM_VERSION)
+                .put(keySize)
+                .put(salt)
+                .array();
+    }
+
+    private static byte[] readStreamHeader(InputStream in) throws IOException, BadCipherTextException {
+        byte[] header = in.readNBytes(BYTES_HEADER_LENGTH + SALT_LENGTH_BYTE);
+        if (header.length < BYTES_HEADER_LENGTH + SALT_LENGTH_BYTE || header[0] != STREAM_VERSION) {
+            throw new BadCipherTextException("Unknown cipher text format");
+        }
+        return header;
+    }
+
+    private static byte[] saltOf(byte[] streamHeader) {
+        return Arrays.copyOfRange(streamHeader, BYTES_HEADER_LENGTH, streamHeader.length);
+    }
+
+    /** Every stream needs its own key, since the nonces are the same for all streams. */
+    private static SecretKey deriveStreamKey(SecretKey key, byte[] salt) throws BadCipherConfigurationException {
+        byte[] encoded = key.getEncoded();
+        if (encoded == null) {
+            throw new BadCipherConfigurationException(
+                    new InvalidKeyException("The value of the key is not available, which is needed for streams"));
+        }
+        HKDFBytesGenerator hkdf = new HKDFBytesGenerator(new SHA256Digest());
+        hkdf.init(new HKDFParameters(encoded, salt, STREAM_INFO));
+        byte[] streamKey = new byte[AesKeySize.BIT_256.getKeySize() / Byte.SIZE];
+        hkdf.generateBytes(streamKey, 0, streamKey.length);
+        return new SecretKeySpec(streamKey, "AES");
+    }
+
+    private static void requireStreams(InputStream in, OutputStream out) {
+        Validate.nonNull(in, "in");
+        Validate.nonNull(out, "out");
     }
 
     private byte[] seal(byte[] data, Password password) throws BadCipherConfigurationException {

@@ -121,7 +121,7 @@ Goal: complete modernization, testing, and documentation for internal and educat
   - Comprehensive unit tests for all ECC functionality
 - [ ] Add BLAKE2b/BLAKE3 digests
 - ✅ Add deterministic JSON serialization
-- [ ] Add streaming AES-GCM for large files
+- ✅ Add streaming AES-GCM for large files
 - [ ] Create Vaadin demo UI for encryption/decryption workflow
 
 ---
