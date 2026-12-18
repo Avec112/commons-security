@@ -131,6 +131,10 @@ NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `
 The AES, hybrid and ECIES formats are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
+== Command-line demo
+
+The module `commons-security-demo` is a command-line application where the features can be tried without writing code. It covers key generation, encryption and signatures. See link:commons-security-demo/README.md[its README] for how to build and run it.
+
 == Asymmetric Encryption
 
 Asymmetric encryption uses a _public key_ for encryption and a _private key_ for decryption. This library supports both RSA and ECC-based encryption.

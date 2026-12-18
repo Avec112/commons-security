@@ -11,7 +11,9 @@ import picocli.CommandLine;
             AesDecryptCommand.class,
             KeygenCommand.class,
             HybridEncryptCommand.class,
-            HybridDecryptCommand.class
+            HybridDecryptCommand.class,
+            SignCommand.class,
+            VerifyCommand.class
         })
 public class CryptoUtilsCommand implements Runnable {
 

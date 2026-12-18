@@ -60,6 +60,14 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto hybrid-decrypt --in message.json --private-key rsa.pem --password
 ```
 
+Sign and verify with Ed25519:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto keygen --algorithm ed25519 --private-key ed.pem --public-key ed.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto sign --algorithm ed25519 --text "A message" --private-key ed.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto verify --algorithm ed25519 --text "A message" --signature "<signature>" --public-key ed.pub.pem
+```
+
 ---
 
 ## Commands
@@ -71,6 +79,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto keygen`                       | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files. |
 | `crypto hybrid-encrypt`               | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`               | Decrypts the JSON from `hybrid-encrypt`.                     |
+| `crypto sign`                         | Signs text with RSASSA-PSS, ECDSA or Ed25519.                |
+| `crypto verify`                       | Verifies a signature. The exit code is 1 if it is not valid. |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
