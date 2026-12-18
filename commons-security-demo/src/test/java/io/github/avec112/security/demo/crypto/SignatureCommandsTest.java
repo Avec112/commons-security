@@ -21,8 +21,6 @@ class SignatureCommandsTest {
         CliResult signed = CliResult.run(
                 "crypto",
                 "sign",
-                "--algorithm",
-                algorithm.name(),
                 "--text",
                 "Signed text",
                 "--private-key",
@@ -31,8 +29,8 @@ class SignatureCommandsTest {
                 TestKeys.PASSWORD);
         String signature = signed.valueOf("Signature");
 
-        CliResult valid = verify(algorithm, "Signed text", signature, keys);
-        CliResult altered = verify(algorithm, "Altered text", signature, keys);
+        CliResult valid = verify("Signed text", signature, keys);
+        CliResult altered = verify("Altered text", signature, keys);
 
         assertThat(valid.exitCode()).isZero();
         assertThat(valid.out()).isEqualTo("The signature is valid");
@@ -40,17 +38,8 @@ class SignatureCommandsTest {
         assertThat(altered.out()).isEqualTo("The signature is NOT valid");
     }
 
-    private static CliResult verify(KeyAlgorithm algorithm, String text, String signature, TestKeys keys) {
+    private static CliResult verify(String text, String signature, TestKeys keys) {
         return CliResult.run(
-                "crypto",
-                "verify",
-                "--algorithm",
-                algorithm.name(),
-                "--text",
-                text,
-                "--signature",
-                signature,
-                "--public-key",
-                keys.publicKey());
+                "crypto", "verify", "--text", text, "--signature", signature, "--public-key", keys.publicKey());
     }
 }

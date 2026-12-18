@@ -1,6 +1,5 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
@@ -35,7 +34,7 @@ public class HybridDecryptCommand implements Callable<Integer> {
     public Integer call() throws Exception {
         HybridEncryptionResult result = HybridEncryptionResult.fromJson(Files.readString(in));
         // Alternative CryptoUtil.hybridDecrypt(result, key);
-        PlainText plainText = HybridCipher.withDefaults().decrypt(result, privateKey.load(KeyAlgorithm.RSA));
+        PlainText plainText = HybridCipher.withDefaults().decrypt(result, privateKey.load());
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

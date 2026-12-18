@@ -1,6 +1,5 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,13 +15,13 @@ class PrivateKeyOption {
     @Mixin
     private OptionalPasswordOption password;
 
-    PrivateKey load(KeyAlgorithm algorithm) throws Exception {
+    PrivateKey load() throws Exception {
         if (!Files.readString(file).contains("BEGIN ENCRYPTED PRIVATE KEY")) {
-            return KeyStorageUtil.loadPrivateKey(file, algorithm);
+            return KeyStorageUtil.loadPrivateKey(file);
         }
         if (!password.isGiven()) {
             throw new IllegalArgumentException("The private key is encrypted. Use --password.");
         }
-        return KeyStorageUtil.loadPrivateKeyEncrypted(file, password.toPassword(), algorithm);
+        return KeyStorageUtil.loadPrivateKeyEncrypted(file, password.toPassword());
     }
 }

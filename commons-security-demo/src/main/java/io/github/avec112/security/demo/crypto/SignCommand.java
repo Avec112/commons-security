@@ -1,6 +1,5 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.security.PrivateKey;
@@ -21,12 +20,6 @@ public class SignCommand implements Callable<Integer> {
     private CommandSpec spec;
 
     @Option(
-            names = {"--algorithm", "-a"},
-            required = true,
-            description = "The algorithm of the key. Valid values: ${COMPLETION-CANDIDATES}.")
-    private KeyAlgorithm algorithm;
-
-    @Option(
             names = {"--text", "-t"},
             required = true,
             description = "The text to sign.")
@@ -37,14 +30,9 @@ public class SignCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        PrivateKey key = privateKey.load(algorithm);
-        // The same methods are available in CryptoUtil
-        byte[] signature =
-                switch (algorithm) {
-                    case RSA -> SignatureUtil.sign(text, key);
-                    case EC -> SignatureUtil.signEcdsa(text, key);
-                    case ED25519 -> SignatureUtil.signEd25519(text, key);
-                };
+        PrivateKey key = privateKey.load();
+        // Alternative CryptoUtil.sign(text, key)
+        byte[] signature = SignatureUtil.sign(text, key);
         spec.commandLine().getOut().println("Signature: " + EncodingUtil.base64Encode(signature));
         return 0;
     }

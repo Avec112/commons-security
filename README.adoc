@@ -89,7 +89,7 @@ The `CryptoUtil` facade provides convenient methods for:
 * **Hybrid encryption/decryption** - `hybridEncrypt()` / `hybridDecrypt()`
 * **Shamir's Secret Sharing** - `getShamirShares()` / `getShamirSecret()`
 * **Digest (hashing)** - `digest()` / `base64Digest()` / `hexDigest()`
-* **Digital signatures** - `sign()` / `verify()` (RSA), `signEd25519()` / `verifyEd25519()` (ECC), `signEcdsa()` / `verifyEcdsa()` (ECC)
+* **Digital signatures** - `sign()` / `verify()` (the key decides the algorithm), `signRsa()` / `verifyRsa()` (RSA), `signEd25519()` / `verifyEd25519()` (ECC), `signEcdsa()` / `verifyEcdsa()` (ECC)
 * **Password encoding** - `encodePassword()` / `matchesPassword()` / `needsPasswordUpgrade()` / `upgradePassword()`
 
 === Some common classes
@@ -515,6 +515,19 @@ This library supports multiple signature algorithms:
 * **Ed25519** - Modern ECC signature (fastest, deterministic)
 * **ECDSA** - Standards-compliant ECC signature (probabilistic)
 
+=== Signing with Any Key
+
+`sign()` and `verify()` use the algorithm that belongs to the key. Use these unless only one algorithm should be accepted. The methods in the sections below reject other keys with `InvalidKeyException`.
+
+[source,java]
+.Using `CryptoUtil` (recommended for simple use cases)
+----
+KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair(); // or an RSA or EC key
+
+byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
+boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
+----
+
 === RSA Signatures (RSASSA-PSS)
 
 Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern and recommended RSA signature scheme replacing legacy `SHA256withRSA`.
@@ -525,18 +538,18 @@ Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encr
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
 
 // Sign data
-byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
+byte[] signature = CryptoUtil.signRsa("My data", keyPair.getPrivate());
 
 // Verify signature
-boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
+boolean verified = CryptoUtil.verifyRsa(signature, "My data", keyPair.getPublic());
 ----
 
 [source,java]
 .Alternative using `SignatureUtil` directly
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
-byte[] signature = SignatureUtil.sign("My data", keyPair.getPrivate());
-boolean verified = SignatureUtil.verify(signature, "My data", keyPair.getPublic());
+byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
+boolean verified = SignatureUtil.verifyRsa(signature, "My data", keyPair.getPublic());
 ----
 
 TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the traditional PKCS#1 v1.5 (`SHA256withRSA`).
@@ -621,9 +634,11 @@ KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("private.pem"));
 KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("public.pem"));
 
 // Load keys from disk
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"), KeyAlgorithm.RSA);
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"), KeyAlgorithm.RSA);
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"));
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"));
 ----
+
+NOTE: The keys say which algorithm they are for. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
 
 NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
 
@@ -639,10 +654,23 @@ Password password = new Password("StrongPassword123!");
 
 KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("private_encrypted.pem"));
 
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_encrypted.pem"), password, KeyAlgorithm.RSA);
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_encrypted.pem"), password);
 ----
 
 The file is a standard encrypted PKCS#8 file (`BEGIN ENCRYPTED PRIVATE KEY`) with PBKDF2 (HMAC-SHA256, 600 000 iterations) and `AES-256-CBC`. It works for RSA, EC and Ed25519 keys, and can also be read by tools like OpenSSL. Files from other tools can be loaded if they use the same algorithms and at most 10 000 000 iterations.
+
+[source,java]
+.Keys as text, for example from a secret manager
+----
+KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
+Password password = new Password("StrongPassword123!");
+
+String pem = KeyStorageUtil.privateKeyToPem(keyPair.getPrivate(), password);
+PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(pem, password);
+
+String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
+PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(publicPem);
+----
 
 === Storing and Loading ECC Keys
 
@@ -656,8 +684,8 @@ KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("ec_private.pem"));
 KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("ec_public.pem"));
 
 // Load keys
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ec_private.pem"), KeyAlgorithm.EC);
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ec_public.pem"), KeyAlgorithm.EC);
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ec_private.pem"));
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ec_public.pem"));
 ----
 
 [source,java]
@@ -670,8 +698,8 @@ KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("ed25519_private.pem
 KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("ed25519_public.pem"));
 
 // Load keys
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ed25519_private.pem"), KeyAlgorithm.ED25519);
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ed25519_public.pem"), KeyAlgorithm.ED25519);
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ed25519_private.pem"));
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ed25519_public.pem"));
 ----
 
 === Storing and Loading AES Keys
@@ -688,7 +716,7 @@ KeyStorageUtil.saveAesKey(secretKey, Path.of("aes_key.txt"));
 SecretKey loadedKey = KeyStorageUtil.loadAesKey(Path.of("aes_key.txt"));
 ----
 
-WARNING: `saveAesKey()` stores the key in Base64 format without encryption. For production use, use `saveAesKeyEncrypted()`.
+WARNING: `saveAesKey()` stores the key in Base64 format without encryption. Use `saveAesKeyEncrypted()` unless the file is protected in another way.
 
 [source,java]
 .Save and load AES key (encrypted with password)
@@ -703,7 +731,7 @@ KeyStorageUtil.saveAesKeyEncrypted(secretKey, password, Path.of("aes_key_encrypt
 SecretKey loadedKey = KeyStorageUtil.loadAesKeyEncrypted(Path.of("aes_key_encrypted.txt"), password);
 ----
 
-TIP: Encrypted AES key storage uses AES-256 encryption with the provided password, making it safe for production use.
+NOTE: The AES key is encrypted with AES-256 and the password, so the protection is only as strong as the password.
 
 === Key Format Conversion
 
@@ -730,7 +758,7 @@ KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
 String base64PublicKey = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
 
 // Import from Base64 string
-PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64PublicKey, KeyAlgorithm.RSA);
+PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64PublicKey);
 ----
 
 TIP: Base64 export is useful for sharing public keys via APIs, configuration files, or databases.

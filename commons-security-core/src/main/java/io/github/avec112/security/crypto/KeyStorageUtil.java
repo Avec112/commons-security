@@ -15,11 +15,18 @@ import java.nio.file.StandardCopyOption;
 import java.security.*;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateKey;
+import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.Value;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
+import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 
 /**
  * Utility class for managing cryptographic keys, including generation,
@@ -31,6 +38,8 @@ import lombok.Value;
  * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
  */
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
+
+    private static final ASN1ObjectIdentifier ED25519_ID = new ASN1ObjectIdentifier("1.3.101.112"); // RFC 8410
 
     private KeyStorageUtil() {}
 
@@ -45,8 +54,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param filePath path where to save the key
      */
     public static void savePrivateKey(PrivateKey privateKey, Path filePath) throws IOException {
-        String pem = toPemFormat(privateKey.getEncoded(), "PRIVATE KEY");
-        writeSecret(filePath, pem);
+        writeSecret(filePath, privateKeyToPem(privateKey));
     }
 
     /**
@@ -60,8 +68,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static void savePrivateKeyEncrypted(PrivateKey privateKey, Password password, Path filePath)
             throws IOException, BadCipherConfigurationException {
-        byte[] encrypted = EncryptedPrivateKey.encrypt(privateKey.getEncoded(), password);
-        writeSecret(filePath, toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY"));
+        writeSecret(filePath, privateKeyToPem(privateKey, password));
     }
 
     /**
@@ -71,17 +78,57 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param filePath path where to save the key
      */
     public static void savePublicKey(PublicKey publicKey, Path filePath) throws IOException {
-        String pem = toPemFormat(publicKey.getEncoded(), "PUBLIC KEY");
-        Files.writeString(filePath, pem, StandardCharsets.UTF_8);
+        Files.writeString(filePath, publicKeyToPem(publicKey), StandardCharsets.UTF_8);
     }
 
     // ========== Asymmetric Key Loading ==========
 
     /**
+     * Loads a private key from disk (unencrypted PKCS#8 PEM format). The file says which algorithm the key is for.
+     *
+     * @param filePath path to the private key file
+     * @return loaded PrivateKey
+     * @throws IOException if the file cannot be read
+     * @throws GeneralSecurityException if the file is not a supported, unencrypted private key
+     */
+    public static PrivateKey loadPrivateKey(Path filePath) throws IOException, GeneralSecurityException {
+        return privateKeyFromPem(Files.readString(filePath, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Loads a private key from disk (encrypted PKCS#8 PEM format). The file says which algorithm the key is for. Supports
+     * the same files as {@link #loadPrivateKeyEncrypted(Path, Password, KeyAlgorithm)}.
+     *
+     * @param filePath path to the private key file
+     * @param password password for decryption
+     * @return loaded PrivateKey
+     * @throws IOException if the file cannot be read
+     * @throws BadCipherTextException if the file is not an encrypted private key, or the password is wrong
+     * @throws BadCipherConfigurationException if the file uses an unsupported encryption
+     * @throws GeneralSecurityException if the key is for an unsupported algorithm
+     */
+    public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password)
+            throws IOException, GeneralSecurityException {
+        return privateKeyFromPem(Files.readString(filePath, StandardCharsets.UTF_8), password);
+    }
+
+    /**
+     * Loads a public key from disk (X.509 PEM format). The file says which algorithm the key is for.
+     *
+     * @param filePath path to the public key file
+     * @return loaded PublicKey
+     * @throws IOException if the file cannot be read
+     * @throws GeneralSecurityException if the file is not a supported public key
+     */
+    public static PublicKey loadPublicKey(Path filePath) throws IOException, GeneralSecurityException {
+        return publicKeyFromPem(Files.readString(filePath, StandardCharsets.UTF_8));
+    }
+
+    /**
      * Loads a private key from disk (unencrypted PKCS#8 PEM format).
      *
      * @param filePath path to the private key file
-     * @param algorithm the algorithm of the key
+     * @param algorithm the only algorithm to accept
      * @return loaded PrivateKey
      */
     public static PrivateKey loadPrivateKey(Path filePath, KeyAlgorithm algorithm)
@@ -96,7 +143,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param filePath path to the private key file
      * @param password password for decryption
-     * @param algorithm the algorithm of the key
+     * @param algorithm the only algorithm to accept
      * @return loaded PrivateKey
      * @throws IOException if the file cannot be read
      * @throws BadCipherTextException if the file is not an encrypted private key, or the password is wrong
@@ -118,7 +165,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Loads a public key from disk (X.509 PEM format).
      *
      * @param filePath path to the public key file
-     * @param algorithm the algorithm of the key
+     * @param algorithm the only algorithm to accept
      * @return loaded PublicKey
      */
     public static PublicKey loadPublicKey(Path filePath, KeyAlgorithm algorithm)
@@ -191,6 +238,76 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     // ========== Key Format Conversion ==========
 
     /**
+     * Converts a private key to unencrypted PKCS#8 PEM text.
+     *
+     * @param privateKey the private key
+     * @return the PEM text, which must be kept secret
+     */
+    public static String privateKeyToPem(PrivateKey privateKey) {
+        return toPemFormat(privateKey.getEncoded(), "PRIVATE KEY");
+    }
+
+    /**
+     * Converts a private key to encrypted PKCS#8 PEM text, which OpenSSL and others can also read.
+     *
+     * @param privateKey the private key
+     * @param password password for encryption, cannot be blank
+     * @return the PEM text
+     * @throws BadCipherConfigurationException if encryption fails
+     */
+    public static String privateKeyToPem(PrivateKey privateKey, Password password)
+            throws BadCipherConfigurationException {
+        byte[] encrypted = EncryptedPrivateKey.encrypt(privateKey.getEncoded(), password);
+        return toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY");
+    }
+
+    /**
+     * Converts a public key to X.509 PEM text.
+     *
+     * @param publicKey the public key
+     * @return the PEM text
+     */
+    public static String publicKeyToPem(PublicKey publicKey) {
+        return toPemFormat(publicKey.getEncoded(), "PUBLIC KEY");
+    }
+
+    /**
+     * Reads a private key from unencrypted PKCS#8 PEM text, for example from a secret manager.
+     *
+     * @param pem the PEM text
+     * @return the private key
+     * @throws GeneralSecurityException if the text is not a supported, unencrypted private key
+     */
+    public static PrivateKey privateKeyFromPem(String pem) throws GeneralSecurityException {
+        return toPrivateKey(fromPemFormat(pem));
+    }
+
+    /**
+     * Reads a private key from encrypted PKCS#8 PEM text, for example from a secret manager.
+     *
+     * @param pem the PEM text
+     * @param password password for decryption
+     * @return the private key
+     * @throws BadCipherTextException if the text is not an encrypted private key, or the password is wrong
+     * @throws BadCipherConfigurationException if an unsupported encryption is used
+     * @throws GeneralSecurityException if the key is for an unsupported algorithm
+     */
+    public static PrivateKey privateKeyFromPem(String pem, Password password) throws GeneralSecurityException {
+        return toPrivateKey(EncryptedPrivateKey.decrypt(fromPemFormat(pem), password));
+    }
+
+    /**
+     * Reads a public key from X.509 PEM text.
+     *
+     * @param pem the PEM text
+     * @return the public key
+     * @throws GeneralSecurityException if the text is not a supported public key
+     */
+    public static PublicKey publicKeyFromPem(String pem) throws GeneralSecurityException {
+        return toPublicKey(fromPemFormat(pem));
+    }
+
+    /**
      * Converts a key to PEM format.
      *
      * @param keyBytes DER-encoded key bytes
@@ -236,10 +353,21 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
+     * Imports a public key from Base64-encoded string. The key says which algorithm it is for.
+     *
+     * @param base64Key Base64-encoded public key
+     * @return PublicKey
+     * @throws GeneralSecurityException if the text is not a supported public key
+     */
+    public static PublicKey importPublicKeyFromBase64(String base64Key) throws GeneralSecurityException {
+        return toPublicKey(EncodingUtil.base64Decode(base64Key));
+    }
+
+    /**
      * Imports a public key from Base64-encoded string.
      *
      * @param base64Key Base64-encoded public key
-     * @param algorithm the algorithm of the key
+     * @param algorithm the only algorithm to accept
      * @return PublicKey
      */
     public static PublicKey importPublicKeyFromBase64(String base64Key, KeyAlgorithm algorithm)
@@ -298,6 +426,40 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     private static PublicKey toPublicKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
         KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
         return keyFactory.generatePublic(new X509EncodedKeySpec(keyBytes));
+    }
+
+    private static PrivateKey toPrivateKey(byte[] keyBytes) throws GeneralSecurityException {
+        AlgorithmIdentifier algorithm;
+        try {
+            algorithm = PrivateKeyInfo.getInstance(keyBytes).getPrivateKeyAlgorithm();
+        } catch (RuntimeException e) {
+            throw new InvalidKeySpecException("Not an unencrypted PKCS#8 private key", e);
+        }
+        return toPrivateKey(keyBytes, algorithmOf(algorithm));
+    }
+
+    private static PublicKey toPublicKey(byte[] keyBytes) throws GeneralSecurityException {
+        AlgorithmIdentifier algorithm;
+        try {
+            algorithm = SubjectPublicKeyInfo.getInstance(keyBytes).getAlgorithm();
+        } catch (RuntimeException e) {
+            throw new InvalidKeySpecException("Not an X.509 public key", e);
+        }
+        return toPublicKey(keyBytes, algorithmOf(algorithm));
+    }
+
+    private static KeyAlgorithm algorithmOf(AlgorithmIdentifier identifier) throws InvalidKeySpecException {
+        ASN1ObjectIdentifier id = identifier.getAlgorithm();
+        if (PKCSObjectIdentifiers.rsaEncryption.equals(id)) {
+            return KeyAlgorithm.RSA;
+        }
+        if (X9ObjectIdentifiers.id_ecPublicKey.equals(id)) {
+            return KeyAlgorithm.EC;
+        }
+        if (ED25519_ID.equals(id)) {
+            return KeyAlgorithm.ED25519;
+        }
+        throw new InvalidKeySpecException("The key is for an unsupported algorithm: " + id);
     }
 
     private static int getKeySize(PrivateKey privateKey) {

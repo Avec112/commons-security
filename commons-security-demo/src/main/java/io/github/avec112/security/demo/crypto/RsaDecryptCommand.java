@@ -1,6 +1,5 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
@@ -29,8 +28,7 @@ public class RsaDecryptCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         // Alternative CryptoUtil.rsaDecrypt(cipherText, key);
-        PlainText plainText =
-                RsaCipher.withDefaults().decrypt(new CipherText(cipher), privateKey.load(KeyAlgorithm.RSA));
+        PlainText plainText = RsaCipher.withDefaults().decrypt(new CipherText(cipher), privateKey.load());
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

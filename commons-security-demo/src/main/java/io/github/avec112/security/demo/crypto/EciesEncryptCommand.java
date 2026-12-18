@@ -1,6 +1,5 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
@@ -36,7 +35,7 @@ public class EciesEncryptCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        PublicKey key = KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.EC);
+        PublicKey key = KeyStorageUtil.loadPublicKey(publicKey);
         // Alternative CryptoUtil.eciesEncrypt(plainText, key);
         CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText(text), key);
         spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());

@@ -64,8 +64,8 @@ Sign and verify with Ed25519:
 
 ```bash
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto keygen --algorithm ed25519 --private-key ed.pem --public-key ed.pub.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto sign --algorithm ed25519 --text "A message" --private-key ed.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto verify --algorithm ed25519 --text "A message" --signature "<signature>" --public-key ed.pub.pem
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto sign --text "A message" --private-key ed.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto verify --text "A message" --signature "<signature>" --public-key ed.pub.pem
 ```
 
 Split a secret into five shares, where any three recreate it:
@@ -93,7 +93,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto keygen`           | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files.    |
 | `crypto hybrid-encrypt`   | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`   | Decrypts the JSON from `hybrid-encrypt`.                               |
-| `crypto sign`             | Signs text with RSASSA-PSS, ECDSA or Ed25519.                          |
+| `crypto sign`             | Signs text. The key decides between RSA, ECDSA and Ed25519.              |
 | `crypto verify`           | Verifies a signature. The exit code is 1 if it is not valid.           |
 | `crypto password encode`  | Encodes a password for storage, with Argon2 by default.                |
 | `crypto password matches` | Checks a password. The exit code is 1 if it does not match.            |

@@ -1,6 +1,5 @@
 package io.github.avec112.security.demo.crypto;
 
-import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
@@ -36,7 +35,7 @@ public class HybridEncryptCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        PublicKey key = KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.RSA);
+        PublicKey key = KeyStorageUtil.loadPublicKey(publicKey);
         // Alternative CryptoUtil.hybridEncrypt(plainText, key);
         HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(new PlainText(text), key);
         // Only JSON, so the output can be redirected to a file
