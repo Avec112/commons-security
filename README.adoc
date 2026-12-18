@@ -106,6 +106,8 @@ This is some common classes used when working with _Symmetric_ and _Asymmetric e
 * `PrivateKey` holds the _private key_ derived from `java.security.KeyPair` and can be used for decryption or for creating a signature. +
 `PrivateKey privateKey = keyPair.getPrivate();`
 
+NOTE: `toString()` on `Password`, `PlainText`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
+
 == Installation
 
 The library is published to Maven Central. The latest release is `0.9.0`:
