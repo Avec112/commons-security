@@ -120,6 +120,12 @@
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <!-- Measuring BouncyCastle as well makes the key derivation in the tests many times slower -->
+                        <configuration>
+                            <includes>
+                                <include>io.github.avec112.*</include>
+                            </includes>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>report</id>
