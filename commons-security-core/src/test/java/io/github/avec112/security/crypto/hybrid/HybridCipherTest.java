@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import io.github.avec112.security.crypto.OldData;
 import io.github.avec112.security.crypto.aes.AesKeySize;
-import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.BlankPlainTextException;
@@ -59,29 +59,29 @@ class HybridCipherTest {
 
     @Test
     void ctrIsRejectedByDefault() throws Exception {
-        HybridEncryptionResult result = encryptWithCtr();
+        HybridEncryptionResult result = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
 
-        assertThrows(
-                BadCipherTextException.class, () -> HybridCipher.withDefaults().decrypt(result, keyPair.getPrivate()));
+        assertThrows(BadCipherTextException.class, () -> HybridCipher.withDefaults()
+                .decrypt(result, OldData.rsaPrivateKey()));
     }
 
     @Test
     void ctrCanBeDecryptedWhenExplicitlyAllowed() throws Exception {
-        HybridEncryptionResult result = encryptWithCtr();
+        HybridEncryptionResult result = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
 
-        PlainText decrypted = HybridCipher.withDefaults().allowCtrDecryption().decrypt(result, keyPair.getPrivate());
+        PlainText decrypted = HybridCipher.withDefaults().allowCtrDecryption().decrypt(result, OldData.rsaPrivateKey());
 
-        assertThat(decrypted).isEqualTo(PLAIN_TEXT);
+        assertThat(decrypted).isEqualTo(OldData.PLAIN_TEXT);
     }
 
     @Test
     void allowCtrDecryptionDoesNotChangeTheOriginal() throws Exception {
-        HybridEncryptionResult result = encryptWithCtr();
+        HybridEncryptionResult result = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
         HybridCipher original = HybridCipher.withDefaults();
 
         original.allowCtrDecryption();
 
-        assertThrows(BadCipherTextException.class, () -> original.decrypt(result, keyPair.getPrivate()));
+        assertThrows(BadCipherTextException.class, () -> original.decrypt(result, OldData.rsaPrivateKey()));
     }
 
     @Test
@@ -112,14 +112,5 @@ class HybridCipherTest {
         assertThrows(NullPointerException.class, () -> cipher.decrypt(null, keyPair.getPrivate()));
         assertThrows(MissingPrivateKeyException.class, () -> cipher.decrypt(result, null));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
-    }
-
-    @SuppressWarnings("deprecation") // only the old builder can still create CTR data
-    private static HybridEncryptionResult encryptWithCtr() throws Exception {
-        return EncryptBuilder.encryptionBuilder()
-                .key(keyPair.getPublic())
-                .plainText(PLAIN_TEXT)
-                .withMode(EncryptionMode.CTR)
-                .build();
     }
 }

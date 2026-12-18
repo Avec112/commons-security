@@ -13,9 +13,9 @@ import org.apache.commons.lang3.Validate;
  *
  * This class provides methods to decrypt AES encrypted cipher text using a password.
  *
- * @deprecated use {@link AesCipher}. This class is only needed for CTR
+ * <p>Use {@link AesCipher} unless the data is encrypted with CTR. CTR data from versions before 0.10.0 does not tell
+ * which mode was used, so the mode and key size must be given here.</p>
  */
-@Deprecated(since = "0.10.0")
 @Getter
 public class AesDecryptor {
     private final Password password;

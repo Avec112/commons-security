@@ -77,7 +77,7 @@ public final class AesCipher {
         requirePassword(password);
 
         String header = header(aesKeySize);
-        CipherText data = AesUtil.encrypt(plainText, password, EncryptionMode.GCM, aesKeySize, toBytes(header));
+        CipherText data = AesUtil.encrypt(plainText, password, aesKeySize, toBytes(header));
         return new CipherText(header + data.getValue());
     }
 

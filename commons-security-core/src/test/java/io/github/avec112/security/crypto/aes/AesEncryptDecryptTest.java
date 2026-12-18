@@ -31,7 +31,7 @@ class AesEncryptDecryptTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"CTR, 128", "CTR, 192", "CTR, 256", "GCM, 128", "GCM, 192", "GCM, 256"})
+    @CsvSource({"GCM, 128", "GCM, 192", "GCM, 256"})
     void aesMoreConfigWithObjects(String mode, int keySize) throws Exception {
         final EncryptionMode encryptionMode = EncryptionMode.valueOf(mode);
         final AesKeySize aesKeySize = AesKeySize.getKeySize(keySize);
@@ -54,7 +54,7 @@ class AesEncryptDecryptTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"CTR, 128", "CTR, 192", "CTR, 256", "GCM, 128", "GCM, 192", "GCM, 256"})
+    @CsvSource({"GCM, 128", "GCM, 192", "GCM, 256"})
     void aesMoreConfigWithStrings(String mode, int keySize) throws Exception {
 
         // Arrange

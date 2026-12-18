@@ -5,8 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
-import io.github.avec112.security.crypto.aes.AesEncryptor;
+import io.github.avec112.security.crypto.OldData;
 import io.github.avec112.security.crypto.aes.AesKeySize;
+import io.github.avec112.security.crypto.aes.AesUtil;
 import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
@@ -58,7 +59,7 @@ class HybridCryptoTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"CTR, 128", "CTR, 192", "CTR, 256", "GCM, 128", "GCM, 192", "GCM, 256"})
+    @CsvSource({"GCM, 128", "GCM, 192", "GCM, 256"})
     void encryptAndDecrypt(String mode, int keySize) throws Exception {
         final EncryptionMode encryptionMode = EncryptionMode.valueOf(mode);
         final AesKeySize aesKeySize = AesKeySize.getKeySize(keySize);
@@ -79,7 +80,6 @@ class HybridCryptoTest {
                 .cipherText(hybridEncryptionResult.getCipherText())
                 .withMode(encryptionMode)
                 .withKeySize(aesKeySize)
-                .allowCtrDecryption()
                 .build();
 
         assertAll(
@@ -153,6 +153,28 @@ class HybridCryptoTest {
                 DecryptBuilder.decryptionBuilder().key(keyPair.getPrivate()).encryptedKey("encryptedKey");
 
         assertThrows(MissingCipherTextException.class, builder::build);
+    }
+
+    @Test
+    void decryptBuilderReadsOldCtrDataWhenAllowed() throws Exception {
+        HybridEncryptionResult old = HybridEncryptionResult.fromJson(OldData.get("hybrid.CTR.BIT_256"));
+
+        PlainText decrypted = DecryptBuilder.decryptionBuilder()
+                .key(OldData.rsaPrivateKey())
+                .encryptedKey(old.getEncryptedKey())
+                .cipherText(old.getCipherText())
+                .withMode(old.getAesEncryptionMode())
+                .allowCtrDecryption()
+                .build();
+
+        assertThat(decrypted).isEqualTo(OldData.PLAIN_TEXT);
+    }
+
+    @Test
+    void encryptBuilderRejectsCtr() {
+        EncryptBuilder builder = EncryptBuilder.encryptionBuilder();
+
+        assertThrows(IllegalArgumentException.class, () -> builder.withMode(EncryptionMode.CTR));
     }
 
     @Test
@@ -258,17 +280,9 @@ class HybridCryptoTest {
         "CTR, 192, CTR@192-bit",
         "CTR, 256, CTR@256-bit"
     })
-    void describe_shouldReturnHumanReadableFormat(String mode, int keySize, String expected) throws Exception {
-        final PlainText plainText = new PlainText("Test data");
-        final EncryptionMode encryptionMode = EncryptionMode.valueOf(mode);
-        final AesKeySize aesKeySize = AesKeySize.getKeySize(keySize);
-
-        HybridEncryptionResult result = EncryptBuilder.encryptionBuilder()
-                .key(keyPair.getPublic())
-                .plainText(plainText)
-                .withMode(encryptionMode)
-                .withKeySize(aesKeySize)
-                .build();
+    void describe_shouldReturnHumanReadableFormat(EncryptionMode mode, int keySize, String expected) {
+        HybridEncryptionResult result = new HybridEncryptionResult(
+                new CipherText("cipherText"), "encryptedKey", mode, AesKeySize.getKeySize(keySize));
 
         assertThat(result.describe()).isEqualTo(expected);
     }
@@ -291,8 +305,7 @@ class HybridCryptoTest {
         // Versions before 0.10.0 used a random password of 20 bytes
         String password = RandomUtil.randomString(20);
         PlainText expected = new PlainText("secret");
-        CipherText cipherText = AesEncryptor.withPasswordAndText(new Password(password), expected)
-                .encrypt();
+        CipherText cipherText = AesUtil.encrypt(expected, new Password(password), AesKeySize.BIT_256);
         String encryptedKey = new RsaCipher()
                 .encrypt(new PlainText(password), keyPair.getPublic())
                 .getValue();

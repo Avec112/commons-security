@@ -89,21 +89,15 @@ public final class HybridCipher {
      */
     public HybridEncryptionResult encrypt(PlainText plainText, PublicKey publicKey)
             throws BadCipherConfigurationException {
-        return encrypt(plainText, publicKey, EncryptionMode.GCM);
-    }
-
-    /** CTR is only available through the deprecated {@link EncryptBuilder}. */
-    HybridEncryptionResult encrypt(PlainText plainText, PublicKey publicKey, EncryptionMode mode)
-            throws BadCipherConfigurationException {
         Validate.nonNull(publicKey, MissingPublicKeyException::new);
         Validate.nonNull(plainText, MissingPlainTextException::new);
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
 
         String randomPassword = RandomUtil.randomString(RANDOM_PASSWORD_BYTES);
         CipherText encryptedKey = new RsaCipher().encrypt(new PlainText(randomPassword), publicKey);
-        CipherText cipherText = AesUtil.encrypt(plainText, new Password(randomPassword), mode, aesKeySize);
+        CipherText cipherText = AesUtil.encrypt(plainText, new Password(randomPassword), aesKeySize);
 
-        return new HybridEncryptionResult(cipherText, encryptedKey.getValue(), mode, aesKeySize);
+        return new HybridEncryptionResult(cipherText, encryptedKey.getValue(), EncryptionMode.GCM, aesKeySize);
     }
 
     /**

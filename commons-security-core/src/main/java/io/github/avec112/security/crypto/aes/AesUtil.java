@@ -30,28 +30,27 @@ public class AesUtil extends BouncyCastleProviderInitializer {
     private AesUtil() {}
 
     /**
-     * Encrypts the plain text with a key derived from the password.
+     * Encrypts the plain text with AES-GCM and a key derived from the password.
      *
      * @param plainText  The text to encrypt.
      * @param password   The password from which the AES key is derived.
-     * @param mode       The encryption mode.
      * @param aesKeySize The size of the derived key.
      * @return IV, salt and encrypted data, Base64 encoded.
      * @throws BadCipherConfigurationException if the cipher cannot be set up.
      */
-    public static CipherText encrypt(PlainText plainText, Password password, EncryptionMode mode, AesKeySize aesKeySize)
+    public static CipherText encrypt(PlainText plainText, Password password, AesKeySize aesKeySize)
             throws BadCipherConfigurationException {
-        return encrypt(plainText, password, mode, aesKeySize, new byte[0]);
+        return encrypt(plainText, password, aesKeySize, new byte[0]);
     }
 
-    /** As above, but also authenticates the header, which only works with GCM. */
-    static CipherText encrypt(
-            PlainText plainText, Password password, EncryptionMode mode, AesKeySize aesKeySize, byte[] header)
+    /** As above, but also authenticates the header. */
+    static CipherText encrypt(PlainText plainText, Password password, AesKeySize aesKeySize, byte[] header)
             throws BadCipherConfigurationException {
-        byte[] iv = getRandomNonce(mode.getIvLength());
+        byte[] iv = getRandomNonce(EncryptionMode.GCM.getIvLength());
         byte[] salt = getRandomNonce(SALT_LENGTH_BYTE);
         try {
-            Cipher cipher = createCipher(password, salt, iv, Cipher.ENCRYPT_MODE, mode, aesKeySize.getKeySize());
+            Cipher cipher =
+                    createCipher(password, salt, iv, Cipher.ENCRYPT_MODE, EncryptionMode.GCM, aesKeySize.getKeySize());
             if (header.length > 0) {
                 cipher.updateAAD(header);
             }
@@ -68,7 +67,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Decrypts data created by {@link #encrypt}.
+     * Decrypts data without a header, created by {@link #encrypt} or by versions before 0.10.0.
      *
      * @param cipherText The data to decrypt.
      * @param password   The password from which the AES key is derived.

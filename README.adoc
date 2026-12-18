@@ -71,7 +71,7 @@ For production systems, please use well-established and actively maintained secu
 .Features
 
 * *Asymmetric encryption* and decryption with _public key_ and _private key_. `RSA` and `ECIES` (ECC-based) are supported.
-* *Symmetric encryption* and decryption with one (same) key. `AES/CTR` and `AES/GCM` is supported.
+* *Symmetric encryption* and decryption with one (same) key. `AES/GCM` is supported. `AES/CTR` is supported for decrypting existing data.
 * *Hybrid encryption* combines RSA and AES for secure and efficient encryption of large data. RSA encrypts a random password that the AES key is derived from, while AES encrypts the actual data.
 * *Shamir's Secret Sharing* is a way to split a secret into shares. The secret can be recreated by putting the minimum required amount of shares back together.
 * *Digest* or message digest is the result of hashing and is a way to integrity check our data. A typical use case could be to compare content (hashed) with a stored hash to verify if the data has been altered.
@@ -261,10 +261,10 @@ TIP: Useful for encryption larger files compared to
 asymmetric encryption. A symmetric key can be shared (distributed) by using _RSA public key encryption_, _Diffie-Hellman_ or even
 _Sharmir's Secret Sharing_ if needed.
 
-Modes supported: `GCM` (default), `CTR` +
+Modes supported: `GCM`. Data encrypted with `CTR` by earlier versions can still be decrypted +
 Key sizes supported: `128`, `192`, `256` (default)
 
-WARNING: `CTR` provides confidentiality only. Unlike `GCM` it does not detect whether the cipher text has been altered. Use `GCM` unless you have a specific reason not to.
+WARNING: `CTR` provides confidentiality only. Unlike `GCM` it does not detect whether the cipher text has been altered. From `0.10.0` it can no longer be used for encryption.
 
 NOTE: From `0.10.0`, a wrong password or altered `GCM` data gives `BadCipherTextException`. Earlier versions threw `BadCipherConfigurationException`.
 
@@ -294,7 +294,16 @@ The key size is stored in the cipher text, so the recipient does not need to kno
 
 IMPORTANT: The format is new in `0.10.0`. Data from earlier versions can still be decrypted, but data encrypted by `CryptoUtil.aesEncrypt()`, `AesCipher` or `KeyStorageUtil.saveAesKeyEncrypted()` in `0.10.0` can not be read by earlier versions. Earlier data with another key size than `256` must be decrypted with the matching `withKeySize()`.
 
-NOTE: `AesEncryptor` and `AesDecryptor` are deprecated. Use `AesCipher` instead, unless you need `CTR` or must create data that earlier versions can read.
+NOTE: `AesEncryptor` is deprecated. Use `AesCipher` instead.
+
+[source,java,opts=novalidate]
+.Decrypt `CTR` data from versions before `0.10.0`
+----
+PlainText plainText = AesDecryptor.withPasswordAndCipherText(password, cipherText)
+    .withMode(EncryptionMode.CTR)
+    .withKeySize(AesKeySize.BIT_192)
+    .decrypt();
+----
 
 == Hybrid Encryption
 

@@ -18,8 +18,8 @@ import java.security.PublicKey;
  *   <li><b>RSA/ECB/OAEPWithSHA-256AndMGF1Padding</b> (RSA-OAEP-SHA256) — used to encrypt
  *       the randomly generated AES password. This provides secure key encapsulation with
  *       modern OAEP padding.</li>
- *   <li><b>AES-GCM</b> or <b>AES-CTR</b> — used to encrypt the actual data payload, providing
- *       confidentiality. Only GCM also provides integrity protection; CTR does not detect altered data.</li>
+ *   <li><b>AES-GCM</b> — used to encrypt the actual data payload, providing confidentiality and integrity
+ *       protection.</li>
  * </ul>
  * <p>
  * The result is a {@link HybridEncryptionResult} that contains:
@@ -46,7 +46,6 @@ import java.security.PublicKey;
 @Deprecated(since = "0.10.0")
 public class EncryptBuilder {
     private AesKeySize aesKeySize = AesKeySize.BIT_256;
-    private EncryptionMode encryptionMode = EncryptionMode.GCM;
 
     private PlainText plainText;
     private PublicKey publicKey;
@@ -94,18 +93,20 @@ public class EncryptBuilder {
      * @return the HybridEncryptionResult object
      */
     public HybridEncryptionResult build() throws Exception {
-        return HybridCipher.withDefaults().withKeySize(aesKeySize).encrypt(plainText, publicKey, encryptionMode);
+        return HybridCipher.withDefaults().withKeySize(aesKeySize).encrypt(plainText, publicKey);
     }
 
     /**
      * Sets the optional encryption mode for the EncryptBuilder object.
      *
-     * @param encryptionMode The encryption mode to set. Valid values are EncryptionMode.GCM or EncryptionMode.CTR.
+     * @param encryptionMode The encryption mode to set. Only EncryptionMode.GCM is supported.
      * @return The EncryptBuilder object with the encryption mode set.
      */
     public EncryptBuilder withMode(EncryptionMode encryptionMode) {
         Validate.nonNull(encryptionMode, "encryptionMode");
-        this.encryptionMode = encryptionMode;
+        if (encryptionMode != EncryptionMode.GCM) {
+            throw new IllegalArgumentException("Encryption with " + encryptionMode + " is no longer supported");
+        }
         return this;
     }
 

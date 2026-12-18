@@ -64,10 +64,8 @@ class AesCipherFormatTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
     void headerAddedToOldDataIsDetected() throws Exception {
-        String old =
-                AesEncryptor.withPasswordAndText(PASSWORD, PLAIN_TEXT).encrypt().getValue();
+        String old = AesUtil.encrypt(PLAIN_TEXT, PASSWORD, AesKeySize.BIT_256).getValue();
         CipherText withHeader = new CipherText("v1.256." + old);
 
         assertThrows(
@@ -92,8 +90,7 @@ class AesCipherFormatTest {
 
     @ParameterizedTest
     @EnumSource(EncryptionMode.class)
-    @SuppressWarnings("deprecation")
-    void deprecatedDecryptorReadsTheNewFormat(EncryptionMode mode) throws Exception {
+    void aesDecryptorReadsTheNewFormat(EncryptionMode mode) throws Exception {
         CipherText cipherText = AesCipher.withDefaults().encrypt(PLAIN_TEXT, PASSWORD);
 
         PlainText decrypted = AesDecryptor.withPasswordAndCipherText(PASSWORD, cipherText)

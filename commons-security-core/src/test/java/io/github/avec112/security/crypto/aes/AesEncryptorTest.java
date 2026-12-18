@@ -1,6 +1,7 @@
 package io.github.avec112.security.crypto.aes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import io.github.avec112.security.crypto.domain.Password;
@@ -38,15 +39,14 @@ class AesEncryptorTest {
     }
 
     @Test
-    void withModeCTR() {
-        // Arrange
-        EncryptionMode mode = EncryptionMode.CTR;
+    void ctrIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> encryptor.withMode(EncryptionMode.CTR));
+    }
 
-        // Act
-        encryptor.withMode(mode);
-
-        // assert
-        assertThat(encryptor.getMode()).isEqualTo(mode);
+    @Test
+    void encryptCreatesTheCurrentFormat() throws Exception {
+        assertThat(encryptor.withKeySize(AesKeySize.BIT_192).encrypt().getValue())
+                .startsWith("v1.192.");
     }
 
     @Test

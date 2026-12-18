@@ -10,8 +10,7 @@ import org.apache.commons.lang3.Validate;
 /**
  * A class that provides AES encryption functionality.
  *
- * @deprecated use {@link AesCipher}. This class is only needed for CTR, or to create data that versions before
- * 0.10.0 can read
+ * @deprecated use {@link AesCipher}, which this class delegates to
  */
 @Deprecated(since = "0.10.0")
 @Getter
@@ -47,12 +46,13 @@ public class AesEncryptor {
     /**
      * Sets the encryption mode for the AES encryptor.
      *
-     * @param mode The encryption mode. Cannot be null.
+     * @param mode The encryption mode. Only GCM is supported.
      * @return The AES encryptor instance.
-     * @throws IllegalArgumentException if mode is null.
+     * @throws IllegalArgumentException if mode is not GCM.
      */
     public AesEncryptor withMode(EncryptionMode mode) {
         Validate.notNull(mode, "Encryption mode cannot be null");
+        Validate.isTrue(mode == EncryptionMode.GCM, "Encryption with %s is no longer supported", mode);
         this.mode = mode;
 
         return this; // for chaining
@@ -79,6 +79,6 @@ public class AesEncryptor {
      * @throws BadCipherConfigurationException if there is an error in the cipher configuration.
      */
     public CipherText encrypt() throws BadCipherConfigurationException {
-        return AesUtil.encrypt(plainText, password, mode, aesKeySize);
+        return AesCipher.withDefaults().withKeySize(aesKeySize).encrypt(plainText, password);
     }
 }

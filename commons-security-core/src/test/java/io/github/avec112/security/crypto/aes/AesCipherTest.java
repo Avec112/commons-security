@@ -33,8 +33,8 @@ class AesCipherTest {
 
     @ParameterizedTest
     @EnumSource(AesKeySize.class)
-    void readsDataFromAesEncryptor(AesKeySize keySize) throws Exception {
-        CipherText cipherText = encryptWithAesEncryptor(keySize);
+    void readsDataWithoutHeader(AesKeySize keySize) throws Exception {
+        CipherText cipherText = encryptWithoutHeader(keySize);
 
         PlainText decrypted = AesCipher.withDefaults().withKeySize(keySize).decrypt(cipherText, PASSWORD);
 
@@ -43,7 +43,7 @@ class AesCipherTest {
 
     @Test
     void defaultKeySizeIs256Bit() throws Exception {
-        PlainText decrypted = AesCipher.withDefaults().decrypt(encryptWithAesEncryptor(AesKeySize.BIT_256), PASSWORD);
+        PlainText decrypted = AesCipher.withDefaults().decrypt(encryptWithoutHeader(AesKeySize.BIT_256), PASSWORD);
 
         assertThat(decrypted).isEqualTo(PLAIN_TEXT);
     }
@@ -54,7 +54,7 @@ class AesCipherTest {
 
         original.withKeySize(AesKeySize.BIT_128);
 
-        assertThat(original.decrypt(encryptWithAesEncryptor(AesKeySize.BIT_256), PASSWORD))
+        assertThat(original.decrypt(encryptWithoutHeader(AesKeySize.BIT_256), PASSWORD))
                 .isEqualTo(PLAIN_TEXT);
     }
 
@@ -90,10 +90,7 @@ class AesCipherTest {
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
     }
 
-    @SuppressWarnings("deprecation")
-    private static CipherText encryptWithAesEncryptor(AesKeySize keySize) throws Exception {
-        return AesEncryptor.withPasswordAndText(PASSWORD, PLAIN_TEXT)
-                .withKeySize(keySize)
-                .encrypt();
+    private static CipherText encryptWithoutHeader(AesKeySize keySize) throws Exception {
+        return AesUtil.encrypt(PLAIN_TEXT, PASSWORD, keySize);
     }
 }
