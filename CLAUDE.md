@@ -19,7 +19,7 @@ Kryptobibliotek for Java, publisert på Maven Central (`io.github.avec112`).
 - `CryptoUtil` er fasaden. Logikken ligger i underpakkene (`aes`, `rsa`, `ecc`, `hybrid`, `sign` osv.).
 - Klasser som trenger BouncyCastle, arver `BouncyCastleProviderInitializer`, som registrerer BC som provider nr. 1. Tester som ikke bruker en slik klasse, må selv arve den.
 - Ikke endre algoritmer, standardverdier eller format på kryptert data uten å avklare det først. Det kan gjøre eksisterende data uleselige.
-- Alle krypteringsformater og signaturer biblioteket har laget, skal kunne leses og verifiseres. Nye data lages bare i det nyeste formatet. `data-from-0.9.0.properties` er laget av den utgitte versjonen og skal aldri genereres på nytt, bare utvides.
+- 0.10.0 er startpunktet for kompatibilitet: alt som er laget av 0.10.0 eller nyere, skal kunne leses og verifiseres. Endres et format, får det ny versjon, og den gamle kan fortsatt leses. `CompatibilityTest` sjekker dette mot faste eksempler i `src/test/resources/compatibility/`. De skal ikke genereres på nytt etter at 0.10.0 er utgitt. Legg i stedet til en ny fil for nye formater.
 - Verdien i `Password`, `PlainText`, `Secret` og `Share` må aldri logges. `toString()` maskerer den. Nye typer med hemmeligheter må gjøre det samme, siden Lombok `@Value` ellers tar med verdien.
 - Foretrekk uforanderlige datatyper (`final`, `@Value`).
 - Oppdater `README.adoc` når det offentlige API-et endres.

@@ -1,0 +1,153 @@
+package io.github.avec112.security.crypto;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
+import io.github.avec112.security.crypto.shamir.Share;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.util.Base64;
+import java.util.Properties;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * Everything created by 0.10.0 or later must remain readable. The samples in {@code compatibility/} were created once
+ * and must never be regenerated after the release. If a test here fails, existing data has become unreadable. Give the
+ * new format a new version instead, keep reading the old one, and add samples for the new version.
+ */
+class CompatibilityTest {
+
+    private static final String TEXT = "Compatible æøå";
+    private static final PlainText PLAIN_TEXT = new PlainText(TEXT);
+    private static final Password PASSWORD = new Password("Passord123æøå");
+
+    private static final Properties SAMPLES = new Properties();
+
+    @TempDir
+    private Path directory;
+
+    @BeforeAll
+    static void loadSamples() throws IOException {
+        try (InputStream input = CompatibilityTest.class.getResourceAsStream("/compatibility/0.10.0.properties")) {
+            SAMPLES.load(input);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"aes.128", "aes.192", "aes.256"})
+    void aes(String name) throws Exception {
+        assertThat(CryptoUtil.aesDecrypt(new CipherText(sample(name)), PASSWORD))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"hybrid.128", "hybrid.192", "hybrid.256"})
+    void hybrid(String name) throws Exception {
+        HybridEncryptionResult result = HybridEncryptionResult.fromJson(sample(name));
+
+        assertThat(CryptoUtil.hybridDecrypt(result, privateKey("rsa", KeyAlgorithm.RSA)))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @Test
+    void rsa() throws Exception {
+        assertThat(CryptoUtil.rsaDecrypt(new CipherText(sample("rsa.encrypted")), privateKey("rsa", KeyAlgorithm.RSA)))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"secp256r1", "secp384r1", "secp521r1"})
+    void ecies(String curve) throws Exception {
+        assertThat(CryptoUtil.eciesDecrypt(
+                        new CipherText(sample(curve + ".encrypted")), privateKey(curve, KeyAlgorithm.EC)))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"secp256r1", "secp384r1", "secp521r1"})
+    void ecdsaSignature(String curve) throws Exception {
+        assertThat(CryptoUtil.verifyEcdsa(signature(curve), TEXT, publicKey(curve, KeyAlgorithm.EC)))
+                .isTrue();
+    }
+
+    @Test
+    void ed25519Signature() throws Exception {
+        assertThat(CryptoUtil.verifyEd25519(signature("ed25519"), TEXT, publicKey("ed25519", KeyAlgorithm.ED25519)))
+                .isTrue();
+    }
+
+    /** The only sample that uses the Ed25519 private key file. Ed25519 signatures are deterministic. */
+    @Test
+    void ed25519PrivateKeyFile() throws Exception {
+        assertThat(CryptoUtil.signEd25519(TEXT, privateKey("ed25519", KeyAlgorithm.ED25519)))
+                .isEqualTo(signature("ed25519"));
+    }
+
+    @Test
+    void rsaSignature() throws Exception {
+        assertThat(CryptoUtil.verify(signature("rsa"), TEXT, publicKey("rsa", KeyAlgorithm.RSA)))
+                .isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"password.argon2", "password.bcrypt", "password.scrypt", "password.pbkdf2"})
+    void encodedPassword(String name) {
+        assertThat(CryptoUtil.matchesPassword(PASSWORD.getValue(), sample(name)))
+                .isTrue();
+    }
+
+    @Test
+    void aesKeyFiles() throws Exception {
+        byte[] plain = KeyStorageUtil.loadAesKey(file("aesKey.plain")).getEncoded();
+        byte[] encrypted = KeyStorageUtil.loadAesKeyEncrypted(file("aesKey.encrypted"), PASSWORD)
+                .getEncoded();
+
+        assertThat(plain).hasSize(32).isEqualTo(encrypted);
+    }
+
+    @Test
+    void shamirShares() {
+        assertThat(CryptoUtil.getShamirSecret(new Share(sample("shamir.1")), new Share(sample("shamir.3")))
+                        .getValue())
+                .isEqualTo(TEXT);
+    }
+
+    @Test
+    void digest() throws Exception {
+        assertThat(CryptoUtil.hexDigest(TEXT)).isEqualTo(sample("digest"));
+    }
+
+    private PrivateKey privateKey(String name, KeyAlgorithm algorithm) throws Exception {
+        return KeyStorageUtil.loadPrivateKey(file(name + ".privateKey"), algorithm);
+    }
+
+    private PublicKey publicKey(String name, KeyAlgorithm algorithm) throws Exception {
+        return KeyStorageUtil.loadPublicKey(file(name + ".publicKey"), algorithm);
+    }
+
+    /** Writes the sample to a file, so that the key files are read the same way as by users. */
+    private Path file(String name) throws IOException {
+        return Files.writeString(directory.resolve(name), sample(name));
+    }
+
+    private static byte[] signature(String name) {
+        return Base64.getDecoder().decode(sample(name + ".signature"));
+    }
+
+    private static String sample(String name) {
+        String value = SAMPLES.getProperty(name);
+        assertThat(value).as("sample %s", name).isNotNull();
+        return value;
+    }
+}
