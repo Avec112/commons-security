@@ -10,14 +10,18 @@ import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.shamir.Share;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.util.Base64;
 import java.util.Properties;
+import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -196,5 +200,64 @@ class CompatibilityTest {
 
     private static byte[] bytes(String name) {
         return Base64.getDecoder().decode(sample(name));
+    }
+
+    @Test
+    void rsaWithVersion() throws Exception {
+        CipherText cipherText = new CipherText(sample("rsa.v1.encrypted"));
+
+        assertThat(CryptoUtil.rsaDecrypt(cipherText, privateKey("rsa", KeyAlgorithm.RSA)))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @Test
+    void aesWithKey() throws Exception {
+        assertThat(CryptoUtil.aesDecrypt(new CipherText(sample("aes.key")), aesKey()))
+                .isEqualTo(PLAIN_TEXT);
+        assertThat(AesCipher.withDefaults().decryptToBytes(bytes("aes.key.bytes"), aesKey()))
+                .isEqualTo(BYTES);
+    }
+
+    @Test
+    void aesStreams() throws Exception {
+        ByteArrayOutputStream withKey = new ByteArrayOutputStream();
+        ByteArrayOutputStream withPassword = new ByteArrayOutputStream();
+
+        AesCipher.withDefaults().decrypt(new ByteArrayInputStream(bytes("aes.stream.key")), withKey, aesKey());
+        AesCipher.withDefaults()
+                .decrypt(new ByteArrayInputStream(bytes("aes.stream.password")), withPassword, PASSWORD);
+
+        assertThat(withKey.toByteArray()).isEqualTo(BYTES);
+        assertThat(withPassword.toByteArray()).isEqualTo(BYTES);
+    }
+
+    @Test
+    void associatedData() throws Exception {
+        byte[] context = "context æøå".getBytes(StandardCharsets.UTF_8);
+        HybridEncryptionResult hybrid = HybridEncryptionResult.fromJson(sample("associatedData.hybrid"));
+
+        assertThat(AesCipher.withDefaults()
+                        .withAssociatedData(context)
+                        .decrypt(new CipherText(sample("associatedData.aes")), aesKey()))
+                .isEqualTo(PLAIN_TEXT);
+        assertThat(EciesCipher.withDefaults()
+                        .withAssociatedData(context)
+                        .decrypt(
+                                new CipherText(sample("associatedData.ecies")),
+                                privateKey("secp256r1", KeyAlgorithm.EC)))
+                .isEqualTo(PLAIN_TEXT);
+        assertThat(HybridCipher.withDefaults()
+                        .withAssociatedData(context)
+                        .decrypt(hybrid, privateKey("rsa", KeyAlgorithm.RSA)))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @Test
+    void hmac() throws Exception {
+        assertThat(CryptoUtil.verifyHmac(bytes("hmac"), TEXT, aesKey())).isTrue();
+    }
+
+    private SecretKey aesKey() throws IOException {
+        return KeyStorageUtil.loadAesKey(file("aesKey.plain"));
     }
 }
