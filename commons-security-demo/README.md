@@ -75,14 +75,21 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto shamir combine "<share 1>" "<share 2>" "<share 3>"
 ```
 
+Encrypt a file:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --in report.pdf --out report.pdf.enc --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-decrypt --in report.pdf.enc --out report2.pdf --password
+```
+
 ---
 
 ## Commands
 
 | Command                               | Description                                                  |
 |---------------------------------------|--------------------------------------------------------------|
-| `crypto aes-encrypt`                  | Encrypts text using AES-GCM with a PBKDF2-derived key.       |
-| `crypto aes-decrypt`                  | Decrypts cipher text using AES-GCM with a PBKDF2-derived key. |
+| `crypto aes-encrypt`                  | Encrypts text or a file using AES-GCM and a password.        |
+| `crypto aes-decrypt`                  | Decrypts text or a file using AES-GCM and a password.        |
 | `crypto keygen`                       | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files. |
 | `crypto hybrid-encrypt`               | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`               | Decrypts the JSON from `hybrid-encrypt`.                     |
@@ -98,7 +105,6 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto rsa-encrypt`                  | Encrypts a short text with RSA-OAEP.                         |
 | `crypto rsa-decrypt`                  | Decrypts text from `rsa-encrypt`.                            |
 | `crypto digest`                       | Creates a digest of text, with SHA-512/256 by default.       |
-| *(more commands will be added later)* |                                                              |
 
 To view all commands:
 
@@ -127,7 +133,6 @@ java -jar commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --help
 
 - This demo JAR is **not published** to Maven Central — it is for local use only.
 - It is shaded with all dependencies and can run **offline**.
-- More commands will be added incrementally to demonstrate additional features like RSA, message digests, and Shamir’s Secret Sharing.
 - See commons-security documentation [here (github)](https://github.com/avec112/commons-security/) or [here (pdf)](https://avec112.github.io/commons-security/README.pdf)
 
 ---

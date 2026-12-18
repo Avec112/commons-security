@@ -3,37 +3,66 @@ package io.github.avec112.security.demo.crypto;
 import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
-/**
- * Demonstrates AES-GCM decryption from commons-security-core.
- */
+/** Demonstrates AES-GCM decryption from commons-security-core. */
 @Command(
         name = "aes-decrypt",
-        description = "Decrypts cipher using AES-GCM with PBKDF2-derived key.",
+        description = "Decrypts text or a file using AES-GCM with PBKDF2-derived key.",
         mixinStandardHelpOptions = true)
 public class AesDecryptCommand implements Callable<Integer> {
     @Spec
     private CommandSpec spec;
 
+    @ArgGroup(multiplicity = "1")
+    private Input input;
+
     @Option(
-            names = {"--cipher", "-c"},
-            required = true,
-            description = "The ciphertext to decrypt, as printed by aes-encrypt.")
-    private String cipher;
+            names = {"--out", "-o"},
+            description = "File for the result of --in. Cannot exist.")
+    private Path out;
 
     @Mixin
     private PasswordOption password;
 
+    static class Input {
+        @Option(
+                names = {"--cipher", "-c"},
+                required = true,
+                description = "The ciphertext to decrypt, as printed by aes-encrypt.")
+        private String cipher;
+
+        @Option(
+                names = {"--in", "-i"},
+                required = true,
+                description = "A file to use instead. Requires --out.")
+        private Path file;
+    }
+
     @Override
     public Integer call() throws Exception {
+        if ((input.file == null) != (out == null)) {
+            throw new ParameterException(spec.commandLine(), "--in and --out must be used together");
+        }
+        // The key size is read from the encrypted data
+        AesCipher aesCipher = AesCipher.withDefaults();
+        if (input.file != null) {
+            OutputFile.requireNew(out);
+            Files.write(out, aesCipher.decryptToBytes(Files.readAllBytes(input.file), password.toPassword()));
+            spec.commandLine().getOut().println("Decrypted file: " + out);
+            return 0;
+        }
         // Alternative CryptoUtil.aesDecrypt(cipherText, password);
-        PlainText plainText = AesCipher.withDefaults().decrypt(new CipherText(cipher), password.toPassword());
+        PlainText plainText = aesCipher.decrypt(new CipherText(input.cipher), password.toPassword());
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }
