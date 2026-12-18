@@ -6,7 +6,13 @@ import picocli.CommandLine;
         name = "crypto",
         description = "Demonstrates commons-security cryptography features",
         mixinStandardHelpOptions = true,
-        subcommands = {AesEncryptCommand.class, AesDecryptCommand.class, KeygenCommand.class})
+        subcommands = {
+            AesEncryptCommand.class,
+            AesDecryptCommand.class,
+            KeygenCommand.class,
+            HybridEncryptCommand.class,
+            HybridDecryptCommand.class
+        })
 public class CryptoUtilsCommand implements Runnable {
 
     @Override

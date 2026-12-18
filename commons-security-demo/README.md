@@ -52,6 +52,14 @@ Example output:
 Encrypted: v1.256.Q4F1mtD/tDnd88K0NpocRV+nLE3a6Ipz2bnounaTtXty4KFgCq2ENyyA3SJFSDr9ABAz6Yc=
 ```
 
+Encrypt for the owner of an RSA key. The private key is encrypted with a password:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto keygen --algorithm rsa --private-key rsa.pem --public-key rsa.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto hybrid-encrypt --text "A message" --public-key rsa.pub.pem > message.json
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto hybrid-decrypt --in message.json --private-key rsa.pem --password
+```
+
 ---
 
 ## Commands
@@ -61,6 +69,8 @@ Encrypted: v1.256.Q4F1mtD/tDnd88K0NpocRV+nLE3a6Ipz2bnounaTtXty4KFgCq2ENyyA3SJFSD
 | `crypto aes-encrypt`                  | Encrypts text using AES-GCM with a PBKDF2-derived key.       |
 | `crypto aes-decrypt`                  | Decrypts cipher text using AES-GCM with a PBKDF2-derived key. |
 | `crypto keygen`                       | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files. |
+| `crypto hybrid-encrypt`               | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
+| `crypto hybrid-decrypt`               | Decrypts the JSON from `hybrid-encrypt`.                     |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
