@@ -1,7 +1,7 @@
 package io.github.avec112.security.crypto;
 
 /**
- * Asymmetric key algorithms supported by {@link KeyStorageUtil}.
+ * Asymmetric key algorithms supported by the library.
  */
 public enum KeyAlgorithm {
     RSA("RSA"),

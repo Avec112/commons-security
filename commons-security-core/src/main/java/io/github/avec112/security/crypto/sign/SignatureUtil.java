@@ -1,6 +1,7 @@
 package io.github.avec112.security.crypto.sign;
 
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
+import io.github.avec112.security.crypto.KeyAlgorithm;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
@@ -29,20 +30,13 @@ import org.apache.commons.lang3.Validate;
  *
  * <p><b>Example usage:</b></p>
  * <pre>{@code
- * // RSA signature
- * KeyPair rsaKeys = KeyGeneratorUtil.generateRsaKeyPair();
- * byte[] rsaSig = SignatureUtil.sign("data", rsaKeys.getPrivate());
- * boolean valid = SignatureUtil.verify(rsaSig, "data", rsaKeys.getPublic());
+ * // The key decides the algorithm
+ * KeyPair keys = KeyGeneratorUtil.generateEd25519KeyPair(); // recommended for new applications
+ * byte[] signature = SignatureUtil.sign("data", keys.getPrivate());
+ * boolean valid = SignatureUtil.verify(signature, "data", keys.getPublic());
  *
- * // Ed25519 signature (recommended for new applications)
- * KeyPair ed25519Keys = KeyGeneratorUtil.generateEd25519KeyPair();
- * byte[] ed25519Sig = SignatureUtil.signEd25519("data", ed25519Keys.getPrivate());
- * boolean valid = SignatureUtil.verifyEd25519(ed25519Sig, "data", ed25519Keys.getPublic());
- *
- * // ECDSA signature
- * KeyPair ecKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
- * byte[] ecdsaSig = SignatureUtil.signEcdsa("data", ecKeys.getPrivate());
- * boolean valid = SignatureUtil.verifyEcdsa(ecdsaSig, "data", ecKeys.getPublic());
+ * // Or only accept keys for one algorithm
+ * byte[] rsaSignature = SignatureUtil.signRsa("data", rsaKeys.getPrivate());
  * }</pre>
  */
 public class SignatureUtil extends BouncyCastleProviderInitializer {
@@ -61,6 +55,81 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     private SignatureUtil() {}
 
+    // ========== Algorithm chosen from the key ==========
+
+    /**
+     * Signs the given text with the algorithm of the key: RSASSA-PSS for RSA, ECDSA for EC and Ed25519 for Ed25519.
+     *
+     * @param data       the string to sign
+     * @param privateKey the private key
+     * @return the signature bytes
+     * @throws GeneralSecurityException if signing fails, for example because the key cannot be used for signatures
+     * @throws IllegalArgumentException if data is blank
+     */
+    public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
+        Validate.notBlank(data, "data cannot be blank");
+
+        return sign(data.getBytes(StandardCharsets.UTF_8), privateKey);
+    }
+
+    /**
+     * Signs the given byte array with the algorithm of the key: RSASSA-PSS for RSA, ECDSA for EC and Ed25519 for
+     * Ed25519.
+     *
+     * @param data       the data to sign
+     * @param privateKey the private key
+     * @return the signature bytes
+     * @throws GeneralSecurityException if signing fails, for example because the key cannot be used for signatures
+     */
+    public static byte[] sign(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
+        Objects.requireNonNull(privateKey, "privateKey cannot be null");
+
+        return switch (algorithmOf(privateKey)) {
+            case RSA -> signRsa(data, privateKey);
+            case EC -> signEcdsa(data, privateKey);
+            case ED25519 -> signEd25519(data, privateKey);
+        };
+    }
+
+    /**
+     * Verifies a signature for the given text with the algorithm of the key. Only the key decides the algorithm, never
+     * the signature.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the public key
+     * @return true if the signature is valid, false otherwise
+     * @throws GeneralSecurityException if verification fails, for example because the key cannot be used for signatures
+     * @throws IllegalArgumentException if data is blank
+     */
+    public static boolean verify(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Validate.notBlank(data, "data cannot be blank");
+
+        return verify(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+    }
+
+    /**
+     * Verifies a signature for the given byte array with the algorithm of the key. Only the key decides the algorithm,
+     * never the signature.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the public key
+     * @return true if the signature is valid, false otherwise
+     * @throws GeneralSecurityException if verification fails, for example because the key cannot be used for signatures
+     */
+    public static boolean verify(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
+
+        return switch (algorithmOf(publicKey)) {
+            case RSA -> verifyRsa(signatureBytes, data, publicKey);
+            case EC -> verifyEcdsa(signatureBytes, data, publicKey);
+            case ED25519 -> verifyEd25519(signatureBytes, data, publicKey);
+        };
+    }
+
     // ========== RSA Signatures (RSASSA-PSS) ==========
 
     /**
@@ -71,11 +140,11 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
      */
-    public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
+    public static byte[] signRsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
         Validate.notBlank(data, "data cannot be blank");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return sign(data.getBytes(StandardCharsets.UTF_8), privateKey);
+        return signRsa(data.getBytes(StandardCharsets.UTF_8), privateKey);
     }
 
     /**
@@ -86,7 +155,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
      */
-    public static byte[] sign(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
+    public static byte[] signRsa(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -102,13 +171,13 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
      */
-    public static boolean verify(byte[] signatureBytes, String data, PublicKey publicKey)
+    public static boolean verifyRsa(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Objects.requireNonNull(signatureBytes);
-        Validate.notBlank(data);
-        Objects.requireNonNull(publicKey);
+        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
+        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        return verify(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+        return verifyRsa(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
     }
 
     /**
@@ -120,11 +189,11 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
      */
-    public static boolean verify(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+    public static boolean verifyRsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Objects.requireNonNull(signatureBytes);
-        Objects.requireNonNull(data);
-        Objects.requireNonNull(publicKey);
+        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
+        Objects.requireNonNull(data, "data cannot be null");
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
         return verifyWith(rsaPssSignature(), signatureBytes, data, publicKey);
     }
@@ -272,6 +341,16 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     }
 
     // ========== Helper Methods ==========
+
+    private static KeyAlgorithm algorithmOf(Key key) throws InvalidKeyException {
+        String algorithm = key.getAlgorithm();
+        return switch (algorithm) {
+            case "RSA", "RSASSA-PSS" -> KeyAlgorithm.RSA;
+            case "EC" -> KeyAlgorithm.EC;
+            case "Ed25519", "EdDSA" -> KeyAlgorithm.ED25519; // EdDSA is the name used by the JDK
+            default -> throw new InvalidKeyException("The key cannot be used for signatures: " + algorithm);
+        };
+    }
 
     private static Signature rsaPssSignature() throws GeneralSecurityException {
         Signature signature = Signature.getInstance(RSA_ALGORITHM);

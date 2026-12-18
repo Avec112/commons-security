@@ -191,6 +191,33 @@ public class CryptoUtil {
 
     // ========== Signature Methods ==========
 
+    // Algorithm chosen from the key
+
+    /**
+     * Signs the given data with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     *
+     * @param data       the data to sign
+     * @param privateKey the private key to use for signing
+     * @return the signature as a byte array
+     * @throws GeneralSecurityException if an error occurs during signing
+     */
+    public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
+        return SignatureUtil.sign(data, privateKey);
+    }
+
+    /**
+     * Verifies a signature for the given data with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     *
+     * @param signature the signature to verify
+     * @param data      the original data
+     * @param publicKey the public key to use for verification
+     * @return true if the signature is valid, false otherwise
+     * @throws GeneralSecurityException if an error occurs during verification
+     */
+    public static boolean verify(byte[] signature, String data, PublicKey publicKey) throws GeneralSecurityException {
+        return SignatureUtil.verify(signature, data, publicKey);
+    }
+
     // RSA Signatures
 
     /**
@@ -201,8 +228,8 @@ public class CryptoUtil {
      * @return the signature as a byte array
      * @throws GeneralSecurityException if an error occurs during signing
      */
-    public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        return SignatureUtil.sign(data, privateKey);
+    public static byte[] signRsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
+        return SignatureUtil.signRsa(data, privateKey);
     }
 
     /**
@@ -214,8 +241,9 @@ public class CryptoUtil {
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if an error occurs during verification
      */
-    public static boolean verify(byte[] signature, String data, PublicKey publicKey) throws GeneralSecurityException {
-        return SignatureUtil.verify(signature, data, publicKey);
+    public static boolean verifyRsa(byte[] signature, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        return SignatureUtil.verifyRsa(signature, data, publicKey);
     }
 
     // Ed25519 Signatures (ECC-based, modern and fast)
