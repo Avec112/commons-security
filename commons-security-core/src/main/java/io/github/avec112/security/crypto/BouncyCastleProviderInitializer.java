@@ -1,21 +1,24 @@
 package io.github.avec112.security.crypto;
 
+import java.security.Provider;
 import java.security.Security;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
+/**
+ * Gives access to BouncyCastle without changing which providers the application uses by default.
+ */
 public class BouncyCastleProviderInitializer {
 
+    /**
+     * Used for everything that does not depend on a key from the caller. For those keys the provider must be left out,
+     * so that Java can choose one that supports the key, for instance when it is stored in hardware.
+     */
+    protected static final Provider PROVIDER = new BouncyCastleProvider();
+
     static {
-        // Remove existing BC to prevent duplicates
-        Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
-
-        // Insert BC as the highest priority provider (position 1)
-        Security.insertProviderAt(new BouncyCastleProvider(), 1);
-
-        // Fail fast if registration fails
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-            throw new IllegalStateException("Failed to register BouncyCastle provider");
-        }
+        // Added last, as a fallback for keys that the other providers do not support. Has no effect if the application
+        // has already registered BouncyCastle
+        Security.addProvider(PROVIDER);
     }
 
     protected BouncyCastleProviderInitializer() {}

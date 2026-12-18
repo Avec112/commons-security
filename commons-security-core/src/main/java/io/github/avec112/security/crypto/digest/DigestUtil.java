@@ -36,7 +36,7 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
         Validate.notBlank(data);
         Objects.requireNonNull(digestAlgorithm);
 
-        MessageDigest digest = MessageDigest.getInstance(digestAlgorithm.getAlgorithm());
+        MessageDigest digest = MessageDigest.getInstance(digestAlgorithm.getAlgorithm(), PROVIDER);
         return digest.digest(data.getBytes(StandardCharsets.UTF_8));
     }
 

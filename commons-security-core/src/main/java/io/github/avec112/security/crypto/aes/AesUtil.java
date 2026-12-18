@@ -48,7 +48,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
     public static byte[] encrypt(byte[] data, SecretKey key, byte[] header) throws BadCipherConfigurationException {
         byte[] iv = getRandomNonce(IV_LENGTH_BYTE);
         try {
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION, PROVIDER);
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, iv));
             cipher.updateAAD(header);
             byte[] encrypted = cipher.doFinal(data);
@@ -77,7 +77,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
             throw new BadCipherTextException("The cipher text is too short");
         }
         try {
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION, PROVIDER);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, data, 0, IV_LENGTH_BYTE));
             cipher.updateAAD(header);
             return cipher.doFinal(data, IV_LENGTH_BYTE, data.length - IV_LENGTH_BYTE);
@@ -110,7 +110,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
      */
     public static SecretKey getAESKeyFromPassword(char[] password, byte[] salt, int keyLength)
             throws NoSuchAlgorithmException, InvalidKeySpecException {
-        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256", PROVIDER);
         // PBE = Password-based Encryption
         KeySpec spec = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS, keyLength);
         return new SecretKeySpec(factory.generateSecret(spec).getEncoded(), "AES");

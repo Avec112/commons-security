@@ -110,7 +110,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     private static PrivateKey toPrivateKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
+        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
         return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
     }
 
@@ -296,7 +296,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     private static PublicKey toPublicKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
+        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
         return keyFactory.generatePublic(new X509EncodedKeySpec(keyBytes));
     }
 

@@ -106,6 +106,8 @@ This is some common classes used when working with _Symmetric_ and _Asymmetric e
 * `PrivateKey` holds the _private key_ derived from `java.security.KeyPair` and can be used for decryption or for creating a signature. +
 `PrivateKey privateKey = keyPair.getPrivate();`
 
+NOTE: BouncyCastle is registered as the last security provider, unless the application has already registered it. The default providers of the application are not changed.
+
 NOTE: `toString()` on `Password`, `PlainText`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
 
 == Installation
@@ -443,7 +445,7 @@ Five employees are selected to have access to the vault and there must be at lea
 * *Join phase:* It's time to open the safe. The requirement is two (2) shares to open the vault. `Bob` and `Alice` bring their shares. By using _Shamir's Secret Sharing_ the shares from both will be joined and the secret recreated.
 
 == Digest (hashing)
-_Digest_ or _message digest_ is the result of __hashing__footnote:[https://en.wikipedia.org/wiki/Hash_function] data or content. The hashing is a one-way compression function to convert inputs of different lengths into a fixed-length output (hash value). The default used by this library is `SHA-2`@`SHA-512/256`. It provides 256-bit output with the internal 64-bit strength of SHA-512, combining high security with good performance on modern CPUs. Up to `SHA-2`@`SHA-512` is possible with `JDK 8`. Stronger and newer hashing like `SHA3` is not supported out of the box with `JDK 8`. That would require `JDK 9` or higher. However  __BouncyCastle__footnote:bc[https://www.bouncycastle.org/java.html] has been added as main provider and `SHA-3` is therefore available.
+_Digest_ or _message digest_ is the result of __hashing__footnote:[https://en.wikipedia.org/wiki/Hash_function] data or content. The hashing is a one-way compression function to convert inputs of different lengths into a fixed-length output (hash value). The default used by this library is `SHA-2`@`SHA-512/256`. It provides 256-bit output with the internal 64-bit strength of SHA-512, combining high security with good performance on modern CPUs. Up to `SHA-2`@`SHA-512` is possible with `JDK 8`. Stronger and newer hashing like `SHA3` is not supported out of the box with `JDK 8`. That would require `JDK 9` or higher. However  __BouncyCastle__footnote:bc[https://www.bouncycastle.org/java.html] is used by this library and `SHA-3` is therefore available.
 
 NOTE: SHA-512/256 produces a 256-bit digest with 128-bit collision resistance, the same as SHA-256 (SHA-512 has 256-bit),
 and is typically faster than SHA-256 on 64-bit systems without hardware support for SHA-256. Other algorithms such as SHA3-256 and SHA3-512 are also supported when using the BouncyCastle provider.

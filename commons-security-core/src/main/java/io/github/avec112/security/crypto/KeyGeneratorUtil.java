@@ -53,7 +53,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * @throws NoSuchAlgorithmException if AES algorithm is not available
      */
     public static SecretKey generateAesKey(AesKeySize keySize) throws NoSuchAlgorithmException {
-        KeyGenerator keyGen = KeyGenerator.getInstance("AES");
+        KeyGenerator keyGen = KeyGenerator.getInstance("AES", PROVIDER);
         keyGen.init(keySize.getKeySize());
         return keyGen.generateKey();
     }
@@ -82,7 +82,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      */
     public static KeyPair generateRsaKeyPair(RsaKeySize keySize)
             throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA", PROVIDER);
         keyPairGenerator.initialize(new RSAKeyGenParameterSpec(keySize.getKeySize(), RSAKeyGenParameterSpec.F4));
         return keyPairGenerator.generateKeyPair();
     }
@@ -128,7 +128,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
             throw new IllegalArgumentException("Use generateEd25519KeyPair() for Ed25519 curve");
         }
 
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("EC");
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("EC", PROVIDER);
         ECGenParameterSpec ecSpec = new ECGenParameterSpec(curve.getCurveName());
         keyPairGenerator.initialize(ecSpec);
         return keyPairGenerator.generateKeyPair();
@@ -161,7 +161,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * @throws NoSuchAlgorithmException if the Ed25519 algorithm is not available
      */
     public static KeyPair generateEd25519KeyPair() throws NoSuchAlgorithmException {
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("Ed25519");
+        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("Ed25519", PROVIDER);
         return keyPairGenerator.generateKeyPair();
     }
 
