@@ -68,6 +68,13 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto verify --algorithm ed25519 --text "A message" --signature "<signature>" --public-key ed.pub.pem
 ```
 
+Split a secret into five shares, where any three recreate it:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto shamir split --secret --shares 5 --threshold 3
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto shamir combine "<share 1>" "<share 2>" "<share 3>"
+```
+
 ---
 
 ## Commands
@@ -84,6 +91,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto password encode`              | Encodes a password for storage, with Argon2 by default.      |
 | `crypto password matches`             | Checks a password. The exit code is 1 if it does not match.  |
 | `crypto password upgrade`             | Encodes a password again with Argon2, if it uses another type. |
+| `crypto shamir split`                 | Splits a secret into shares.                                 |
+| `crypto shamir combine`               | Recreates the secret from enough shares.                     |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
