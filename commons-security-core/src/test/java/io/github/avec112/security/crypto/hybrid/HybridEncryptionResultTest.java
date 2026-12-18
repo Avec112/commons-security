@@ -14,7 +14,7 @@ class HybridEncryptionResultTest {
             new HybridEncryptionResult(new CipherText("cipherText"), "encryptedKey", AesKeySize.BIT_256);
 
     @Test
-    void jsonFormat() {
+    void jsonFormat() throws Exception {
         assertThat(RESULT.toJson()).isEqualToIgnoringWhitespace("""
                 {
                   "version": "2.0",
@@ -26,7 +26,7 @@ class HybridEncryptionResultTest {
     }
 
     @Test
-    void jsonRoundTrip() {
+    void jsonRoundTrip() throws Exception {
         assertThat(HybridEncryptionResult.fromJson(RESULT.toJson()))
                 .usingRecursiveComparison()
                 .isEqualTo(RESULT);
@@ -34,7 +34,7 @@ class HybridEncryptionResultTest {
 
     @ParameterizedTest
     @CsvSource({"BIT_128, GCM@128-bit", "BIT_192, GCM@192-bit", "BIT_256, GCM@256-bit"})
-    void describe(AesKeySize keySize, String expected) {
+    void describe(AesKeySize keySize, String expected) throws Exception {
         HybridEncryptionResult result =
                 new HybridEncryptionResult(new CipherText("cipherText"), "encryptedKey", keySize);
 

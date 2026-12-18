@@ -122,7 +122,7 @@ class HybridCipherTest {
     }
 
     @Test
-    void incompleteJsonIsReportedAsBadCipherText() {
+    void incompleteJsonIsReportedAsBadCipherText() throws Exception {
         HybridEncryptionResult result = HybridEncryptionResult.fromJson("{}");
 
         assertThrows(

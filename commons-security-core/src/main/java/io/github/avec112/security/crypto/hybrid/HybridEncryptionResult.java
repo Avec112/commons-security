@@ -2,8 +2,10 @@ package io.github.avec112.security.crypto.hybrid;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -46,10 +48,19 @@ public class HybridEncryptionResult {
      *
      * @param json the JSON string to parse
      * @return the deserialized HybridEncryptionResult
-     * @throws com.google.gson.JsonSyntaxException if JSON is malformed
+     * @throws BadCipherTextException if the JSON is malformed or empty
      */
-    public static HybridEncryptionResult fromJson(String json) {
-        return GSON.fromJson(json, HybridEncryptionResult.class);
+    public static HybridEncryptionResult fromJson(String json) throws BadCipherTextException {
+        HybridEncryptionResult result;
+        try {
+            result = GSON.fromJson(json, HybridEncryptionResult.class);
+        } catch (JsonParseException e) {
+            throw new BadCipherTextException("The encrypted data is not valid JSON", e);
+        }
+        if (result == null) {
+            throw new BadCipherTextException("The encrypted data is empty");
+        }
+        return result;
     }
 
     /**

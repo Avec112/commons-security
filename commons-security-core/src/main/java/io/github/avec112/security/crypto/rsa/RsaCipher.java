@@ -9,6 +9,7 @@ import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.security.interfaces.RSAKey;
 import java.security.spec.MGF1ParameterSpec;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
@@ -31,6 +32,8 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
 
     private static final String RSA_TRANSFORMATION = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
 
+    private static final int OAEP_OVERHEAD_BYTE = 2 * 32 + 2; // two SHA-256 digests and two bytes
+
     // Must be explicit, since the providers have different defaults. BouncyCastle uses SHA-256 in MGF1, the JDK SHA-1
     private static final OAEPParameterSpec OAEP_PARAMETERS =
             new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
@@ -43,6 +46,7 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
      * @return the encrypted cipher text
      * @throws BadCipherConfigurationException if the RSA cipher cannot be initialized properly, or the key has less than
      *                                         2048 bits
+     * @throws PlainTextTooLongException if the text does not fit the key. Hybrid encryption has no such limit
      */
     public CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
 
@@ -50,12 +54,15 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
         Validate.nonNull(publicKey, MissingPublicKeyException::new);
 
+        byte[] input = plainText.getValue().getBytes(StandardCharsets.UTF_8);
         try {
             Validate.strongKey(publicKey);
-            byte[] input = plainText.getValue().getBytes(StandardCharsets.UTF_8);
+            requireFits(input, publicKey);
             byte[] cipherText = processCipher(Cipher.ENCRYPT_MODE, publicKey, input);
             return new CipherText(EncodingUtil.base64Encode(cipherText));
-        } catch (Exception e) {
+        } catch (PlainTextTooLongException e) {
+            throw e;
+        } catch (GeneralSecurityException | RuntimeException e) {
             throw new BadCipherConfigurationException(ExceptionUtils.getRootCauseMessage(e), e);
         }
     }
@@ -94,6 +101,17 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
                 | NoSuchPaddingException
                 | InvalidAlgorithmParameterException e) {
             throw new BadCipherConfigurationException("RSA cipher configuration failed", e);
+        }
+    }
+
+    private static void requireFits(byte[] input, PublicKey publicKey) {
+        if (publicKey instanceof RSAKey) {
+            int keyLength = (((RSAKey) publicKey).getModulus().bitLength() + 7) / Byte.SIZE;
+            int limit = keyLength - OAEP_OVERHEAD_BYTE;
+            if (input.length > limit) {
+                throw new PlainTextTooLongException("RSA can encrypt at most " + limit
+                        + " bytes with this key, but the text has " + input.length + ". Use hybrid encryption instead");
+            }
         }
     }
 

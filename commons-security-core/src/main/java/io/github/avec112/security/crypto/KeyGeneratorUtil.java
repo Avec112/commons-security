@@ -89,22 +89,22 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates an RSA key pair using the default key size 3072 bits.
      *
      * @return a {@link KeyPair} containing the public and private RSA keys generated using the default key size.
-     * @throws Exception if an error occurs during RSA key pair generation, such as when the cryptographic algorithm
-     *                   "RSA" is unavailable or an invalid key size is specified.
+     * @throws NoSuchAlgorithmException if the RSA algorithm is not available
+     * @throws InvalidAlgorithmParameterException if the key size is not supported
      */
-    public static KeyPair generateRsaKeyPair() throws Exception {
+    public static KeyPair generateRsaKeyPair() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
         return generateRsaKeyPair(DEFAULT_RSA_KEY_SIZE);
     }
 
-    public static KeyPair generateRsaKeyPair4096() throws Exception {
+    public static KeyPair generateRsaKeyPair4096() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
         return generateRsaKeyPair(RsaKeySize.BIT_4096);
     }
 
-    public static KeyPair generateRsaKeyPair3072() throws Exception {
+    public static KeyPair generateRsaKeyPair3072() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
         return generateRsaKeyPair(RsaKeySize.BIT_3072);
     }
 
-    public static KeyPair generateRsaKeyPair2048() throws Exception {
+    public static KeyPair generateRsaKeyPair2048() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
         return generateRsaKeyPair(RsaKeySize.BIT_2048);
     }
 

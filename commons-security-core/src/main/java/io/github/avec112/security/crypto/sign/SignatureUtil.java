@@ -3,6 +3,8 @@ package io.github.avec112.security.crypto.sign;
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.InvalidKeyException;
+import java.security.Key;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
@@ -15,6 +17,8 @@ import org.apache.commons.lang3.Validate;
 
 /**
  * Unified utility class for creating and verifying digital signatures.
+ *
+ * <p>A key of the wrong type or that is too weak gives {@link InvalidKeyException}. No argument can be null.</p>
  *
  * <p>Supports multiple signature algorithms:</p>
  * <ul>
@@ -135,7 +139,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the Ed25519 private key
      * @return the signature bytes (64 bytes)
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data is blank or privateKey is null
+     * @throws IllegalArgumentException if data is blank
      */
     public static byte[] signEd25519(String data, PrivateKey privateKey) throws GeneralSecurityException {
         Validate.notBlank(data, "data cannot be blank");
@@ -151,7 +155,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the Ed25519 private key
      * @return the signature bytes (64 bytes)
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data or privateKey is null
      */
     public static byte[] signEd25519(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
@@ -168,7 +171,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the Ed25519 public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if any parameter is null or data is blank
+     * @throws IllegalArgumentException if data is blank
      */
     public static boolean verifyEd25519(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
@@ -187,7 +190,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the Ed25519 public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if any parameter is null
      */
     public static boolean verifyEd25519(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
@@ -208,7 +210,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data is blank or privateKey is null
+     * @throws IllegalArgumentException if data is blank
      */
     public static byte[] signEcdsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
         Validate.notBlank(data, "data cannot be blank");
@@ -224,7 +226,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the ECDSA private key
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data or privateKey is null
      */
     public static byte[] signEcdsa(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
@@ -241,7 +242,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the ECDSA public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if any parameter is null or data is blank
+     * @throws IllegalArgumentException if data is blank
      */
     public static boolean verifyEcdsa(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
@@ -260,7 +261,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the ECDSA public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if any parameter is null
      */
     public static boolean verifyEcdsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
@@ -305,11 +305,12 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      *
      * @param key the EC key (public or private)
      * @return the signature algorithm name (e.g., "SHA256withECDSA")
+     * @throws InvalidKeyException if the key is not an EC key
      */
-    private static String determineEcdsaAlgorithm(java.security.Key key) {
+    private static String determineEcdsaAlgorithm(Key key) throws InvalidKeyException {
         String algorithm = key.getAlgorithm();
         if (!"EC".equals(algorithm) || !(key instanceof ECKey)) {
-            throw new IllegalArgumentException("Key must be an EC key, but was: " + algorithm);
+            throw new InvalidKeyException("Key must be an EC key, but was: " + algorithm);
         }
         int curveSize = ((ECKey) key).getParams().getOrder().bitLength();
         if (curveSize <= 256) {

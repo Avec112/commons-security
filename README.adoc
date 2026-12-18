@@ -927,6 +927,30 @@ byte[] decrypted = cipher.decryptToBytes(restored, keyPair.getPrivate());
 String version = CryptoUtil.getVersion();
 ----
 
+=== Error Handling
+
+[cols="1,2"]
+|===
+|Exception |Meaning
+
+|`BadCipherTextException`
+|The data cannot be decrypted. It is corrupt, altered or in an unknown format, or the key or password is wrong.
+
+|`BadCipherConfigurationException`
+|Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
+
+|`InvalidKeyException`
+|The key has the wrong type or is too weak for the signature.
+
+|`IllegalArgumentException`
+|An argument is not valid, such as blank text, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
+
+|`NullPointerException`
+|An argument is missing.
+|===
+
+The first three are all `GeneralSecurityException`, so it is enough to catch that one.
+
 NOTE: Blank text is rejected with an exception by AES, RSA, ECIES and hybrid encryption, digests, signatures and password encoding.
 
 NOTE: Other public classes, such as `AesUtil` and `Validate`, are internal helpers. They may change without notice.
