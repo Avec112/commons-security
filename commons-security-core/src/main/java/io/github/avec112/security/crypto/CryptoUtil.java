@@ -21,6 +21,7 @@ import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import javax.crypto.SecretKey;
 
 /**
  * Utility class providing cryptographic functions such as encryption, decryption, hashing, signature
@@ -65,6 +66,33 @@ public class CryptoUtil {
     public static PlainText aesDecrypt(CipherText cipherText, Password password)
             throws BadCipherConfigurationException, BadCipherTextException {
         return AesCipher.withDefaults().decrypt(cipherText, password);
+    }
+
+    /**
+     * Encrypts the provided plaintext using AES encryption with the given AES key. This is much faster than with a
+     * password, since no key has to be derived.
+     *
+     * @param plainText the plaintext to encrypt
+     * @param key the AES key, for example from {@link KeyGeneratorUtil#generateAesKey()}
+     * @return the encrypted ciphertext
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     */
+    public static CipherText aesEncrypt(PlainText plainText, SecretKey key) throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().encrypt(plainText, key);
+    }
+
+    /**
+     * Decrypts the provided ciphertext using AES decryption with the given AES key.
+     *
+     * @param cipherText the ciphertext to be decrypted
+     * @param key the AES key used for encryption
+     * @return the decrypted plaintext
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     * @throws BadCipherTextException if the provided ciphertext is invalid or decryption fails
+     */
+    public static PlainText aesDecrypt(CipherText cipherText, SecretKey key)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().decrypt(cipherText, key);
     }
 
     // ========== Asymmetric Encryption Methods ==========

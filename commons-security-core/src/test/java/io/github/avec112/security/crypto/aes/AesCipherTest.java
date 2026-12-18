@@ -66,11 +66,11 @@ class AesCipherTest {
 
         assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, PASSWORD));
         assertThrows(BlankPlainTextException.class, () -> cipher.encrypt(new PlainText(" "), PASSWORD));
-        assertThrows(NullPointerException.class, () -> cipher.encrypt(PLAIN_TEXT, null));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt(PLAIN_TEXT, (Password) null));
         assertThrows(IllegalArgumentException.class, () -> cipher.encrypt(PLAIN_TEXT, new Password(" ")));
         assertThrows(MissingCipherTextException.class, () -> cipher.decrypt(null, PASSWORD));
         assertThrows(BlankCipherTextException.class, () -> cipher.decrypt(new CipherText(" "), PASSWORD));
-        assertThrows(NullPointerException.class, () -> cipher.decrypt(cipherText, null));
+        assertThrows(NullPointerException.class, () -> cipher.decrypt(cipherText, (Password) null));
         assertThrows(IllegalArgumentException.class, () -> cipher.decrypt(cipherText, new Password(" ")));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
     }
@@ -128,8 +128,8 @@ class AesCipherTest {
         AesCipher cipher = AesCipher.withDefaults();
 
         assertThrows(NullPointerException.class, () -> cipher.encrypt((byte[]) null, PASSWORD));
-        assertThrows(NullPointerException.class, () -> cipher.encrypt(new byte[1], null));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt(new byte[1], (Password) null));
         assertThrows(NullPointerException.class, () -> cipher.decryptToBytes(null, PASSWORD));
-        assertThrows(NullPointerException.class, () -> cipher.decryptToBytes(new byte[1], null));
+        assertThrows(NullPointerException.class, () -> cipher.decryptToBytes(new byte[1], (Password) null));
     }
 }

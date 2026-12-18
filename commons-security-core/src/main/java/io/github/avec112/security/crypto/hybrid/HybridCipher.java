@@ -19,6 +19,7 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -36,12 +37,14 @@ import org.apache.commons.lang3.StringUtils;
  */
 public final class HybridCipher {
 
-    private static final HybridCipher DEFAULTS = new HybridCipher(AesKeySize.BIT_256);
+    private static final HybridCipher DEFAULTS = new HybridCipher(AesKeySize.BIT_256, new byte[0]);
 
     private final AesKeySize aesKeySize;
+    private final byte[] associatedData;
 
-    private HybridCipher(AesKeySize aesKeySize) {
+    private HybridCipher(AesKeySize aesKeySize, byte[] associatedData) {
         this.aesKeySize = aesKeySize;
+        this.associatedData = associatedData;
     }
 
     /**
@@ -61,7 +64,19 @@ public final class HybridCipher {
      */
     public HybridCipher withKeySize(AesKeySize aesKeySize) {
         Validate.nonNull(aesKeySize, "aesKeySize");
-        return new HybridCipher(aesKeySize);
+        return new HybridCipher(aesKeySize, associatedData);
+    }
+
+    /**
+     * Returns a copy that binds the encrypted data to the given context, such as a user id. The associated data is not part
+     * of the result, but decryption fails unless the same value is given.
+     *
+     * @param associatedData the context, or an empty array for none
+     * @return a new cipher
+     */
+    public HybridCipher withAssociatedData(byte[] associatedData) {
+        Validate.nonNull(associatedData, "associatedData");
+        return new HybridCipher(aesKeySize, associatedData.clone());
     }
 
     /**
@@ -152,9 +167,9 @@ public final class HybridCipher {
         return new SecretKeySpec(key, "AES");
     }
 
-    private static byte[] header(AesKeySize keySize) {
+    private byte[] header(AesKeySize keySize) {
         String header = "hybrid." + HybridEncryptionResult.VERSION + "." + keySize.getKeySize();
-        return header.getBytes(StandardCharsets.US_ASCII);
+        return ArrayUtils.addAll(header.getBytes(StandardCharsets.US_ASCII), associatedData);
     }
 
     /** A result read from JSON may lack any of the fields. */

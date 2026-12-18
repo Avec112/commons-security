@@ -4,12 +4,12 @@ import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
-import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
@@ -18,7 +18,7 @@ import picocli.CommandLine.Spec;
 /** Demonstrates AES-GCM encryption from commons-security-core. */
 @Command(
         name = "aes-encrypt",
-        description = "Encrypts text or a file using AES-GCM with PBKDF2-derived key.",
+        description = "Encrypts text or a file using AES-GCM and a password or an AES key.",
         mixinStandardHelpOptions = true)
 public class AesEncryptCommand implements Callable<Integer> {
     @Spec
@@ -35,11 +35,17 @@ public class AesEncryptCommand implements Callable<Integer> {
     @Option(
             names = {"--key-size"},
             defaultValue = "256",
-            description = "AES key size in bits: 128, 192 or 256. Default: ${DEFAULT-VALUE}.")
+            description = "AES key size in bits with --password: 128, 192 or 256. Default: ${DEFAULT-VALUE}.")
     private int keySize;
 
-    @Mixin
-    private PasswordOption password;
+    @ArgGroup(multiplicity = "1")
+    private SecretOption secret;
+
+    @Option(
+            names = {"--associated-data"},
+            defaultValue = "",
+            description = "Text to bind the result to, such as a user id. The same text is then needed to decrypt.")
+    private String associatedData;
 
     static class Input {
         @Option(
@@ -60,15 +66,25 @@ public class AesEncryptCommand implements Callable<Integer> {
         if ((input.file == null) != (out == null)) {
             throw new ParameterException(spec.commandLine(), "--in and --out must be used together");
         }
-        AesCipher aesCipher = AesCipher.withDefaults().withKeySize(AesKeySize.getKeySize(keySize));
+        AesCipher aesCipher = AesCipher.withDefaults()
+                .withKeySize(AesKeySize.getKeySize(keySize))
+                .withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
             OutputFile.requireNew(out);
-            Files.write(out, aesCipher.encrypt(Files.readAllBytes(input.file), password.toPassword()));
+            byte[] data = Files.readAllBytes(input.file);
+            Files.write(
+                    out,
+                    secret.isKey()
+                            ? aesCipher.encrypt(data, secret.loadKey())
+                            : aesCipher.encrypt(data, secret.toPassword()));
             spec.commandLine().getOut().println("Encrypted file: " + out);
             return 0;
         }
-        // Alternative CryptoUtil.aesEncrypt(plainText, password);
-        CipherText cipherText = aesCipher.encrypt(new PlainText(input.text), password.toPassword());
+        // Alternative CryptoUtil.aesEncrypt(plainText, password) or CryptoUtil.aesEncrypt(plainText, key)
+        PlainText plainText = new PlainText(input.text);
+        CipherText cipherText = secret.isKey()
+                ? aesCipher.encrypt(plainText, secret.loadKey())
+                : aesCipher.encrypt(plainText, secret.toPassword());
         spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());
         return 0;
     }

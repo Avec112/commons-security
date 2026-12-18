@@ -63,11 +63,14 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
 
     // HPKE parameters. Both sides must use the same values
     private static final byte[] INFO = ("commons-security ECIES v" + VERSION).getBytes(StandardCharsets.US_ASCII);
-    private static final byte[] NO_AAD = new byte[0];
 
-    private static final EciesCipher DEFAULTS = new EciesCipher();
+    private static final EciesCipher DEFAULTS = new EciesCipher(new byte[0]);
 
-    private EciesCipher() {}
+    private final byte[] associatedData;
+
+    private EciesCipher(byte[] associatedData) {
+        this.associatedData = associatedData;
+    }
 
     /**
      * Returns the cipher.
@@ -76,6 +79,18 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
      */
     public static EciesCipher withDefaults() {
         return DEFAULTS;
+    }
+
+    /**
+     * Returns a copy that binds the encrypted data to the given context, such as a user id. The associated data is neither
+     * encrypted nor stored, but decryption fails unless the same value is given.
+     *
+     * @param associatedData the context, or an empty array for none
+     * @return a new cipher
+     */
+    public EciesCipher withAssociatedData(byte[] associatedData) {
+        Validate.nonNull(associatedData, "associatedData");
+        return new EciesCipher(associatedData.clone());
     }
 
     /**
@@ -152,13 +167,14 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
         return open(Arrays.copyOfRange(ciphertext, 1, ciphertext.length), privateKey);
     }
 
-    private static byte[] seal(byte[] plaintext, PublicKey publicKey) throws BadCipherConfigurationException {
+    private byte[] seal(byte[] plaintext, PublicKey publicKey) throws BadCipherConfigurationException {
         Validate.nonNull(publicKey, MissingPublicKeyException::new);
         try {
             AsymmetricKeyParameter parsed = PublicKeyFactory.createKey(publicKey.getEncoded());
             HPKE hpke = hpkeFor(parsed, publicKey);
             byte[] point = ((ECPublicKeyParameters) parsed).getQ().getEncoded(false);
-            byte[][] sealed = hpke.seal(hpke.deserializePublicKey(point), INFO, NO_AAD, plaintext, null, null, null);
+            byte[][] sealed =
+                    hpke.seal(hpke.deserializePublicKey(point), INFO, associatedData, plaintext, null, null, null);
             byte[] encrypted = sealed[0];
             byte[] ephemeralKey = sealed[1];
             return ByteBuffer.allocate(ephemeralKey.length + encrypted.length)
@@ -170,7 +186,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
         }
     }
 
-    private static byte[] open(byte[] data, PrivateKey privateKey)
+    private byte[] open(byte[] data, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         HPKE hpke;
         AsymmetricCipherKeyPair keyPair;
@@ -188,7 +204,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
         byte[] ephemeralKey = Arrays.copyOf(data, hpke.getEncSize());
         byte[] encrypted = Arrays.copyOfRange(data, hpke.getEncSize(), data.length);
         try {
-            return hpke.open(ephemeralKey, keyPair, INFO, NO_AAD, encrypted, null, null, null);
+            return hpke.open(ephemeralKey, keyPair, INFO, associatedData, encrypted, null, null, null);
         } catch (InvalidCipherTextException | RuntimeException e) {
             // BouncyCastle throws unchecked exceptions for an invalid ephemeral key
             throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);

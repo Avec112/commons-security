@@ -10,6 +10,7 @@ import picocli.CommandLine;
             AesEncryptCommand.class,
             AesDecryptCommand.class,
             KeygenCommand.class,
+            SecretKeygenCommand.class,
             HybridEncryptCommand.class,
             HybridDecryptCommand.class,
             SignCommand.class,

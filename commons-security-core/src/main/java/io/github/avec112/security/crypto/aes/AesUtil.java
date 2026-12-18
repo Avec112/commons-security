@@ -23,6 +23,9 @@ import javax.crypto.spec.SecretKeySpec;
  * AES = Advanced Encryption Standard.
  * AES uses the same key for encryption also called symmetrical encryption.
  *
+ * <p>The AES key may come from the user, so Java chooses a security provider that supports it. All the parameters are set
+ * explicitly, so the result is the same with any provider.</p>
+ *
  * <p>The values used here are part of the data formats. Changing them requires a new format version.</p>
  */
 public class AesUtil extends BouncyCastleProviderInitializer {
@@ -48,7 +51,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
     public static byte[] encrypt(byte[] data, SecretKey key, byte[] header) throws BadCipherConfigurationException {
         byte[] iv = getRandomNonce(IV_LENGTH_BYTE);
         try {
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION, PROVIDER);
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, iv));
             cipher.updateAAD(header);
             byte[] encrypted = cipher.doFinal(data);
@@ -77,7 +80,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
             throw new BadCipherTextException("The cipher text is too short");
         }
         try {
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION, PROVIDER);
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, data, 0, IV_LENGTH_BYTE));
             cipher.updateAAD(header);
             return cipher.doFinal(data, IV_LENGTH_BYTE, data.length - IV_LENGTH_BYTE);

@@ -82,15 +82,23 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-decrypt --in report.pdf.enc --out report2.pdf --password
 ```
 
+Encrypt with an AES key instead of a password. The text is also bound to a user id, so it cannot be used for another user:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto secret-keygen --out aes.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --text "A message" --key-file aes.key --associated-data "user:42"
+```
+
 ---
 
 ## Commands
 
 | Command                   | Description                                                            |
 |---------------------------|------------------------------------------------------------------------|
-| `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password.                  |
-| `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password.                  |
+| `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password or an AES key.    |
+| `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password or an AES key.    |
 | `crypto keygen`           | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files.    |
+| `crypto secret-keygen`    | Generates an AES key and saves it to a file.                           |
 | `crypto hybrid-encrypt`   | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`   | Decrypts the JSON from `hybrid-encrypt`.                               |
 | `crypto sign`             | Signs text. The key decides between RSA, ECDSA and Ed25519.              |

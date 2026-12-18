@@ -308,6 +308,39 @@ The key size is stored in the cipher text, so the recipient does not need to kno
 
 A wrong password or altered data gives `BadCipherTextException`.
 
+==== AES Encryption with a Key
+
+Use an AES key instead of a password when the key is made and stored by an application. It is much faster, since no key has to be derived, and stronger than most passwords.
+
+[source,java]
+.AES encryption and decryption with a key
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey(); // 256-bit. See KeyStorageUtil for how to store it
+
+CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key);
+PlainText plainText = CryptoUtil.aesDecrypt(cipherText, key);
+----
+
+The format is `v1.key.<data>`, where the data is the Base64 encoded IV and encrypted text. The key size is decided by the key.
+
+NOTE: The IV is random, so do not use the same key for more than about four billion (2^32^) encryptions.
+
+=== Associated Data
+
+Encrypted data can be bound to a context, such as a user id or a file name. Then it cannot be moved to another context without being detected. The associated data is neither encrypted nor stored. Decryption gives `BadCipherTextException` unless the same value is given.
+
+[source,java]
+.Encrypt a value that only is valid for one user
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+AesCipher cipher = AesCipher.withDefaults().withAssociatedData("user:42".getBytes(StandardCharsets.UTF_8));
+
+CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), key);
+PlainText plainText = cipher.decrypt(cipherText, key);
+----
+
+`HybridCipher` and `EciesCipher` have the same method.
+
 == Hybrid Encryption
 
 Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated AES key, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
