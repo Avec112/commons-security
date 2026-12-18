@@ -280,6 +280,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     private static byte[] signWith(Signature signature, byte[] data, PrivateKey privateKey)
             throws GeneralSecurityException {
+        io.github.avec112.security.crypto.validate.Validate.strongKey(privateKey);
         signature.initSign(privateKey);
         signature.update(data);
         return signature.sign();
