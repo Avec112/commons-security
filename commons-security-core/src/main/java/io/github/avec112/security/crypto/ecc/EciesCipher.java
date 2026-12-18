@@ -64,10 +64,10 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @param plaintext the text to encrypt
      * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
      * @return the encrypted ciphertext bytes
-     * @throws Exception if encryption fails
+     * @throws GeneralSecurityException if encryption fails
      * @throws IllegalArgumentException if plaintext is null or publicKey is null
      */
-    public static byte[] encrypt(String plaintext, PublicKey publicKey) throws Exception {
+    public static byte[] encrypt(String plaintext, PublicKey publicKey) throws GeneralSecurityException {
         Objects.requireNonNull(plaintext, "plaintext cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
@@ -80,10 +80,10 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @param plaintext the data to encrypt
      * @param publicKey the recipient's EC public key
      * @return the encrypted ciphertext bytes
-     * @throws Exception if encryption fails
+     * @throws GeneralSecurityException if encryption fails
      * @throws IllegalArgumentException if plaintext or publicKey is null
      */
-    public static byte[] encrypt(byte[] plaintext, PublicKey publicKey) throws Exception {
+    public static byte[] encrypt(byte[] plaintext, PublicKey publicKey) throws GeneralSecurityException {
         Objects.requireNonNull(plaintext, "plaintext cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
@@ -100,10 +100,10 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @param ciphertext the encrypted data
      * @param privateKey the recipient's EC private key
      * @return the decrypted plaintext string
-     * @throws Exception if decryption fails
+     * @throws GeneralSecurityException if decryption fails
      * @throws IllegalArgumentException if ciphertext or privateKey is null
      */
-    public static String decrypt(byte[] ciphertext, PrivateKey privateKey) throws Exception {
+    public static String decrypt(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(ciphertext, "ciphertext cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -117,10 +117,10 @@ public class EciesCipher extends BouncyCastleProviderInitializer {
      * @param ciphertext the encrypted data
      * @param privateKey the recipient's EC private key
      * @return the decrypted plaintext bytes
-     * @throws Exception if decryption fails
+     * @throws GeneralSecurityException if decryption fails
      * @throws IllegalArgumentException if ciphertext or privateKey is null
      */
-    public static byte[] decryptToBytes(byte[] ciphertext, PrivateKey privateKey) throws Exception {
+    public static byte[] decryptToBytes(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(ciphertext, "ciphertext cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 

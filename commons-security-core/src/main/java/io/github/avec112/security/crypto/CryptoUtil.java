@@ -19,6 +19,7 @@ import io.github.avec112.security.crypto.shamir.Shamir;
 import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.shamir.Shares;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
+import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 
@@ -77,9 +78,10 @@ public class CryptoUtil {
      * @param plainText the plaintext to encrypt
      * @param publicKey the public key to use for encryption
      * @return the encrypted ciphertext
-     * @throws Exception if an error occurs during encryption
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      */
-    public static CipherText rsaEncrypt(PlainText plainText, PublicKey publicKey) throws Exception {
+    public static CipherText rsaEncrypt(PlainText plainText, PublicKey publicKey)
+            throws BadCipherConfigurationException {
         RsaCipher cipher = new RsaCipher();
         return cipher.encrypt(plainText, publicKey);
     }
@@ -90,9 +92,11 @@ public class CryptoUtil {
      * @param cipherText the ciphertext to be decrypted
      * @param privateKey the private key to use for decryption
      * @return the decrypted plaintext
-     * @throws Exception if an error occurs during decryption
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or the key is wrong
      */
-    public static PlainText rsaDecrypt(CipherText cipherText, PrivateKey privateKey) throws Exception {
+    public static PlainText rsaDecrypt(CipherText cipherText, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
         RsaCipher cipher = new RsaCipher();
         return cipher.decrypt(cipherText, privateKey);
     }
@@ -106,9 +110,9 @@ public class CryptoUtil {
      * @param plainText the plaintext to encrypt
      * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
      * @return the encrypted ciphertext bytes
-     * @throws Exception if an error occurs during encryption
+     * @throws GeneralSecurityException if an error occurs during encryption
      */
-    public static byte[] eciesEncrypt(String plainText, PublicKey publicKey) throws Exception {
+    public static byte[] eciesEncrypt(String plainText, PublicKey publicKey) throws GeneralSecurityException {
         return EciesCipher.encrypt(plainText, publicKey);
     }
 
@@ -118,9 +122,9 @@ public class CryptoUtil {
      * @param ciphertext the encrypted data
      * @param privateKey the recipient's EC private key
      * @return the decrypted plaintext string
-     * @throws Exception if an error occurs during decryption
+     * @throws GeneralSecurityException if an error occurs during decryption
      */
-    public static String eciesDecrypt(byte[] ciphertext, PrivateKey privateKey) throws Exception {
+    public static String eciesDecrypt(byte[] ciphertext, PrivateKey privateKey) throws GeneralSecurityException {
         return EciesCipher.decrypt(ciphertext, privateKey);
     }
 
@@ -155,9 +159,9 @@ public class CryptoUtil {
      *
      * @param data the data to digest
      * @return the digest as a byte array
-     * @throws Exception if an error occurs during digesting
+     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static byte[] digest(String data) throws Exception {
+    public static byte[] digest(String data) throws GeneralSecurityException {
         return DigestUtil.digest(data);
     }
 
@@ -166,9 +170,9 @@ public class CryptoUtil {
      *
      * @param data the data to digest
      * @return the Base64-encoded digest
-     * @throws Exception if an error occurs during digesting
+     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static String base64Digest(String data) throws Exception {
+    public static String base64Digest(String data) throws GeneralSecurityException {
         return DigestUtil.base64Digest(data);
     }
 
@@ -177,9 +181,9 @@ public class CryptoUtil {
      *
      * @param data the data to digest
      * @return the hex-encoded digest
-     * @throws Exception if an error occurs during digesting
+     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static String hexDigest(String data) throws Exception {
+    public static String hexDigest(String data) throws GeneralSecurityException {
         return DigestUtil.hexDigest(data);
     }
 
@@ -193,9 +197,9 @@ public class CryptoUtil {
      * @param data       the data to sign
      * @param privateKey the RSA private key to use for signing
      * @return the signature as a byte array
-     * @throws Exception if an error occurs during signing
+     * @throws GeneralSecurityException if an error occurs during signing
      */
-    public static byte[] sign(String data, PrivateKey privateKey) throws Exception {
+    public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
         return SignatureUtil.sign(data, privateKey);
     }
 
@@ -206,9 +210,9 @@ public class CryptoUtil {
      * @param data      the original data
      * @param publicKey the RSA public key to use for verification
      * @return true if the signature is valid, false otherwise
-     * @throws Exception if an error occurs during verification
+     * @throws GeneralSecurityException if an error occurs during verification
      */
-    public static boolean verify(byte[] signature, String data, PublicKey publicKey) throws Exception {
+    public static boolean verify(byte[] signature, String data, PublicKey publicKey) throws GeneralSecurityException {
         return SignatureUtil.verify(signature, data, publicKey);
     }
 
@@ -221,9 +225,9 @@ public class CryptoUtil {
      * @param data       the data to sign
      * @param privateKey the Ed25519 private key to use for signing
      * @return the signature as a byte array (64 bytes)
-     * @throws Exception if an error occurs during signing
+     * @throws GeneralSecurityException if an error occurs during signing
      */
-    public static byte[] signEd25519(String data, PrivateKey privateKey) throws Exception {
+    public static byte[] signEd25519(String data, PrivateKey privateKey) throws GeneralSecurityException {
         return SignatureUtil.signEd25519(data, privateKey);
     }
 
@@ -234,9 +238,10 @@ public class CryptoUtil {
      * @param data      the original data
      * @param publicKey the Ed25519 public key to use for verification
      * @return true if the signature is valid, false otherwise
-     * @throws Exception if an error occurs during verification
+     * @throws GeneralSecurityException if an error occurs during verification
      */
-    public static boolean verifyEd25519(byte[] signature, String data, PublicKey publicKey) throws Exception {
+    public static boolean verifyEd25519(byte[] signature, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
         return SignatureUtil.verifyEd25519(signature, data, publicKey);
     }
 
@@ -249,9 +254,9 @@ public class CryptoUtil {
      * @param data       the data to sign
      * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
      * @return the signature as a byte array
-     * @throws Exception if an error occurs during signing
+     * @throws GeneralSecurityException if an error occurs during signing
      */
-    public static byte[] signEcdsa(String data, PrivateKey privateKey) throws Exception {
+    public static byte[] signEcdsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
         return SignatureUtil.signEcdsa(data, privateKey);
     }
 
@@ -262,9 +267,10 @@ public class CryptoUtil {
      * @param data      the original data
      * @param publicKey the ECDSA public key
      * @return true if the signature is valid, false otherwise
-     * @throws Exception if an error occurs during verification
+     * @throws GeneralSecurityException if an error occurs during verification
      */
-    public static boolean verifyEcdsa(byte[] signature, String data, PublicKey publicKey) throws Exception {
+    public static boolean verifyEcdsa(byte[] signature, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
         return SignatureUtil.verifyEcdsa(signature, data, publicKey);
     }
 
@@ -277,9 +283,10 @@ public class CryptoUtil {
      * @param plainText the plaintext to encrypt
      * @param publicKey the public key to use for encrypting the symmetric key
      * @return a HybridEncryptionResult containing the encrypted data and metadata
-     * @throws Exception if an error occurs during encryption
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      */
-    public static HybridEncryptionResult hybridEncrypt(PlainText plainText, PublicKey publicKey) throws Exception {
+    public static HybridEncryptionResult hybridEncrypt(PlainText plainText, PublicKey publicKey)
+            throws BadCipherConfigurationException {
         return HybridCipher.withDefaults().encrypt(plainText, publicKey);
     }
 
@@ -290,9 +297,11 @@ public class CryptoUtil {
      * @param result     the HybridEncryptionResult containing the encrypted data and metadata
      * @param privateKey the private key to use for decrypting the symmetric key
      * @return the decrypted plaintext
-     * @throws Exception if an error occurs during decryption
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or the key is wrong
      */
-    public static PlainText hybridDecrypt(HybridEncryptionResult result, PrivateKey privateKey) throws Exception {
+    public static PlainText hybridDecrypt(HybridEncryptionResult result, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
         return HybridCipher.withDefaults().decrypt(result, privateKey);
     }
 

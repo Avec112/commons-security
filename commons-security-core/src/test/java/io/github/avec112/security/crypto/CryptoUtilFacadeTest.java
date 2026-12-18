@@ -22,6 +22,7 @@ import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.shamir.Shares;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.security.KeyPair;
+import java.util.Arrays;
 import javax.crypto.BadPaddingException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -568,5 +569,13 @@ class CryptoUtilFacadeTest {
                 expected,
                 decryptedFromUtils,
                 "EciesCipher.decrypt should correctly decrypt ciphertext from CryptoUtil.eciesEncrypt");
+    }
+
+    /** Callers should not have to catch Exception to use the facade. */
+    @Test
+    void facadeDeclaresSpecificExceptions() {
+        assertThat(CryptoUtil.class.getDeclaredMethods())
+                .filteredOn(method -> Arrays.asList(method.getExceptionTypes()).contains(Exception.class))
+                .isEmpty();
     }
 }

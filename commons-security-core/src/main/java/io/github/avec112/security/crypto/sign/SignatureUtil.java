@@ -66,7 +66,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
      */
-    public static byte[] sign(String data, PrivateKey privateKey) throws Exception {
+    public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
         Validate.notBlank(data, "data cannot be blank");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -81,7 +81,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
      */
-    public static byte[] sign(byte[] data, PrivateKey privateKey) throws Exception {
+    public static byte[] sign(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -97,7 +97,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
      */
-    public static boolean verify(byte[] signatureBytes, String data, PublicKey publicKey) throws Exception {
+    public static boolean verify(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes);
         Validate.notBlank(data);
         Objects.requireNonNull(publicKey);
@@ -114,7 +115,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
      */
-    public static boolean verify(byte[] signatureBytes, byte[] data, PublicKey publicKey) throws Exception {
+    public static boolean verify(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes);
         Objects.requireNonNull(data);
         Objects.requireNonNull(publicKey);
@@ -134,7 +136,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if signing fails
      * @throws IllegalArgumentException if data is blank or privateKey is null
      */
-    public static byte[] signEd25519(String data, PrivateKey privateKey) throws Exception {
+    public static byte[] signEd25519(String data, PrivateKey privateKey) throws GeneralSecurityException {
         Validate.notBlank(data, "data cannot be blank");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -150,7 +152,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if signing fails
      * @throws IllegalArgumentException if data or privateKey is null
      */
-    public static byte[] signEd25519(byte[] data, PrivateKey privateKey) throws Exception {
+    public static byte[] signEd25519(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -167,7 +169,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if verification fails
      * @throws IllegalArgumentException if any parameter is null or data is blank
      */
-    public static boolean verifyEd25519(byte[] signatureBytes, String data, PublicKey publicKey) throws Exception {
+    public static boolean verifyEd25519(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
         Validate.notBlank(data, "data cannot be blank");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
@@ -185,7 +188,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if verification fails
      * @throws IllegalArgumentException if any parameter is null
      */
-    public static boolean verifyEd25519(byte[] signatureBytes, byte[] data, PublicKey publicKey) throws Exception {
+    public static boolean verifyEd25519(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
@@ -205,7 +209,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if signing fails
      * @throws IllegalArgumentException if data is blank or privateKey is null
      */
-    public static byte[] signEcdsa(String data, PrivateKey privateKey) throws Exception {
+    public static byte[] signEcdsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
         Validate.notBlank(data, "data cannot be blank");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -221,7 +225,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if signing fails
      * @throws IllegalArgumentException if data or privateKey is null
      */
-    public static byte[] signEcdsa(byte[] data, PrivateKey privateKey) throws Exception {
+    public static byte[] signEcdsa(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
@@ -238,7 +242,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if verification fails
      * @throws IllegalArgumentException if any parameter is null or data is blank
      */
-    public static boolean verifyEcdsa(byte[] signatureBytes, String data, PublicKey publicKey) throws Exception {
+    public static boolean verifyEcdsa(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
         Validate.notBlank(data, "data cannot be blank");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
@@ -256,7 +261,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if verification fails
      * @throws IllegalArgumentException if any parameter is null
      */
-    public static boolean verifyEcdsa(byte[] signatureBytes, byte[] data, PublicKey publicKey) throws Exception {
+    public static boolean verifyEcdsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
