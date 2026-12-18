@@ -34,3 +34,7 @@ build/
 README.pdf
 *.pdf
 /commons-security-core/docs/
+*.versionsBackup
+
+### Serena ###
+.serena/
