@@ -514,7 +514,7 @@ byte[] hmac = CryptoUtil.hmac("My data", key);
 boolean valid = CryptoUtil.verifyHmac(hmac, "My data", key);
 ----
 
-`HmacUtil` also accepts `byte[]`. Keys with less than 128 bits are rejected. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
+`hmac()` and `verifyHmac()` also accept `byte[]`. Keys with less than 128 bits are rejected. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
 
 IMPORTANT: Use `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
 
@@ -916,10 +916,24 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-`AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty, except for Shamir's Secret Sharing.
+In `CryptoUtil`, AES with a key, `sign()`, `verify()`, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
-.Sign and encrypt binary data
+.Encrypt and sign binary data using `CryptoUtil`
+----
+byte[] bytes = RandomUtil.randomBytes(32);
+
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+byte[] encrypted = CryptoUtil.aesEncrypt(bytes, key);
+byte[] decrypted = CryptoUtil.aesDecryptToBytes(encrypted, key);
+
+KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
+byte[] signature = CryptoUtil.sign(bytes, keyPair.getPrivate());
+boolean verified = CryptoUtil.verify(signature, bytes, keyPair.getPublic());
+----
+
+[source,java]
+.Sign with a given algorithm, and encrypt with a public key
 ----
 byte[] bytes = RandomUtil.randomBytes(32);
 

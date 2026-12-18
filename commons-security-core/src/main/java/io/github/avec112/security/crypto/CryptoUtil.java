@@ -47,6 +47,8 @@ public class CryptoUtil {
 
     /**
      * Encrypts the provided plaintext using AES encryption with the given password.
+     * Deliberately slow, since the key is derived from the password. Use {@link #aesEncrypt(PlainText, SecretKey)} to
+     * encrypt many values.
      *
      * @param plainText the plaintext to encrypt
      * @param password the password to use for encryption
@@ -59,6 +61,7 @@ public class CryptoUtil {
 
     /**
      * Decrypts the provided ciphertext using AES decryption with the given password.
+     * Deliberately slow, since the key is derived from the password.
      *
      * @param cipherText the ciphertext to be decrypted
      * @param password the password to use for decryption
@@ -98,12 +101,41 @@ public class CryptoUtil {
         return AesCipher.withDefaults().decrypt(cipherText, key);
     }
 
+    /**
+     * Encrypts bytes using AES encryption with the given AES key. All the data is kept in memory. Use the stream methods
+     * of {@link AesCipher} for large files.
+     *
+     * @param data the data to encrypt, can be empty
+     * @param key the AES key, for example from {@link KeyGeneratorUtil#generateAesKey()}
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     */
+    public static byte[] aesEncrypt(byte[] data, SecretKey key) throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().encrypt(data, key);
+    }
+
+    /**
+     * Decrypts bytes created by {@link #aesEncrypt(byte[], SecretKey)}.
+     *
+     * @param data the encrypted data
+     * @param key the AES key used for encryption
+     * @return the decrypted data
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key is wrong
+     */
+    public static byte[] aesDecryptToBytes(byte[] data, SecretKey key)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().decryptToBytes(data, key);
+    }
+
     // ========== Asymmetric Encryption Methods ==========
 
     // RSA Encryption
 
     /**
      * Encrypts the provided plaintext using RSA encryption with the given public key.
+     * Only for small data: at most 190 bytes with a 2048-bit key. Otherwise use
+     * {@link #hybridEncrypt(PlainText, PublicKey)}.
      *
      * @param plainText the plaintext to encrypt
      * @param publicKey the public key to use for encryption
@@ -302,6 +334,18 @@ public class CryptoUtil {
     }
 
     /**
+     * Creates an HMAC-SHA256 of the given bytes, which shows that they have not been altered by anyone without the key.
+     *
+     * @param data the data, can be empty
+     * @param key the secret key, for example from {@link KeyGeneratorUtil#generateHmacKey()}
+     * @return the HMAC as a byte array
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static byte[] hmac(byte[] data, SecretKey key) throws GeneralSecurityException {
+        return HmacUtil.hmac(data, key);
+    }
+
+    /**
      * Verifies an HMAC-SHA256 of the given data.
      *
      * @param hmac the HMAC to verify
@@ -311,6 +355,19 @@ public class CryptoUtil {
      * @throws GeneralSecurityException if the key cannot be used
      */
     public static boolean verifyHmac(byte[] hmac, String data, SecretKey key) throws GeneralSecurityException {
+        return HmacUtil.verify(hmac, data, key);
+    }
+
+    /**
+     * Verifies an HMAC-SHA256 of the given bytes.
+     *
+     * @param hmac the HMAC to verify
+     * @param data the original data
+     * @param key the secret key
+     * @return true if the HMAC is valid, false otherwise
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static boolean verifyHmac(byte[] hmac, byte[] data, SecretKey key) throws GeneralSecurityException {
         return HmacUtil.verify(hmac, data, key);
     }
 
@@ -331,6 +388,18 @@ public class CryptoUtil {
     }
 
     /**
+     * Signs the given bytes with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     *
+     * @param data       the data to sign, can be empty
+     * @param privateKey the private key to use for signing
+     * @return the signature as a byte array
+     * @throws GeneralSecurityException if an error occurs during signing
+     */
+    public static byte[] sign(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
+        return SignatureUtil.sign(data, privateKey);
+    }
+
+    /**
      * Verifies a signature for the given data with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
      *
      * @param signature the signature to verify
@@ -340,6 +409,19 @@ public class CryptoUtil {
      * @throws GeneralSecurityException if an error occurs during verification
      */
     public static boolean verify(byte[] signature, String data, PublicKey publicKey) throws GeneralSecurityException {
+        return SignatureUtil.verify(signature, data, publicKey);
+    }
+
+    /**
+     * Verifies a signature for the given bytes with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     *
+     * @param signature the signature to verify
+     * @param data      the original data
+     * @param publicKey the public key to use for verification
+     * @return true if the signature is valid, false otherwise
+     * @throws GeneralSecurityException if an error occurs during verification
+     */
+    public static boolean verify(byte[] signature, byte[] data, PublicKey publicKey) throws GeneralSecurityException {
         return SignatureUtil.verify(signature, data, publicKey);
     }
 
