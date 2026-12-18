@@ -4,6 +4,8 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EccCurve;
+import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,8 +35,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     /**
      * Saves a private key to disk in PKCS#8 PEM format (unencrypted).
      *
-     * WARNING: Stores private key without password protection.
-     * Encrypted storage of private keys is not supported.
+     * WARNING: Stores private key without password protection. Use savePrivateKeyEncrypted() for production.
      *
      * @param privateKey the private key to save
      * @param filePath path where to save the key
@@ -42,6 +43,21 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static void savePrivateKey(PrivateKey privateKey, Path filePath) throws IOException {
         String pem = toPemFormat(privateKey.getEncoded(), "PRIVATE KEY");
         Files.writeString(filePath, pem, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Saves a private key to disk in encrypted PKCS#8 PEM format, which OpenSSL and others can also read.
+     *
+     * @param privateKey the private key to save
+     * @param password password for encryption, cannot be blank
+     * @param filePath path where to save the key
+     * @throws IOException if the file cannot be written
+     * @throws BadCipherConfigurationException if encryption fails
+     */
+    public static void savePrivateKeyEncrypted(PrivateKey privateKey, Password password, Path filePath)
+            throws IOException, BadCipherConfigurationException {
+        byte[] encrypted = EncryptedPrivateKey.encrypt(privateKey.getEncoded(), password);
+        Files.writeString(filePath, toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY"), StandardCharsets.UTF_8);
     }
 
     /**
@@ -67,11 +83,31 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static PrivateKey loadPrivateKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
-        byte[] keyBytes = fromPemFormat(pem);
+        return toPrivateKey(fromPemFormat(pem), algorithm);
+    }
 
+    /**
+     * Loads a private key from disk (encrypted PKCS#8 PEM format). Supports files from savePrivateKeyEncrypted(), and
+     * from other tools that use PBES2 with PBKDF2, HMAC-SHA256 and AES-256-CBC.
+     *
+     * @param filePath path to the private key file
+     * @param password password for decryption
+     * @param algorithm the algorithm of the key
+     * @return loaded PrivateKey
+     * @throws IOException if the file cannot be read
+     * @throws BadCipherTextException if the file is not an encrypted private key, or the password is wrong
+     * @throws BadCipherConfigurationException if the file uses an unsupported algorithm
+     * @throws GeneralSecurityException if the key does not match the algorithm
+     */
+    public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password, KeyAlgorithm algorithm)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException, GeneralSecurityException {
+        String pem = Files.readString(filePath, StandardCharsets.UTF_8);
+        return toPrivateKey(EncryptedPrivateKey.decrypt(fromPemFormat(pem), password), algorithm);
+    }
+
+    private static PrivateKey toPrivateKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
         KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
-        PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(keyBytes);
-        return keyFactory.generatePrivate(keySpec);
+        return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
     }
 
     /**
@@ -108,8 +144,11 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param secretKey the AES key to save
      * @param password password for encryption
      * @param filePath path where to save the encrypted key
+     * @throws IOException if the file cannot be written
+     * @throws BadCipherConfigurationException if encryption fails
      */
-    public static void saveAesKeyEncrypted(SecretKey secretKey, Password password, Path filePath) throws Exception {
+    public static void saveAesKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
+            throws IOException, BadCipherConfigurationException {
         PlainText keyData = new PlainText(EncodingUtil.base64Encode(secretKey.getEncoded()));
         CipherText encrypted = CryptoUtil.aesEncrypt(keyData, password);
         Files.writeString(filePath, encrypted.getValue(), StandardCharsets.UTF_8);
@@ -133,8 +172,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param filePath path to the encrypted key file
      * @param password password for decryption
      * @return loaded SecretKey
+     * @throws IOException if the file cannot be read
+     * @throws BadCipherTextException if the file is corrupt or the password is wrong
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
      */
-    public static SecretKey loadAesKeyEncrypted(Path filePath, Password password) throws Exception {
+    public static SecretKey loadAesKeyEncrypted(Path filePath, Password password)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
         String cipherText = Files.readString(filePath, StandardCharsets.UTF_8);
         PlainText decrypted = CryptoUtil.aesDecrypt(new CipherText(cipherText), password);
         byte[] keyBytes = EncodingUtil.base64Decode(decrypted.getValue());
