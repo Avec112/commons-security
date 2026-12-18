@@ -103,8 +103,7 @@ public class Shamir {
                 // add to map
                 providedParts.put(Integer.parseInt(index), shareDecoded);
             } else {
-                throw new IllegalArgumentException(
-                        "Invalid share format. Expected 'index+data' but got: " + indexAndShare);
+                throw new IllegalArgumentException("Invalid share format. Expected 'index+data'");
             }
         }
         // schema join

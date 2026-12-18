@@ -13,7 +13,6 @@ import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 /**
@@ -72,28 +71,13 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
             byte[] decoded = EncodingUtil.base64Decode(cipherText.getValue());
             byte[] decrypted = processCipher(Cipher.DECRYPT_MODE, privateKey, decoded);
 
-            String plain = new String(decrypted, StandardCharsets.UTF_8);
-            validateDecryptedOutput(plain);
-
-            return new PlainText(plain);
+            return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
 
         } catch (BadPaddingException | IllegalBlockSizeException e) {
             // Typical symptom of corrupt ciphertext or wrong key
             throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key");
         } catch (InvalidKeyException | NoSuchAlgorithmException | NoSuchPaddingException e) {
             throw new BadCipherConfigurationException("RSA cipher configuration failed", e);
-        }
-    }
-
-    /**
-     * Simple sanity check to detect corrupted or meaningless decrypted data.
-     *
-     * @param plain the decrypted text as UTF-8
-     * @throws BadCipherTextException if the output is empty, unreadable, or otherwise invalid
-     */
-    private void validateDecryptedOutput(String plain) throws BadCipherTextException {
-        if (StringUtils.isBlank(plain) || plain.length() < 2 || !plain.matches("[\\p{Print}\\p{Space}]+")) {
-            throw new BadCipherTextException("Decrypted data appears invalid or produced using wrong key");
         }
     }
 

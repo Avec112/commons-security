@@ -150,7 +150,7 @@ public class PasswordEncoderUtil {
             throw new IllegalArgumentException("Unsupported password encoder type: " + id);
         }
 
-        throw new IllegalArgumentException("Encoded password does not contain a valid prefix: " + encodedPassword);
+        throw new IllegalArgumentException("Encoded password does not contain a valid prefix");
     }
 
     /**

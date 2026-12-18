@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Unit tests for {@link RsaCipher}.
@@ -67,7 +69,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
 
         // Act & Assert
         assertThrows(
-                Exception.class,
+                BadCipherTextException.class,
                 () -> cipher.decrypt(encrypted, wrong.getPrivate()),
                 "Decryption with wrong key should fail");
     }
@@ -92,5 +94,20 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
                 Exception.class,
                 () -> cipher.decrypt(new CipherText(corrupted), keyPair.getPrivate()),
                 "Decrypting corrupted cipher text should throw exception");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Blåbærsyltetøy", "€ 100", "日本語", "A", "a\u0000b"})
+    void encryptAndDecryptAnyNonBlankText(String text) throws Exception {
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance("RSA");
+        keyGen.initialize(RsaKeySize.BIT_2048.getKeySize());
+        KeyPair keyPair = keyGen.generateKeyPair();
+
+        RsaCipher cipher = new RsaCipher();
+        PlainText expected = new PlainText(text);
+
+        CipherText encrypted = cipher.encrypt(expected, keyPair.getPublic());
+
+        assertEquals(expected, cipher.decrypt(encrypted, keyPair.getPrivate()));
     }
 }

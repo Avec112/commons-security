@@ -2,6 +2,7 @@ package io.github.avec112.security.crypto.password;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -250,5 +251,15 @@ class PasswordEncoderUtilTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> PasswordEncoderUtil.upgradePassword(wrongPassword, encodedPassword));
+    }
+
+    @Test
+    void getPasswordEncoderTypeDoesNotExposeInputInExceptionMessage() {
+        String password = "MySecretPassword123!";
+
+        IllegalArgumentException e = assertThrows(
+                IllegalArgumentException.class, () -> PasswordEncoderUtil.getPasswordEncoderType(password));
+
+        assertFalse(e.getMessage().contains(password), "Input must not be exposed");
     }
 }

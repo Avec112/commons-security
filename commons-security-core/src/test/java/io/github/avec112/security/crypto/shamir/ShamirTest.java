@@ -171,6 +171,17 @@ class ShamirTest {
                 "Double-encoded share should not be considered valid");
     }
 
+    @Test
+    void testInvalidShareIsNotExposedInExceptionMessage() {
+        String shareData = "sensitive share data";
+        Share invalidShare = new Share(encode(shareData.getBytes(StandardCharsets.UTF_8)));
+
+        IllegalArgumentException e = assertThrows(
+                IllegalArgumentException.class, () -> Shamir.getSecret(shares.get(0), shares.get(2), invalidShare));
+
+        assertFalse(e.getMessage().contains(shareData), "Share data must not be exposed");
+    }
+
     // --- Helpers ---
 
     private static List<int[]> combinations(int n, int k) {
