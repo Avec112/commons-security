@@ -36,7 +36,7 @@ public class AesEncryptCommand implements Runnable {
             Password pw = new Password(password);
             // Alternative CryptoUtil.aesEncrypt(plainText, pw);
             CipherText cipherText = AesCipher.withDefaults().encrypt(plainText, pw);
-            System.out.println("Encrypted (Base64): " + cipherText.getValue());
+            System.out.println("Encrypted: " + cipherText.getValue());
         } catch (BadCipherConfigurationException e) {
             throw new CommandLine.ExecutionException(new CommandLine(this), "Encryption failed: " + e.getMessage());
         }

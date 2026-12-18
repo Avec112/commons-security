@@ -10,9 +10,14 @@ import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.validate.Validate;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Password-based encryption with AES-GCM. The key is derived from the password with PBKDF2.
+ *
+ * <p>The cipher text has the format {@code v1.<key size>.<data>}, where the data is the Base64 encoded IV, salt and
+ * encrypted text. The header is authenticated, so it cannot be altered unnoticed. Version 1 always means AES-GCM. Data
+ * from versions before 0.10.0 has no header and can still be decrypted.</p>
  *
  * <p>Instances are immutable and only hold settings, so they can be reused and shared between threads.</p>
  *
@@ -23,6 +28,11 @@ import io.github.avec112.security.crypto.validate.Validate;
  * }</pre>
  */
 public final class AesCipher {
+
+    private static final String VERSION = "v1";
+
+    /** Not part of the Base64 alphabet, so it tells data with a header from data without. */
+    private static final String SEPARATOR = ".";
 
     private static final AesCipher DEFAULTS = new AesCipher(AesKeySize.BIT_256);
 
@@ -42,7 +52,8 @@ public final class AesCipher {
     }
 
     /**
-     * Returns a copy that uses the given key size. Data must be decrypted with the key size it was encrypted with.
+     * Returns a copy that encrypts with the given key size. Decryption uses the key size in the cipher text. Only data
+     * without a header, from versions before 0.10.0, is decrypted with the key size given here.
      *
      * @param aesKeySize the AES key size
      * @return a new cipher
@@ -65,7 +76,9 @@ public final class AesCipher {
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
         requirePassword(password);
 
-        return AesUtil.encrypt(plainText, password, EncryptionMode.GCM, aesKeySize);
+        String header = header(aesKeySize);
+        CipherText data = AesUtil.encrypt(plainText, password, EncryptionMode.GCM, aesKeySize, toBytes(header));
+        return new CipherText(header + data.getValue());
     }
 
     /**
@@ -83,7 +96,31 @@ public final class AesCipher {
         Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
         requirePassword(password);
 
-        return AesUtil.decrypt(cipherText, password, EncryptionMode.GCM, aesKeySize);
+        if (!hasHeader(cipherText)) {
+            return AesUtil.decrypt(cipherText, password, EncryptionMode.GCM, aesKeySize);
+        }
+
+        String value = cipherText.getValue().strip();
+        for (AesKeySize keySize : AesKeySize.values()) {
+            String header = header(keySize);
+            if (value.startsWith(header) && value.length() > header.length()) {
+                CipherText data = new CipherText(value.substring(header.length()));
+                return AesUtil.decrypt(data, password, EncryptionMode.GCM, keySize, toBytes(header));
+            }
+        }
+        throw new BadCipherTextException("Unknown cipher text format");
+    }
+
+    static boolean hasHeader(CipherText cipherText) {
+        return cipherText.getValue().contains(SEPARATOR);
+    }
+
+    private static String header(AesKeySize keySize) {
+        return VERSION + SEPARATOR + keySize.getKeySize() + SEPARATOR;
+    }
+
+    private static byte[] toBytes(String header) {
+        return header.getBytes(StandardCharsets.US_ASCII);
     }
 
     private static void requirePassword(Password password) {

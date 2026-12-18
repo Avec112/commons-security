@@ -290,7 +290,11 @@ CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), password);
 PlainText plainText = cipher.decrypt(cipherText, password);
 ----
 
-NOTE: `AesEncryptor` and `AesDecryptor` are deprecated. Use `AesCipher` instead, unless you need `CTR`.
+The key size is stored in the cipher text, so the recipient does not need to know it. The format is `v1.<key size>.<data>`, where the data is the Base64 encoded IV, salt and encrypted text. The header is authenticated and `v1` always means `GCM`.
+
+IMPORTANT: The format is new in `0.10.0`. Data from earlier versions can still be decrypted, but data encrypted by `CryptoUtil.aesEncrypt()`, `AesCipher` or `KeyStorageUtil.saveAesKeyEncrypted()` in `0.10.0` can not be read by earlier versions. Earlier data with another key size than `256` must be decrypted with the matching `withKeySize()`.
+
+NOTE: `AesEncryptor` and `AesDecryptor` are deprecated. Use `AesCipher` instead, unless you need `CTR` or must create data that earlier versions can read.
 
 == Hybrid Encryption
 

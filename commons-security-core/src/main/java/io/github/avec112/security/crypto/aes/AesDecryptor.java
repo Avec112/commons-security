@@ -77,6 +77,9 @@ public class AesDecryptor {
      * @throws BadCipherTextException          if the cipher text is invalid or the password is wrong. CTR cannot detect this
      */
     public PlainText decrypt() throws BadCipherConfigurationException, BadCipherTextException {
+        if (AesCipher.hasHeader(cipherText)) {
+            return AesCipher.withDefaults().decrypt(cipherText, password);
+        }
         return AesUtil.decrypt(cipherText, password, mode, aesKeySize);
     }
 }

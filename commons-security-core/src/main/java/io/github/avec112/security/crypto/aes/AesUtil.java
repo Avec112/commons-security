@@ -41,10 +41,20 @@ public class AesUtil extends BouncyCastleProviderInitializer {
      */
     public static CipherText encrypt(PlainText plainText, Password password, EncryptionMode mode, AesKeySize aesKeySize)
             throws BadCipherConfigurationException {
+        return encrypt(plainText, password, mode, aesKeySize, new byte[0]);
+    }
+
+    /** As above, but also authenticates the header, which only works with GCM. */
+    static CipherText encrypt(
+            PlainText plainText, Password password, EncryptionMode mode, AesKeySize aesKeySize, byte[] header)
+            throws BadCipherConfigurationException {
         byte[] iv = getRandomNonce(mode.getIvLength());
         byte[] salt = getRandomNonce(SALT_LENGTH_BYTE);
         try {
             Cipher cipher = createCipher(password, salt, iv, Cipher.ENCRYPT_MODE, mode, aesKeySize.getKeySize());
+            if (header.length > 0) {
+                cipher.updateAAD(header);
+            }
             byte[] encrypted = cipher.doFinal(plainText.getValue().getBytes(StandardCharsets.UTF_8));
             byte[] output = ByteBuffer.allocate(iv.length + salt.length + encrypted.length)
                     .put(iv)
@@ -71,6 +81,13 @@ public class AesUtil extends BouncyCastleProviderInitializer {
     public static PlainText decrypt(
             CipherText cipherText, Password password, EncryptionMode mode, AesKeySize aesKeySize)
             throws BadCipherConfigurationException, BadCipherTextException {
+        return decrypt(cipherText, password, mode, aesKeySize, new byte[0]);
+    }
+
+    /** As above, but also authenticates the header, which only works with GCM. */
+    static PlainText decrypt(
+            CipherText cipherText, Password password, EncryptionMode mode, AesKeySize aesKeySize, byte[] header)
+            throws BadCipherConfigurationException, BadCipherTextException {
         try {
             ByteBuffer buffer = ByteBuffer.wrap(EncodingUtil.base64Decode(cipherText.getValue()));
             byte[] iv = new byte[mode.getIvLength()];
@@ -81,6 +98,9 @@ public class AesUtil extends BouncyCastleProviderInitializer {
             buffer.get(encrypted);
 
             Cipher cipher = createCipher(password, salt, iv, Cipher.DECRYPT_MODE, mode, aesKeySize.getKeySize());
+            if (header.length > 0) {
+                cipher.updateAAD(header);
+            }
             return new PlainText(new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8));
         } catch (BufferUnderflowException e) {
             throw new BadCipherTextException("Please provide valid cipher text", e);

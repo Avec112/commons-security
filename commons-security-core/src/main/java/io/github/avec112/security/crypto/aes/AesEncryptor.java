@@ -10,7 +10,8 @@ import org.apache.commons.lang3.Validate;
 /**
  * A class that provides AES encryption functionality.
  *
- * @deprecated use {@link AesCipher}. This class is only needed for CTR
+ * @deprecated use {@link AesCipher}. This class is only needed for CTR, or to create data that versions before
+ * 0.10.0 can read
  */
 @Deprecated(since = "0.10.0")
 @Getter

@@ -21,7 +21,7 @@ public class AesDecryptCommand implements Runnable {
     @Option(
             names = {"--cipher", "-c"},
             required = true,
-            description = "The ciphertext to decrypt (Base64).")
+            description = "The ciphertext to decrypt, as printed by aes-encrypt.")
     private String cipher;
 
     @Option(
