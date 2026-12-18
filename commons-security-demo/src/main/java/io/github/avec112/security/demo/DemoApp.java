@@ -13,8 +13,20 @@ import picocli.CommandLine;
 public class DemoApp implements Runnable {
 
     public static void main(String[] args) {
-        int exitCode = new CommandLine(new DemoApp()).execute(args);
-        System.exit(exitCode);
+        System.exit(commandLine().execute(args));
+    }
+
+    static CommandLine commandLine() {
+        return new CommandLine(new DemoApp())
+                .setCaseInsensitiveEnumValuesAllowed(true)
+                .setExecutionExceptionHandler(DemoApp::printError);
+    }
+
+    /** Prints only the message, since a stack trace is of little use on the command line. */
+    private static int printError(Exception e, CommandLine commandLine, CommandLine.ParseResult parseResult) {
+        String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        commandLine.getErr().println(commandLine.getColorScheme().errorText(message));
+        return commandLine.getCommandSpec().exitCodeOnExecutionException();
     }
 
     @Override

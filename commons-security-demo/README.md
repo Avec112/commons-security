@@ -41,8 +41,10 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 Encrypt a simple text using AES-GCM:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --text "A message" --password "Password123"
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --text "A message" --password
 ```
+
+The demo asks for the password, so it does not end up in the shell history. For scripts, the value can be given directly: `--password "Password123"`.
 
 Example output:
 

@@ -2,12 +2,13 @@ package io.github.avec112.security.demo.crypto;
 
 import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.domain.CipherText;
-import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
-import picocli.CommandLine;
+import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
 /**
  * Demonstrates AES-GCM encryption from commons-security-core.
@@ -16,29 +17,24 @@ import picocli.CommandLine.Option;
         name = "aes-encrypt",
         description = "Encrypts text using AES-GCM with PBKDF2-derived key.",
         mixinStandardHelpOptions = true)
-public class AesEncryptCommand implements Runnable {
+public class AesEncryptCommand implements Callable<Integer> {
+    @Spec
+    private CommandSpec spec;
+
     @Option(
             names = {"--text", "-t"},
             required = true,
             description = "The plaintext to encrypt.")
     private String text;
 
-    @Option(
-            names = {"--password", "-p"},
-            required = true,
-            description = "Password used to derive the encryption key.")
-    private String password;
+    @Mixin
+    private PasswordOption password;
 
     @Override
-    public void run() {
-        try {
-            PlainText plainText = new PlainText(text);
-            Password pw = new Password(password);
-            // Alternative CryptoUtil.aesEncrypt(plainText, pw);
-            CipherText cipherText = AesCipher.withDefaults().encrypt(plainText, pw);
-            System.out.println("Encrypted: " + cipherText.getValue());
-        } catch (BadCipherConfigurationException e) {
-            throw new CommandLine.ExecutionException(new CommandLine(this), "Encryption failed: " + e.getMessage());
-        }
+    public Integer call() throws Exception {
+        // Alternative CryptoUtil.aesEncrypt(plainText, password);
+        CipherText cipherText = AesCipher.withDefaults().encrypt(new PlainText(text), password.toPassword());
+        spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());
+        return 0;
     }
 }
