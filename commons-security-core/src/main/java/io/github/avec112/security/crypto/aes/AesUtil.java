@@ -3,7 +3,6 @@ package io.github.avec112.security.crypto.aes;
 import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.random.RandomUtil;
-import io.github.avec112.security.encoding.EncodingUtil;
 import java.security.*;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.KeySpec;
@@ -30,19 +29,6 @@ public class AesUtil extends BouncyCastleProviderInitializer {
         byte[] nonce = new byte[numBytes];
         RandomUtil.secureRandom().nextBytes(nonce);
         return nonce;
-    }
-
-    /**
-     * Generates an AES key of the specified key size.
-     *
-     * @param keySize The size of the AES key in bits.
-     * @return The generated AES key.
-     * @throws NoSuchAlgorithmException if the AES algorithm is not available.
-     */
-    public static SecretKey getAESKey(int keySize) throws NoSuchAlgorithmException {
-        KeyGenerator keyGenerator = KeyGenerator.getInstance("AES");
-        keyGenerator.init(keySize, SecureRandom.getInstanceStrong());
-        return keyGenerator.generateKey();
     }
 
     /**
@@ -81,17 +67,5 @@ public class AesUtil extends BouncyCastleProviderInitializer {
         Cipher cipher = Cipher.getInstance(encryptionMode.getAlgorithm());
         cipher.init(mode, key, encryptionMode.getAlgorithmParameterSpec(iv));
         return cipher;
-    }
-
-    /**
-     * Generates a Base64-encoded random key, sized according to the given AES encryption aesKeySize.
-     *
-     * @param aesKeySize the desired AES key size (128, 192, or 256 bits)
-     * @return Base64-encoded random key
-     */
-    public static String generateBase64Key(AesKeySize aesKeySize) {
-        int keyBytes = aesKeySize.getKeySize() / 8;
-        byte[] key = RandomUtil.randomBytes(keyBytes);
-        return EncodingUtil.base64Encode(key);
     }
 }

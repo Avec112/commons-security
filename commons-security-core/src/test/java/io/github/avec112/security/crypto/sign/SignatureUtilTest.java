@@ -3,14 +3,17 @@ package io.github.avec112.security.crypto.sign;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.Signature;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
@@ -404,5 +407,19 @@ class SignatureUtilTest {
         assertThrows(NullPointerException.class, () -> {
             SignatureUtil.verifyEcdsa(signature, testData, null);
         });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SECP256R1, SHA256withECDSA", "SECP384R1, SHA384withECDSA", "SECP521R1, SHA512withECDSA"})
+    void testEcdsaHashMatchesCurve(EccCurve curve, String expectedAlgorithm) throws Exception {
+        KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair(curve);
+        byte[] data = "Curve specific hash".getBytes(StandardCharsets.UTF_8);
+
+        byte[] signatureBytes = SignatureUtil.signEcdsa(data, keyPair.getPrivate());
+
+        Signature verifier = Signature.getInstance(expectedAlgorithm);
+        verifier.initVerify(keyPair.getPublic());
+        verifier.update(data);
+        assertTrue(verifier.verify(signatureBytes));
     }
 }

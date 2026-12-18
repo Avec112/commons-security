@@ -3,13 +3,11 @@ package io.github.avec112.security.crypto.aes;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class AesUtilTest {
@@ -54,39 +52,6 @@ class AesUtilTest {
                 129,
                 uniqueValues.size(),
                 "1-byte nonce should produce all 129 possible byte values over " + iterations + " iterations");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AesKeySize.class)
-    void generateBase64Key_hasCorrectDecodedLength(AesKeySize aesKeySize) {
-        // Arrange
-        int expectedBytes = aesKeySize.getKeySize() / 8;
-
-        // Act
-        String key = AesUtil.generateBase64Key(aesKeySize);
-        byte[] decoded = Base64.getDecoder().decode(key);
-
-        // Assert
-        assertNotNull(key);
-        assertNotNull(key, "Key must not be null");
-        assertFalse(key.trim().isEmpty(), "Key should not be blank");
-        assertEquals(expectedBytes, decoded.length, "Decoded key length must match AES keySize");
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {128, 192, 256})
-    void getAESKey_returnsKeyWithCorrectLength(int keySize) throws Exception {
-        // Arrange
-        int expectedBytes = keySize / 8;
-
-        // Act
-        SecretKey secretKey = AesUtil.getAESKey(keySize);
-
-        // Assert
-        assertEquals(
-                expectedBytes,
-                secretKey.getEncoded().length,
-                "AES-" + keySize + " key should be " + expectedBytes + " bytes");
     }
 
     @Test

@@ -5,11 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import io.github.avec112.security.crypto.aes.AesEncryptor;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.aes.EncryptionMode;
 import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.*;
+import io.github.avec112.security.crypto.random.RandomUtil;
+import io.github.avec112.security.crypto.rsa.RsaCipher;
 import java.security.KeyPair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -249,5 +253,38 @@ class HybridCryptoTest {
                 .build();
 
         assertThat(result.describe()).isEqualTo(expected);
+    }
+
+    @Test
+    void randomPasswordHas256BitsOfEntropy() throws Exception {
+        HybridEncryptionResult result = EncryptBuilder.encryptionBuilder()
+                .key(keyPair.getPublic())
+                .plainText(new PlainText("secret"))
+                .build();
+
+        PlainText password = new RsaCipher().decrypt(new CipherText(result.getEncryptedKey()), keyPair.getPrivate());
+
+        // hex encoded, two characters per byte
+        assertThat(password.getValue()).hasSize(64);
+    }
+
+    @Test
+    void dataEncryptedWithShorterPasswordCanStillBeDecrypted() throws Exception {
+        // Versions before 0.10.0 used a random password of 20 bytes
+        String password = RandomUtil.randomString(20);
+        PlainText expected = new PlainText("secret");
+        CipherText cipherText = AesEncryptor.withPasswordAndText(new Password(password), expected)
+                .encrypt();
+        String encryptedKey = new RsaCipher()
+                .encrypt(new PlainText(password), keyPair.getPublic())
+                .getValue();
+
+        PlainText actual = DecryptBuilder.decryptionBuilder()
+                .key(keyPair.getPrivate())
+                .encryptedKey(encryptedKey)
+                .cipherText(cipherText)
+                .build();
+
+        assertThat(actual).isEqualTo(expected);
     }
 }

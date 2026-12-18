@@ -3,6 +3,7 @@ package io.github.avec112.security.crypto;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -60,15 +61,15 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Loads a private key from disk (unencrypted PKCS#8 PEM format).
      *
      * @param filePath path to the private key file
-     * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
+     * @param algorithm the algorithm of the key
      * @return loaded PrivateKey
      */
-    public static PrivateKey loadPrivateKey(Path filePath, String algorithm)
+    public static PrivateKey loadPrivateKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
         byte[] keyBytes = fromPemFormat(pem);
 
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm);
+        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
         PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(keyBytes);
         return keyFactory.generatePrivate(keySpec);
     }
@@ -77,15 +78,15 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Loads a public key from disk (X.509 PEM format).
      *
      * @param filePath path to the public key file
-     * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
+     * @param algorithm the algorithm of the key
      * @return loaded PublicKey
      */
-    public static PublicKey loadPublicKey(Path filePath, String algorithm)
+    public static PublicKey loadPublicKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
         byte[] keyBytes = fromPemFormat(pem);
 
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm);
+        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
         X509EncodedKeySpec keySpec = new X509EncodedKeySpec(keyBytes);
         return keyFactory.generatePublic(keySpec);
     }
@@ -195,13 +196,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Imports a public key from Base64-encoded string.
      *
      * @param base64Key Base64-encoded public key
-     * @param algorithm algorithm name ("RSA", "EC", "Ed25519")
+     * @param algorithm the algorithm of the key
      * @return PublicKey
      */
-    public static PublicKey importPublicKeyFromBase64(String base64Key, String algorithm)
+    public static PublicKey importPublicKeyFromBase64(String base64Key, KeyAlgorithm algorithm)
             throws GeneralSecurityException {
         byte[] keyBytes = EncodingUtil.base64Decode(base64Key);
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm);
+        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
         X509EncodedKeySpec keySpec = new X509EncodedKeySpec(keyBytes);
         return keyFactory.generatePublic(keySpec);
     }
@@ -242,6 +243,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             return ((RSAPrivateKey) privateKey).getModulus().bitLength();
         } else if (privateKey instanceof ECPrivateKey) {
             return ((ECPrivateKey) privateKey).getParams().getOrder().bitLength();
+        } else if (KeyAlgorithm.ED25519.getAlgorithmName().equals(privateKey.getAlgorithm())) {
+            return EccCurve.ED25519.getKeySize();
         }
         return -1; // Unknown
     }

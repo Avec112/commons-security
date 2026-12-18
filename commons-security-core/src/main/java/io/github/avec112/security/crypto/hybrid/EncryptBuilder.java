@@ -46,6 +46,9 @@ import java.security.PublicKey;
  * This class automatically uses the modern RSA-OAEP-SHA256 transformation internally via {@link RsaCipher}.
  */
 public class EncryptBuilder {
+    /** 256 bits of entropy, so the password is never weaker than the strongest AES key. */
+    private static final int RANDOM_PASSWORD_BYTES = 32;
+
     private AesKeySize aesKeySize = AesKeySize.BIT_256;
     private EncryptionMode encryptionMode = EncryptionMode.GCM;
 
@@ -98,7 +101,7 @@ public class EncryptBuilder {
         Validate.nonNull(plainText, MissingPlainTextException::new);
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
 
-        final String randomPassword = RandomUtil.randomString(20);
+        final String randomPassword = RandomUtil.randomString(RANDOM_PASSWORD_BYTES);
         final String rsaEncryptedKey = rsaEncryptedKey(publicKey, randomPassword);
         final CipherText cipherText = AesEncryptor.withPasswordAndText(new Password(randomPassword), plainText)
                 .withMode(encryptionMode)

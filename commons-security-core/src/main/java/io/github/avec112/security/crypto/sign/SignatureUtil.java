@@ -6,6 +6,7 @@ import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.interfaces.ECKey;
 import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.PSSParameterSpec;
 import java.util.Objects;
@@ -210,7 +211,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Signs the given text using ECDSA (Elliptic Curve Digital Signature Algorithm).
-     * Always uses SHA256withECDSA, regardless of the curve of the key.
+     * The hash follows the curve: SHA-256 for secp256r1, SHA-384 for secp384r1 and SHA-512 for secp521r1.
      *
      * @param data       the string to sign
      * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
@@ -287,18 +288,20 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Determines the appropriate ECDSA signature algorithm based on the key.
-     * Defaults to SHA256withECDSA for EC keys.
+     * The hash strength follows the size of the curve.
      *
      * @param key the EC key (public or private)
      * @return the signature algorithm name (e.g., "SHA256withECDSA")
      */
     private static String determineEcdsaAlgorithm(java.security.Key key) {
         String algorithm = key.getAlgorithm();
-        if (!"EC".equals(algorithm)) {
+        if (!"EC".equals(algorithm) || !(key instanceof ECKey)) {
             throw new IllegalArgumentException("Key must be an EC key, but was: " + algorithm);
         }
-        // Default to SHA256withECDSA
-        // In production, you could inspect the key's ECParameterSpec to determine exact curve
-        return "SHA256withECDSA";
+        int curveSize = ((ECKey) key).getParams().getOrder().bitLength();
+        if (curveSize <= 256) {
+            return "SHA256withECDSA";
+        }
+        return curveSize <= 384 ? "SHA384withECDSA" : "SHA512withECDSA";
     }
 }

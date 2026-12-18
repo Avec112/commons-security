@@ -36,7 +36,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), keyPath);
-        PrivateKey loadedKey = KeyStorageUtil.loadPrivateKey(keyPath, "RSA");
+        PrivateKey loadedKey = KeyStorageUtil.loadPrivateKey(keyPath, KeyAlgorithm.RSA);
 
         // Assert
         assertNotNull(loadedKey);
@@ -52,7 +52,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         KeyStorageUtil.savePublicKey(keyPair.getPublic(), keyPath);
-        PublicKey loadedKey = KeyStorageUtil.loadPublicKey(keyPath, "RSA");
+        PublicKey loadedKey = KeyStorageUtil.loadPublicKey(keyPath, KeyAlgorithm.RSA);
 
         // Assert
         assertNotNull(loadedKey);
@@ -100,7 +100,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), keyPath);
-        PrivateKey loadedKey = KeyStorageUtil.loadPrivateKey(keyPath, "EC");
+        PrivateKey loadedKey = KeyStorageUtil.loadPrivateKey(keyPath, KeyAlgorithm.EC);
 
         // Assert
         assertNotNull(loadedKey);
@@ -116,7 +116,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         KeyStorageUtil.savePublicKey(keyPair.getPublic(), keyPath);
-        PublicKey loadedKey = KeyStorageUtil.loadPublicKey(keyPath, "EC");
+        PublicKey loadedKey = KeyStorageUtil.loadPublicKey(keyPath, KeyAlgorithm.EC);
 
         // Assert
         assertNotNull(loadedKey);
@@ -134,7 +134,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), keyPath);
-        PrivateKey loadedKey = KeyStorageUtil.loadPrivateKey(keyPath, "Ed25519");
+        PrivateKey loadedKey = KeyStorageUtil.loadPrivateKey(keyPath, KeyAlgorithm.ED25519);
 
         // Assert
         assertNotNull(loadedKey);
@@ -150,7 +150,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         KeyStorageUtil.savePublicKey(keyPair.getPublic(), keyPath);
-        PublicKey loadedKey = KeyStorageUtil.loadPublicKey(keyPath, "Ed25519");
+        PublicKey loadedKey = KeyStorageUtil.loadPublicKey(keyPath, KeyAlgorithm.ED25519);
 
         // Assert
         assertNotNull(loadedKey);
@@ -266,7 +266,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         String base64Key = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
-        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, "RSA");
+        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, KeyAlgorithm.RSA);
 
         // Assert
         assertNotNull(importedKey);
@@ -281,7 +281,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         String base64Key = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
-        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, "EC");
+        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, KeyAlgorithm.EC);
 
         // Assert
         assertNotNull(importedKey);
@@ -296,7 +296,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act
         String base64Key = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
-        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, "Ed25519");
+        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, KeyAlgorithm.ED25519);
 
         // Assert
         assertNotNull(importedKey);
@@ -385,6 +385,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         // Assert
         assertNotNull(metadata);
         assertEquals("Ed25519", metadata.getAlgorithm());
+        assertEquals(256, metadata.getKeySize());
         assertEquals("PKCS#8", metadata.getFormat());
     }
 
@@ -396,7 +397,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         Path nonExistentPath = tempDir.resolve("non_existent_key.pem");
 
         // Act & Assert
-        assertThrows(Exception.class, () -> KeyStorageUtil.loadPrivateKey(nonExistentPath, "RSA"));
+        assertThrows(Exception.class, () -> KeyStorageUtil.loadPrivateKey(nonExistentPath, KeyAlgorithm.RSA));
     }
 
     @Test
@@ -405,7 +406,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         Path nonExistentPath = tempDir.resolve("non_existent_key.pem");
 
         // Act & Assert
-        assertThrows(Exception.class, () -> KeyStorageUtil.loadPublicKey(nonExistentPath, "RSA"));
+        assertThrows(Exception.class, () -> KeyStorageUtil.loadPublicKey(nonExistentPath, KeyAlgorithm.RSA));
     }
 
     @Test
@@ -414,6 +415,6 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         String invalidBase64 = "this-is-not-valid-base64!!!";
 
         // Act & Assert
-        assertThrows(Exception.class, () -> KeyStorageUtil.importPublicKeyFromBase64(invalidBase64, "RSA"));
+        assertThrows(Exception.class, () -> KeyStorageUtil.importPublicKeyFromBase64(invalidBase64, KeyAlgorithm.RSA));
     }
 }

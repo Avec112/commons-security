@@ -361,7 +361,7 @@ PlainText plainText = AesDecryptor.withPasswordAndCipherText(password, cipherTex
 
 == Hybrid Encryption
 
-Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated password (160 bits of entropy) which the AES key is derived from using PBKDF2, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
+Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated password (256 bits of entropy) which the AES key is derived from using PBKDF2, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
 
 [quote]
 RSA can only encrypt small amounts of data (typically < 200 bytes depending on key size and padding). Hybrid encryption solves this by using RSA to encrypt a symmetric key, which then encrypts arbitrarily large data.
@@ -641,7 +641,7 @@ ECDSA provides standards-compliant ECC signatures with much smaller key sizes th
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
-// Sign data (always SHA256withECDSA, regardless of curve)
+// Sign data (hash algorithm auto-selected based on curve)
 byte[] signature = CryptoUtil.signEcdsa("My data", keyPair.getPrivate());
 
 // Verify signature
@@ -655,6 +655,10 @@ KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 byte[] signature = SignatureUtil.signEcdsa("My data", keyPair.getPrivate());
 boolean verified = SignatureUtil.verifyEcdsa(signature, "My data", keyPair.getPublic());
 ----
+
+The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
+
+IMPORTANT: Versions before `0.10.0` used `SHA-256` for all curves. Signatures created with secp384r1 or secp521r1 keys by those versions can not be verified with `0.10.0` or later.
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 
@@ -674,8 +678,8 @@ KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("private.pem"));
 KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("public.pem"));
 
 // Load keys from disk
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"), "RSA");
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"), "RSA");
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"), KeyAlgorithm.RSA);
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"), KeyAlgorithm.RSA);
 ----
 
 WARNING: `savePrivateKey()` stores the key unencrypted. Encrypted storage of private keys is currently not supported.
@@ -692,8 +696,8 @@ KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("ec_private.pem"));
 KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("ec_public.pem"));
 
 // Load keys
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ec_private.pem"), "EC");
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ec_public.pem"), "EC");
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ec_private.pem"), KeyAlgorithm.EC);
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ec_public.pem"), KeyAlgorithm.EC);
 ----
 
 [source,java]
@@ -706,8 +710,8 @@ KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("ed25519_private.pem
 KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("ed25519_public.pem"));
 
 // Load keys
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ed25519_private.pem"), "Ed25519");
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ed25519_public.pem"), "Ed25519");
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ed25519_private.pem"), KeyAlgorithm.ED25519);
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ed25519_public.pem"), KeyAlgorithm.ED25519);
 ----
 
 === Storing and Loading AES Keys
@@ -766,7 +770,7 @@ KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
 String base64PublicKey = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
 
 // Import from Base64 string
-PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64PublicKey, "RSA");
+PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64PublicKey, KeyAlgorithm.RSA);
 ----
 
 TIP: Base64 export is useful for sharing public keys via APIs, configuration files, or databases.

@@ -245,7 +245,7 @@ public class CryptoUtil {
 
     /**
      * Signs the given data using ECDSA (Elliptic Curve Digital Signature Algorithm).
-     * Always uses SHA256withECDSA, regardless of the curve of the key.
+     * The hash follows the curve: SHA-256 for secp256r1, SHA-384 for secp384r1 and SHA-512 for secp521r1.
      *
      * @param data       the data to sign
      * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
