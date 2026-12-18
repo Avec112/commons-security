@@ -14,8 +14,7 @@ import javax.crypto.SecretKey;
 
 /**
  * A unified utility class for generating cryptographic key pairs.
- * This class extends {@code BouncyCastleProviderInitializer}, ensuring that the BouncyCastle
- * security provider is initialized before any cryptographic operations.
+ * The keys are generated with BouncyCastle, whatever the default security provider is.
  *
  * <p>Supports key generation for:</p>
  * <ul>
@@ -74,8 +73,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates an RSA key pair with the specified key size.
      *
      * @param keySize the key size for the RSA key pair, represented as a {@link RsaKeySize} enum. It supports key sizes of
-     *                1024, 2048, 3072, or 4096 bits. Using 1024 bits is deprecated and not recommended due to
-     *                insufficient security strength.
+     *                2048, 3072, or 4096 bits.
      * @return a {@link KeyPair} containing the public and private RSA keys generated with the specified size.
      * @throws NoSuchAlgorithmException if the cryptographic algorithm "RSA" is not available in the environment.
      * @throws InvalidAlgorithmParameterException if the specified key size or parameters are invalid.
