@@ -613,6 +613,8 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"), Ke
 PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"), KeyAlgorithm.RSA);
 ----
 
+NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
+
 WARNING: `savePrivateKey()` stores the key unencrypted. Use `savePrivateKeyEncrypted()` unless the file is protected in another way.
 
 === Storing and Loading Encrypted Private Keys
