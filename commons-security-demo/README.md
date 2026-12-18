@@ -95,6 +95,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto shamir combine`               | Recreates the secret from enough shares.                     |
 | `crypto ecies-encrypt`                | Encrypts text with ECIES and an EC public key.               |
 | `crypto ecies-decrypt`                | Decrypts text from `ecies-encrypt`.                          |
+| `crypto rsa-encrypt`                  | Encrypts a short text with RSA-OAEP.                         |
+| `crypto rsa-decrypt`                  | Decrypts text from `rsa-encrypt`.                            |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
