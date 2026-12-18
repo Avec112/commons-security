@@ -21,8 +21,7 @@ import org.bouncycastle.crypto.DataLengthException;
 
 /**
  * RsaCipher is a class that provides methods for encrypting and decrypting texts using the RSA encryption algorithm.
- * It extends the BouncyCastleProviderInitializer class, which initializes the BouncyCastle security provider if it is
- * not already initialized.
+ * Java chooses a security provider that supports the key, so the padding parameters are always set explicitly.
  * RSA = Rivest-Shamir-Adleman
  * RSA encryption is a type of asymmetric encryption, which uses two different but linked keys. In RSA cryptography,
  * both the public and the private keys can encrypt a message. The opposite key from the one used to encrypt a message

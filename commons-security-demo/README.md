@@ -99,7 +99,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto password matches` | Checks a password. The exit code is 1 if it does not match.            |
 | `crypto password upgrade` | Encodes a password again with Argon2, if the current one is weaker.    |
 | `crypto shamir split`     | Splits a secret into shares.                                           |
-| `crypto shamir combine`   | Recreates the secret from enough shares.                               |
+| `crypto shamir combine`   | Recreates the secret. Fails with too few or wrong shares.              |
 | `crypto ecies-encrypt`    | Encrypts text with ECIES and an EC public key.                         |
 | `crypto ecies-decrypt`    | Decrypts text from `ecies-encrypt`.                                    |
 | `crypto rsa-encrypt`      | Encrypts a short text with RSA-OAEP.                                   |

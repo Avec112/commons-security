@@ -160,7 +160,7 @@ TIP: Used to share small files or text with other users. RSA can only encrypt up
 RSA requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
 and `4096`.
 
-NOTE: A key size of `3072` bit or higher is recommended for strong security. Key size `1024` is not supported. Keys with less than `2048` bits are rejected when encrypting and signing.
+NOTE: A key size of `3072` bit or higher is recommended for strong security. Keys with less than `2048` bits are rejected when encrypting and signing.
 
 TIP: Any secret encrypted with a _public key_ can only be decrypted with the associated _private key_.
 
@@ -423,7 +423,7 @@ NOTE: The API validates invalid configurations such as `threshold < 2` or `thres
 
 A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `getShamirSecret()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
 
-WARNING: Shares from versions before `0.10.0` can still be combined, but they do not contain what is needed to detect errors. With too few or wrong shares, the result is a wrong secret. Split the secret again to get shares in the new format.
+WARNING: Shares from versions before `0.10.0` can still be combined, but they do not contain what is needed to detect errors. With too few or wrong shares, the result is a wrong secret. Shares from these versions also reveal a little about the secret to someone with fewer shares than the threshold, and more if the same secret has been split many times. Split the secret again to get shares in the new format, and destroy the old ones.
 
 [source,java]
 .Alternative
@@ -502,6 +502,8 @@ final byte[] sha3Digest = DigestUtil.digest(data, DigestAlgorithm.SHA3_256);
 
 == Signature and verification
 A __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] is a mathematical scheme for verifying the authenticity of digital messages or documents. A valid digital signature, where the prerequisites are satisfied, gives a recipient very strong reason to believe that the message was created by a known sender (authentication), and that the message was not altered in transit.
+
+The `verify` methods return `false` for any signature that is not valid, also when it is malformed. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
 
 This library supports multiple signature algorithms:
 
