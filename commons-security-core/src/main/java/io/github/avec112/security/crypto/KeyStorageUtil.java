@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.*;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateKey;
@@ -25,6 +26,9 @@ import lombok.Value;
  * storage, loading, and format conversion.
  *
  * Supports RSA, EC (ECDSA/ECIES), Ed25519, and symmetric AES keys.
+ *
+ * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
+ * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
  */
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
@@ -42,7 +46,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static void savePrivateKey(PrivateKey privateKey, Path filePath) throws IOException {
         String pem = toPemFormat(privateKey.getEncoded(), "PRIVATE KEY");
-        Files.writeString(filePath, pem, StandardCharsets.UTF_8);
+        writeSecret(filePath, pem);
     }
 
     /**
@@ -57,7 +61,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static void savePrivateKeyEncrypted(PrivateKey privateKey, Password password, Path filePath)
             throws IOException, BadCipherConfigurationException {
         byte[] encrypted = EncryptedPrivateKey.encrypt(privateKey.getEncoded(), password);
-        Files.writeString(filePath, toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY"), StandardCharsets.UTF_8);
+        writeSecret(filePath, toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY"));
     }
 
     /**
@@ -135,7 +139,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static void saveAesKey(SecretKey secretKey, Path filePath) throws IOException {
         String encoded = EncodingUtil.base64Encode(secretKey.getEncoded());
-        Files.writeString(filePath, encoded, StandardCharsets.UTF_8);
+        writeSecret(filePath, encoded);
     }
 
     /**
@@ -151,7 +155,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             throws IOException, BadCipherConfigurationException {
         PlainText keyData = new PlainText(EncodingUtil.base64Encode(secretKey.getEncoded()));
         CipherText encrypted = CryptoUtil.aesEncrypt(keyData, password);
-        Files.writeString(filePath, encrypted.getValue(), StandardCharsets.UTF_8);
+        writeSecret(filePath, encrypted.getValue());
     }
 
     /**
@@ -273,6 +277,23 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     // ========== Helper Methods ==========
+
+    /**
+     * Writes to a new file that replaces any existing one. The content is then never in a file that others can read, as
+     * it would be if the permissions were changed afterwards.
+     */
+    private static void writeSecret(Path filePath, String content) throws IOException {
+        // Replace the file that a symbolic link points to, not the link itself
+        Path target = Files.exists(filePath) ? filePath.toRealPath() : filePath.toAbsolutePath();
+        // Only accessible to the owner when the file system supports it
+        Path temporary = Files.createTempFile(target.getParent(), ".key", null);
+        try {
+            Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
 
     private static PublicKey toPublicKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
         KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName());
