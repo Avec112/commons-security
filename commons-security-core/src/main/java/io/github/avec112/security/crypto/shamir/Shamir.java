@@ -1,14 +1,20 @@
 package io.github.avec112.security.crypto.shamir;
 
+import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.Validate;
 
 /**
@@ -20,23 +26,29 @@ import org.apache.commons.lang3.Validate;
  * <p>
  * The generated shares can be distributed among participants, such that any subset of
  * {@code k} shares can reconstruct the original secret, while fewer than {@code k}
- * reveal no information about it.
+ * reveal no information about it, except its length.
  * </p>
  * <p>
- * This implementation uses {@link SecureRandom} for entropy and UTF-8 for encoding textual secrets.
+ * The secret is split together with a random key and an HMAC of the secret made with that key. A wrong result is
+ * therefore detected, and since the HMAC is split too, the shares do not reveal anything that can be used to guess
+ * the secret.
  * </p>
  */
 public class Shamir {
 
-    private static final Pattern SHARE_PATTERN = Pattern.compile("^(\\d+)\\+(.*)$");
+    private static final String HMAC = "HmacSHA256";
+    private static final int HMAC_LENGTH = 32; // both the key and the result
+
+    /** The format until 0.9.0, which has neither a version, the threshold nor a way to detect a wrong result. */
+    private static final Pattern UNVERSIONED_SHARE = Pattern.compile("^(\\d{1,3})\\+(.*)$");
 
     private Shamir() {}
 
     /**
      * Splits a secret into {@code n} shares, of which any {@code k} are required to reconstruct it.
      * <p>
-     * Each share is encoded as Base64 and includes both its numeric index and the share data
-     * in the format {@code "index+data"}. The shares can later be recombined using
+     * Each share has the format {@code v1.<data>}, where the data is Base64 encoded and includes the threshold, the
+     * index of the share and an id that is common to the shares. The shares can later be recombined using
      * {@link #getSecret(Share...)}.
      * </p>
      *
@@ -47,37 +59,38 @@ public class Shamir {
      * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
      */
     public static Shares getShares(Secret secret, int n, int k) {
-        Map<Integer, byte[]> shareMap = SecretSharing.split(secret.getValue().getBytes(StandardCharsets.UTF_8), n, k);
+        byte[] value = secret.getValue().getBytes(StandardCharsets.UTF_8);
+        Validate.isTrue(value.length > 0, "The secret cannot be empty");
+
+        byte[] splitId = RandomUtil.randomBytes(ShareContent.SPLIT_ID_LENGTH);
+        byte[] key = RandomUtil.randomBytes(HMAC_LENGTH);
+        byte[] protectedValue = ByteBuffer.allocate(2 * HMAC_LENGTH + value.length)
+                .put(key)
+                .put(hmac(key, k, splitId, value))
+                .put(value)
+                .array();
+
         List<Share> shares = new ArrayList<>();
-        shareMap.forEach((index, bytes) -> {
-            final String indexAndShare = index + "+" + EncodingUtil.base64Encode(bytes);
-            final String indexAndShareEncoded =
-                    EncodingUtil.base64Encode(indexAndShare.getBytes(StandardCharsets.UTF_8));
-            shares.add(new Share(indexAndShareEncoded));
-        });
+        SecretSharing.split(protectedValue, n, k)
+                .forEach((index, part) -> shares.add(new ShareContent(k, index, splitId, part).encode()));
         return new Shares(shares);
     }
 
     /**
      * Reconstructs the original secret from the provided shares.
      * <p>
-     * This method performs Shamir's Secret Sharing recombination using the given {@link Share} objects.
-     * It does not require prior knowledge of how many total shares were originally created
-     * or how many were required to recover the secret. The method simply attempts to reconstruct
-     * the secret from the supplied parts — if the threshold is met, the correct secret is returned;
-     * otherwise, the result will be invalid (nonsensical) data.
+     * All the shares must come from the same call to {@link #getShares(Secret, int, int)}. The secret is only returned
+     * if it is the one that was split.
      * </p>
      * <p>
-     * All shares must follow the expected format {@code "index+data"} and be Base64-encoded
-     * as produced by {@link #getShares(Secret, int, int)}.
-     * If any share has an invalid format, an {@link IllegalArgumentException} will be thrown.
+     * Shares from versions before 0.10.0 are also supported, but not together with newer ones. They do not contain
+     * what is needed to detect errors, so with too few or wrong shares the result is a wrong secret.
      * </p>
      *
-     * @param shares one or more {@link Share} objects used to reconstruct the secret;
-     *               must contain at least two valid shares
+     * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold
      * @return the reconstructed {@link Secret}
-     * @throws IllegalArgumentException if {@code shares} is {@code null}, fewer than two shares are provided,
-     *                                  or a share has an invalid format
+     * @throws IllegalArgumentException if {@code shares} is {@code null}, there are too few shares, they do not belong
+     *                                  together, or a share is damaged or has an invalid format
      */
     public static Secret getSecret(Share... shares) {
         Validate.notNull(shares, "Shares cannot be null");
@@ -85,31 +98,84 @@ public class Shamir {
             throw new IllegalArgumentException("Argument Share must have at least two shares");
         }
 
-        // create map
-        final Map<Integer, byte[]> providedParts = new HashMap<>(shares.length);
-        // start loop
+        long supported = Arrays.stream(shares).filter(ShareContent::isSupported).count();
+        byte[] secret;
+        if (supported == 0) {
+            secret = joinUnversioned(shares);
+        } else if (supported == shares.length) {
+            secret = join(shares);
+        } else {
+            // Also covers a share that is not in any known format
+            Arrays.stream(shares)
+                    .filter(share -> !ShareContent.isSupported(share))
+                    .forEach(Shamir::decodeUnversioned);
+            throw new IllegalArgumentException("The shares do not belong together");
+        }
+        return new Secret(new String(secret, StandardCharsets.UTF_8));
+    }
+
+    private static byte[] join(Share[] shares) {
+        ShareContent first = ShareContent.decode(shares[0]);
+        Map<Integer, byte[]> parts = new HashMap<>();
         for (Share share : shares) {
-            // decode once
-            final String indexAndShare =
-                    new String(EncodingUtil.base64Decode(share.getValue()), StandardCharsets.UTF_8);
-            // split out index and encoded share
-            Matcher m = SHARE_PATTERN.matcher(indexAndShare);
-            if (m.matches()) {
-                String index = m.group(1);
-                String s = m.group(2);
-                // decode a second time
-                final byte[] shareDecoded = EncodingUtil.base64Decode(s);
-                // add to map
-                if (providedParts.put(Integer.parseInt(index), shareDecoded) != null) {
-                    throw new IllegalArgumentException("The same share is given more than once");
-                }
-            } else {
-                throw new IllegalArgumentException("Invalid share format. Expected 'index+data'");
+            ShareContent content = ShareContent.decode(share);
+            if (!content.isFromSameSplitAs(first)) {
+                throw new IllegalArgumentException("The shares do not belong together");
+            }
+            byte[] previous = parts.put(content.index, content.part);
+            if (previous != null && !Arrays.equals(previous, content.part)) {
+                throw new IllegalArgumentException("A share is wrong or damaged");
             }
         }
-        final byte[] secretAsBytes = SecretSharing.join(providedParts);
+        if (parts.size() < first.threshold) {
+            throw new IllegalArgumentException("At least " + first.threshold + " different shares are needed, but only "
+                    + parts.size() + " were given");
+        }
 
-        // return recovered
-        return new Secret(new String(secretAsBytes, StandardCharsets.UTF_8));
+        byte[] protectedValue = SecretSharing.join(parts);
+        if (protectedValue.length <= 2 * HMAC_LENGTH) {
+            throw new IllegalArgumentException("Invalid share format. The share is too short");
+        }
+        byte[] key = Arrays.copyOf(protectedValue, HMAC_LENGTH);
+        byte[] expected = Arrays.copyOfRange(protectedValue, HMAC_LENGTH, 2 * HMAC_LENGTH);
+        byte[] value = Arrays.copyOfRange(protectedValue, 2 * HMAC_LENGTH, protectedValue.length);
+        if (!MessageDigest.isEqual(expected, hmac(key, first.threshold, first.splitId, value))) {
+            throw new IllegalArgumentException("A share is wrong or damaged");
+        }
+        return value;
+    }
+
+    private static byte[] hmac(byte[] key, int threshold, byte[] splitId, byte[] value) {
+        try {
+            Mac mac = Mac.getInstance(HMAC);
+            mac.init(new SecretKeySpec(key, HMAC));
+            mac.update(ShareContent.HEADER.getBytes(StandardCharsets.US_ASCII));
+            mac.update((byte) threshold);
+            mac.update(splitId);
+            return mac.doFinal(value);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Every Java platform must support " + HMAC, e);
+        }
+    }
+
+    private static byte[] joinUnversioned(Share[] shares) {
+        Map<Integer, byte[]> parts = new HashMap<>();
+        for (Share share : shares) {
+            Map.Entry<Integer, byte[]> part = decodeUnversioned(share);
+            if (parts.put(part.getKey(), part.getValue()) != null) {
+                throw new IllegalArgumentException("The same share is given more than once");
+            }
+        }
+        return SecretSharing.join(parts);
+    }
+
+    private static Map.Entry<Integer, byte[]> decodeUnversioned(Share share) {
+        String indexAndPart = new String(EncodingUtil.base64Decode(share.getValue()), StandardCharsets.UTF_8);
+        Matcher matcher = UNVERSIONED_SHARE.matcher(indexAndPart);
+        if (!matcher.matches()) {
+            // Must not include the share
+            throw new IllegalArgumentException("Invalid share format");
+        }
+        return Map.entry(Integer.parseInt(matcher.group(1)), EncodingUtil.base64Decode(matcher.group(2)));
     }
 }

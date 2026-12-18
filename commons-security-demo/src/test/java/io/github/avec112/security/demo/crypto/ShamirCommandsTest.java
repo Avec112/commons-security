@@ -27,4 +27,16 @@ class ShamirCommandsTest {
         assertThat(result.exitCode()).isEqualTo(1);
         assertThat(result.err()).contains("Invalid share format");
     }
+
+    @Test
+    void rejectsTooFewShares() {
+        CliResult split = CliResult.run(
+                "crypto", "shamir", "split", "--secret", "My secret", "--shares", "5", "--threshold", "3");
+        List<String> shares = split.out().lines().toList();
+
+        CliResult result = CliResult.run("crypto", "shamir", "combine", shares.get(4), shares.get(0));
+
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(result.err()).contains("At least 3 different shares are needed");
+    }
 }
