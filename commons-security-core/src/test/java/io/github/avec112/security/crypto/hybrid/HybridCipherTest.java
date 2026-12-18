@@ -134,12 +134,42 @@ class HybridCipherTest {
         HybridCipher cipher = HybridCipher.withDefaults();
         HybridEncryptionResult result = cipher.encrypt(PLAIN_TEXT, keyPair.getPublic());
 
-        assertThrows(MissingPlainTextException.class, () -> cipher.encrypt(null, keyPair.getPublic()));
+        assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, keyPair.getPublic()));
         assertThrows(BlankPlainTextException.class, () -> cipher.encrypt(new PlainText(" "), keyPair.getPublic()));
         assertThrows(MissingPublicKeyException.class, () -> cipher.encrypt(PLAIN_TEXT, null));
         assertThrows(NullPointerException.class, () -> cipher.decrypt(null, keyPair.getPrivate()));
         assertThrows(MissingPrivateKeyException.class, () -> cipher.decrypt(result, null));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
+    }
+
+    /** Includes bytes that are not valid UTF-8. */
+    @Test
+    void bytesRoundTripThroughJson() throws Exception {
+        byte[] expected = {0, -1, 127, -128, 0};
+
+        String json = HybridCipher.withDefaults()
+                .encrypt(expected, keyPair.getPublic())
+                .toJson();
+
+        assertThat(HybridCipher.withDefaults()
+                        .decryptToBytes(HybridEncryptionResult.fromJson(json), keyPair.getPrivate()))
+                .isEqualTo(expected);
+    }
+
+    @Test
+    void emptyBytesRoundTrip() throws Exception {
+        HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(new byte[0], keyPair.getPublic());
+
+        assertThat(HybridCipher.withDefaults().decryptToBytes(result, keyPair.getPrivate()))
+                .isEmpty();
+    }
+
+    @Test
+    void missingByteArgumentsAreRejected() {
+        HybridCipher cipher = HybridCipher.withDefaults();
+
+        assertThrows(NullPointerException.class, () -> cipher.encrypt((byte[]) null, keyPair.getPublic()));
+        assertThrows(MissingPublicKeyException.class, () -> cipher.encrypt(new byte[1], null));
     }
 
     private static HybridEncryptionResult encryptAndAlter(String target, String replacement) throws Exception {

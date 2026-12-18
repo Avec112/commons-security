@@ -12,6 +12,7 @@ import io.github.avec112.security.crypto.error.BlankPlainTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -63,7 +64,7 @@ class AesCipherTest {
         AesCipher cipher = AesCipher.withDefaults();
         CipherText cipherText = new CipherText("abc");
 
-        assertThrows(MissingPlainTextException.class, () -> cipher.encrypt(null, PASSWORD));
+        assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, PASSWORD));
         assertThrows(BlankPlainTextException.class, () -> cipher.encrypt(new PlainText(" "), PASSWORD));
         assertThrows(NullPointerException.class, () -> cipher.encrypt(PLAIN_TEXT, null));
         assertThrows(IllegalArgumentException.class, () -> cipher.encrypt(PLAIN_TEXT, new Password(" ")));
@@ -72,5 +73,63 @@ class AesCipherTest {
         assertThrows(NullPointerException.class, () -> cipher.decrypt(cipherText, null));
         assertThrows(IllegalArgumentException.class, () -> cipher.decrypt(cipherText, new Password(" ")));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
+    }
+
+    /** Includes bytes that are not valid UTF-8. */
+    @ParameterizedTest
+    @EnumSource(AesKeySize.class)
+    void bytesRoundTrip(AesKeySize keySize) throws Exception {
+        byte[] expected = {0, -1, 127, -128, 0};
+
+        byte[] encrypted = AesCipher.withDefaults().withKeySize(keySize).encrypt(expected, PASSWORD);
+
+        assertThat(encrypted).startsWith(1, keySize.getKeySize() / 8);
+        assertThat(AesCipher.withDefaults().decryptToBytes(encrypted, PASSWORD)).isEqualTo(expected);
+    }
+
+    @Test
+    void emptyBytesRoundTrip() throws Exception {
+        byte[] encrypted = AesCipher.withDefaults().encrypt(new byte[0], PASSWORD);
+
+        assertThat(AesCipher.withDefaults().decryptToBytes(encrypted, PASSWORD)).isEmpty();
+    }
+
+    /** One position in each part: version, key size, salt, IV, encrypted data and tag. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 18, 30, 34})
+    void alteredByteIsDetected(int position) throws Exception {
+        byte[] encrypted = AesCipher.withDefaults().encrypt(new byte[] {1, 2, 3}, PASSWORD);
+        encrypted[position] ^= 8; // turns the key size 32 into an unknown one
+
+        assertThrows(
+                BadCipherTextException.class, () -> AesCipher.withDefaults().decryptToBytes(encrypted, PASSWORD));
+    }
+
+    @Test
+    void alteredKeySizeInBytesIsDetected() throws Exception {
+        byte[] encrypted = AesCipher.withDefaults().encrypt(new byte[] {1, 2, 3}, PASSWORD);
+        encrypted[1] = 16;
+
+        assertThrows(
+                BadCipherTextException.class, () -> AesCipher.withDefaults().decryptToBytes(encrypted, PASSWORD));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 17, 45})
+    void tooShortBytesAreReportedAsBadCipherText(int length) {
+        byte[] data = Arrays.copyOf(new byte[] {1, 32}, length);
+
+        assertThrows(
+                BadCipherTextException.class, () -> AesCipher.withDefaults().decryptToBytes(data, PASSWORD));
+    }
+
+    @Test
+    void missingByteArgumentsAreRejected() {
+        AesCipher cipher = AesCipher.withDefaults();
+
+        assertThrows(NullPointerException.class, () -> cipher.encrypt((byte[]) null, PASSWORD));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt(new byte[1], null));
+        assertThrows(NullPointerException.class, () -> cipher.decryptToBytes(null, PASSWORD));
+        assertThrows(NullPointerException.class, () -> cipher.decryptToBytes(new byte[1], null));
     }
 }

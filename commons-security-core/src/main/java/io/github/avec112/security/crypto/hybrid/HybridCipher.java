@@ -74,16 +74,27 @@ public final class HybridCipher {
      */
     public HybridEncryptionResult encrypt(PlainText plainText, PublicKey publicKey)
             throws BadCipherConfigurationException {
-        Validate.nonNull(publicKey, MissingPublicKeyException::new);
         Validate.nonNull(plainText, MissingPlainTextException::new);
         Validate.nonBlank(plainText.getValue(), BlankPlainTextException::new);
 
+        return encrypt(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);
+    }
+
+    /**
+     * Encrypts bytes for the owner of the public key. All the data is kept in memory.
+     *
+     * @param data      the data to encrypt
+     * @param publicKey the RSA public key of the recipient
+     * @return the encrypted data together with what is needed to decrypt it
+     * @throws BadCipherConfigurationException if encryption fails, for example because the key is not an RSA key
+     */
+    public HybridEncryptionResult encrypt(byte[] data, PublicKey publicKey) throws BadCipherConfigurationException {
+        Validate.nonNull(data, "data");
+        Validate.nonNull(publicKey, MissingPublicKeyException::new);
+
         byte[] key = RandomUtil.randomBytes(aesKeySize.getKeySize() / Byte.SIZE);
         CipherText encryptedKey = new RsaCipher().encrypt(new PlainText(EncodingUtil.base64Encode(key)), publicKey);
-        byte[] encrypted = AesUtil.encrypt(
-                plainText.getValue().getBytes(StandardCharsets.UTF_8),
-                new SecretKeySpec(key, "AES"),
-                header(aesKeySize));
+        byte[] encrypted = AesUtil.encrypt(data, new SecretKeySpec(key, "AES"), header(aesKeySize));
 
         return new HybridEncryptionResult(
                 new CipherText(EncodingUtil.base64Encode(encrypted)), encryptedKey.getValue(), aesKeySize);
@@ -101,6 +112,21 @@ public final class HybridCipher {
      */
     public PlainText decrypt(HybridEncryptionResult result, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
+        return new PlainText(new String(decryptToBytes(result, privateKey), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Decrypts the result of a hybrid encryption of bytes.
+     *
+     * @param result     the encrypted data
+     * @param privateKey the RSA private key of the recipient
+     * @return the decrypted data
+     * @throws BadCipherTextException if the data is incomplete or altered, has an unknown version, or the key is
+     *     wrong
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     */
+    public byte[] decryptToBytes(HybridEncryptionResult result, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
         Validate.nonNull(result, "result");
         Validate.nonNull(privateKey, MissingPrivateKeyException::new);
         requireComplete(result);
@@ -110,8 +136,7 @@ public final class HybridCipher {
 
         SecretKey key = decryptKey(result, privateKey);
         byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
-        byte[] decrypted = AesUtil.decrypt(data, key, header(result.getAesKeySize()));
-        return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
+        return AesUtil.decrypt(data, key, header(result.getAesKeySize()));
     }
 
     private static SecretKey decryptKey(HybridEncryptionResult result, PrivateKey privateKey)

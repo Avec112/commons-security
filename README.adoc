@@ -861,7 +861,7 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-`SignatureUtil` and `EciesCipher` also accept `byte[]`, for data that is not text.
+`AesCipher`, `HybridCipher`, `EciesCipher` and `SignatureUtil` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. Unlike text, the data can be empty.
 
 [source,java]
 .Sign and encrypt binary data
@@ -875,6 +875,31 @@ boolean verified = SignatureUtil.verifyEd25519(signature, bytes, signingKeys.get
 KeyPair encryptionKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
 byte[] encrypted = EciesCipher.encrypt(bytes, encryptionKeys.getPublic());
 byte[] decrypted = EciesCipher.decryptToBytes(encrypted, encryptionKeys.getPrivate());
+----
+
+[source,java]
+.Encrypt a file with a password
+----
+Password password = new Password("StrongPassword123!");
+AesCipher cipher = AesCipher.withDefaults();
+
+byte[] encrypted = cipher.encrypt(Files.readAllBytes(Path.of("report.pdf")), password);
+Files.write(Path.of("report.pdf.enc"), encrypted);
+
+byte[] decrypted = cipher.decryptToBytes(Files.readAllBytes(Path.of("report.pdf.enc")), password);
+----
+
+[source,java]
+.Encrypt a file for the owner of a public key
+----
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
+HybridCipher cipher = HybridCipher.withDefaults();
+
+HybridEncryptionResult result = cipher.encrypt(Files.readAllBytes(Path.of("report.pdf")), keyPair.getPublic());
+Files.writeString(Path.of("report.pdf.json"), result.toJson());
+
+HybridEncryptionResult restored = HybridEncryptionResult.fromJson(Files.readString(Path.of("report.pdf.json")));
+byte[] decrypted = cipher.decryptToBytes(restored, keyPair.getPrivate());
 ----
 
 === Library Version
