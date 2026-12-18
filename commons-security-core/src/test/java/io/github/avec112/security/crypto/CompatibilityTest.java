@@ -2,9 +2,12 @@ package io.github.avec112.security.crypto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.ecc.EciesCipher;
+import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.shamir.Share;
 import java.io.IOException;
@@ -30,6 +33,7 @@ class CompatibilityTest {
 
     private static final String TEXT = "Compatible æøå";
     private static final PlainText PLAIN_TEXT = new PlainText(TEXT);
+    private static final byte[] BYTES = {0, -1, 127, -128, 0};
     private static final Password PASSWORD = new Password("Passord123æøå");
 
     private static final Properties SAMPLES = new Properties();
@@ -149,5 +153,37 @@ class CompatibilityTest {
         String value = SAMPLES.getProperty(name);
         assertThat(value).as("sample %s", name).isNotNull();
         return value;
+    }
+
+    @Test
+    void aesBytes() throws Exception {
+        assertThat(AesCipher.withDefaults().decryptToBytes(bytes("aes.bytes"), PASSWORD))
+                .isEqualTo(BYTES);
+    }
+
+    @Test
+    void hybridBytes() throws Exception {
+        HybridEncryptionResult result = HybridEncryptionResult.fromJson(sample("hybrid.bytes"));
+
+        assertThat(HybridCipher.withDefaults().decryptToBytes(result, privateKey("rsa", KeyAlgorithm.RSA)))
+                .isEqualTo(BYTES);
+    }
+
+    @Test
+    void eciesBytes() throws Exception {
+        assertThat(EciesCipher.decryptToBytes(bytes("ecies.bytes"), privateKey("secp256r1", KeyAlgorithm.EC)))
+                .isEqualTo(BYTES);
+    }
+
+    @Test
+    void encryptedPrivateKeyFile() throws Exception {
+        Path file = file("secp256r1.encryptedPrivateKey");
+
+        assertThat(KeyStorageUtil.loadPrivateKeyEncrypted(file, PASSWORD, KeyAlgorithm.EC))
+                .isEqualTo(privateKey("secp256r1", KeyAlgorithm.EC));
+    }
+
+    private static byte[] bytes(String name) {
+        return Base64.getDecoder().decode(sample(name));
     }
 }
