@@ -1,7 +1,5 @@
 package io.github.avec112.security.crypto.shamir;
 
-import com.codahale.shamir.Scheme;
-import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -17,8 +15,7 @@ import org.apache.commons.lang3.Validate;
  * Provides static utility methods for splitting and reconstructing secrets using
  * <a href="https://en.wikipedia.org/wiki/Shamir%27s_Secret_Sharing">Shamir's Secret Sharing</a> scheme.
  * <p>
- * This class acts as a simple façade around the {@link com.codahale.shamir.Scheme} implementation,
- * offering a developer-friendly API with Base64-encoded {@link Share} and {@link Shares} wrappers.
+ * This class offers a developer-friendly API with Base64-encoded {@link Share} and {@link Shares} wrappers.
  * </p>
  * <p>
  * The generated shares can be distributed among participants, such that any subset of
@@ -47,10 +44,10 @@ public class Shamir {
      * @param n total number of shares to generate
      * @param k threshold number of shares required to recover the secret
      * @return a {@link Shares} collection containing the generated shares
-     * @throws IllegalArgumentException if {@code n < 1}, {@code k < 1}, or {@code k > n}
+     * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
      */
     public static Shares getShares(Secret secret, int n, int k) {
-        Map<Integer, byte[]> shareMap = getShareMap(secret.getValue(), n, k);
+        Map<Integer, byte[]> shareMap = SecretSharing.split(secret.getValue().getBytes(StandardCharsets.UTF_8), n, k);
         List<Share> shares = new ArrayList<>();
         shareMap.forEach((index, bytes) -> {
             final String indexAndShare = index + "+" + EncodingUtil.base64Encode(bytes);
@@ -103,25 +100,16 @@ public class Shamir {
                 // decode a second time
                 final byte[] shareDecoded = EncodingUtil.base64Decode(s);
                 // add to map
-                providedParts.put(Integer.parseInt(index), shareDecoded);
+                if (providedParts.put(Integer.parseInt(index), shareDecoded) != null) {
+                    throw new IllegalArgumentException("The same share is given more than once");
+                }
             } else {
                 throw new IllegalArgumentException("Invalid share format. Expected 'index+data'");
             }
         }
-        // schema join
-        int n = providedParts.keySet().stream().max(Integer::compareTo).orElse(shares.length);
-        int k = shares.length;
-        Scheme scheme = new Scheme(RandomUtil.secureRandom(), n, k);
-
-        final byte[] secretAsBytes = scheme.join(providedParts);
+        final byte[] secretAsBytes = SecretSharing.join(providedParts);
 
         // return recovered
         return new Secret(new String(secretAsBytes, StandardCharsets.UTF_8));
-    }
-
-    private static Map<Integer, byte[]> getShareMap(String s, int n, int k) {
-        final Scheme scheme = new Scheme(RandomUtil.secureRandom(), n, k);
-        final byte[] secret = s.getBytes(StandardCharsets.UTF_8);
-        return scheme.split(secret);
     }
 }
