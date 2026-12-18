@@ -126,10 +126,10 @@ final class EncryptedPrivateKey extends BouncyCastleProviderInitializer {
     private static Cipher cipher(int mode, Password password, byte[] salt, int iterations, byte[] iv)
             throws GeneralSecurityException {
         PBEKeySpec spec = new PBEKeySpec(password.getValue().toCharArray(), salt, iterations, KEY_LENGTH_BIT);
-        byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256", PROVIDER)
                 .generateSecret(spec)
                 .getEncoded();
-        Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+        Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding", PROVIDER);
         cipher.init(mode, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
         return cipher;
     }
