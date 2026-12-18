@@ -1,0 +1,89 @@
+package io.github.avec112.security.crypto.mac;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.avec112.security.crypto.CryptoUtil;
+import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import io.github.avec112.security.crypto.KeyStorageUtil;
+import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
+import java.nio.file.Path;
+import java.security.InvalidKeyException;
+import java.util.Arrays;
+import java.util.HexFormat;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class HmacUtilTest {
+
+    private static final String DATA = "data";
+
+    @TempDir
+    private Path directory;
+
+    /** Test case 1 in RFC 4231. */
+    @Test
+    void usesHmacSha256() throws Exception {
+        byte[] keyBytes = new byte[20];
+        Arrays.fill(keyBytes, (byte) 0x0b);
+
+        byte[] hmac = CryptoUtil.hmac("Hi There", new SecretKeySpec(keyBytes, "HmacSHA256"));
+
+        assertThat(hmac)
+                .isEqualTo(HexFormat.of().parseHex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"));
+    }
+
+    @Test
+    void verifiesOnlyTheSameDataAndKey() throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateHmacKey();
+        byte[] hmac = CryptoUtil.hmac(DATA, key);
+
+        assertThat(CryptoUtil.verifyHmac(hmac, DATA, key)).isTrue();
+        assertThat(CryptoUtil.verifyHmac(hmac, "other", key)).isFalse();
+        assertThat(CryptoUtil.verifyHmac(hmac, DATA, KeyGeneratorUtil.generateHmacKey()))
+                .isFalse();
+        assertThat(CryptoUtil.verifyHmac(Arrays.copyOf(hmac, 31), DATA, key)).isFalse();
+        assertThat(CryptoUtil.verifyHmac(new byte[0], DATA, key)).isFalse();
+    }
+
+    @Test
+    void acceptsBytes() throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateHmacKey();
+        byte[] data = {0, -1};
+
+        assertThat(HmacUtil.verify(HmacUtil.hmac(data, key), data, key)).isTrue();
+        assertThat(HmacUtil.verify(HmacUtil.hmac(new byte[0], key), new byte[0], key))
+                .isTrue();
+    }
+
+    @Test
+    void rejectsWeakKeysAndBlankText() throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateHmacKey();
+
+        assertThatThrownBy(() -> HmacUtil.hmac(DATA, new SecretKeySpec(new byte[15], "HmacSHA256")))
+                .isInstanceOf(InvalidKeyException.class);
+        assertThatThrownBy(() -> HmacUtil.hmac(" ", key)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> HmacUtil.hmac(DATA, null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void generatesAndStoresKeys() throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateHmacKey();
+        Password password = new Password("password");
+        Path plain = directory.resolve("plain");
+        Path encrypted = directory.resolve("encrypted");
+
+        KeyStorageUtil.saveHmacKey(key, plain);
+        KeyStorageUtil.saveHmacKeyEncrypted(key, password, encrypted);
+
+        assertThat(key.getEncoded()).hasSize(32);
+        assertThat(key.getAlgorithm()).isEqualTo("HmacSHA256");
+        assertThat(KeyStorageUtil.loadHmacKey(plain)).isEqualTo(key);
+        assertThat(KeyStorageUtil.loadHmacKeyEncrypted(encrypted, password)).isEqualTo(key);
+        assertThatThrownBy(() -> KeyStorageUtil.loadHmacKeyEncrypted(encrypted, new Password("wrong")))
+                .isInstanceOf(BadCipherTextException.class);
+    }
+}

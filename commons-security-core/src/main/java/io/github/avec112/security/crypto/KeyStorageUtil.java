@@ -212,9 +212,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return loaded SecretKey
      */
     public static SecretKey loadAesKey(Path filePath) throws IOException {
-        String encoded = Files.readString(filePath, StandardCharsets.UTF_8).trim();
-        byte[] keyBytes = EncodingUtil.base64Decode(encoded);
-        return new SecretKeySpec(keyBytes, "AES");
+        return loadSecretKey(filePath, "AES");
     }
 
     /**
@@ -229,10 +227,72 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static SecretKey loadAesKeyEncrypted(Path filePath, Password password)
             throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        return loadSecretKeyEncrypted(filePath, password, "AES");
+    }
+
+    /**
+     * Saves an HMAC key to disk (Base64 encoded, unencrypted).
+     *
+     * WARNING: Stores key in plaintext. Use saveHmacKeyEncrypted() unless the file is protected in another way.
+     *
+     * @param secretKey the HMAC key to save
+     * @param filePath path where to save the key
+     * @throws IOException if the file cannot be written
+     */
+    public static void saveHmacKey(SecretKey secretKey, Path filePath) throws IOException {
+        saveAesKey(secretKey, filePath); // the format does not depend on the type of key
+    }
+
+    /**
+     * Saves an HMAC key to disk with password-based encryption.
+     *
+     * @param secretKey the HMAC key to save
+     * @param password password for encryption
+     * @param filePath path where to save the encrypted key
+     * @throws IOException if the file cannot be written
+     * @throws BadCipherConfigurationException if encryption fails
+     */
+    public static void saveHmacKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
+            throws IOException, BadCipherConfigurationException {
+        saveAesKeyEncrypted(secretKey, password, filePath);
+    }
+
+    /**
+     * Loads an HMAC key from disk (unencrypted).
+     *
+     * @param filePath path to the key file
+     * @return loaded SecretKey
+     * @throws IOException if the file cannot be read
+     */
+    public static SecretKey loadHmacKey(Path filePath) throws IOException {
+        return loadSecretKey(filePath, "HmacSHA256");
+    }
+
+    /**
+     * Loads an encrypted HMAC key from disk.
+     *
+     * @param filePath path to the encrypted key file
+     * @param password password for decryption
+     * @return loaded SecretKey
+     * @throws IOException if the file cannot be read
+     * @throws BadCipherTextException if the file is corrupt or the password is wrong
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public static SecretKey loadHmacKeyEncrypted(Path filePath, Password password)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        return loadSecretKeyEncrypted(filePath, password, "HmacSHA256");
+    }
+
+    private static SecretKey loadSecretKey(Path filePath, String algorithm) throws IOException {
+        String encoded = Files.readString(filePath, StandardCharsets.UTF_8).trim();
+        return new SecretKeySpec(EncodingUtil.base64Decode(encoded), algorithm);
+    }
+
+    private static SecretKey loadSecretKeyEncrypted(Path filePath, Password password, String algorithm)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
         String cipherText = Files.readString(filePath, StandardCharsets.UTF_8);
         PlainText decrypted = CryptoUtil.aesDecrypt(new CipherText(cipherText), password);
-        byte[] keyBytes = EncodingUtil.base64Decode(decrypted.getValue());
-        return new SecretKeySpec(keyBytes, "AES");
+        return new SecretKeySpec(EncodingUtil.base64Decode(decrypted.getValue()), algorithm);
     }
 
     // ========== Key Format Conversion ==========

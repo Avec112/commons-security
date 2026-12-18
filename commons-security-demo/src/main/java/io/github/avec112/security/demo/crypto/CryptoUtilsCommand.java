@@ -13,6 +13,8 @@ import picocli.CommandLine;
             SecretKeygenCommand.class,
             HybridEncryptCommand.class,
             HybridDecryptCommand.class,
+            HmacCommand.class,
+            HmacVerifyCommand.class,
             SignCommand.class,
             VerifyCommand.class,
             PasswordCommand.class,

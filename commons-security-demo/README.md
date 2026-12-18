@@ -98,11 +98,13 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password or an AES key.    |
 | `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password or an AES key.    |
 | `crypto keygen`           | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files.    |
-| `crypto secret-keygen`    | Generates an AES key and saves it to a file.                           |
+| `crypto secret-keygen`    | Generates an AES or HMAC key and saves it to a file.                   |
 | `crypto hybrid-encrypt`   | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`   | Decrypts the JSON from `hybrid-encrypt`.                               |
 | `crypto sign`             | Signs text. The key decides between RSA, ECDSA and Ed25519.              |
 | `crypto verify`           | Verifies a signature. The exit code is 1 if it is not valid.           |
+| `crypto hmac`             | Creates an HMAC of text, for those who have the same key.              |
+| `crypto hmac-verify`      | Verifies an HMAC. The exit code is 1 if it is not valid.               |
 | `crypto password encode`  | Encodes a password for storage, with Argon2 by default.                |
 | `crypto password matches` | Checks a password. The exit code is 1 if it does not match.            |
 | `crypto password upgrade` | Encodes a password again with Argon2, if the current one is weaker.    |

@@ -2,6 +2,7 @@ package io.github.avec112.security.crypto;
 
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.ecc.EccCurve;
+import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.KeyPair;
@@ -11,6 +12,7 @@ import java.security.spec.ECGenParameterSpec;
 import java.security.spec.RSAKeyGenParameterSpec;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * A unified utility class for generating cryptographic key pairs.
@@ -40,6 +42,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     private static final RsaKeySize DEFAULT_RSA_KEY_SIZE = RsaKeySize.BIT_3072;
     private static final EccCurve DEFAULT_EC_CURVE = EccCurve.SECP256R1;
 
+    private static final int HMAC_KEY_BYTES = 32;
+
     private KeyGeneratorUtil() {}
 
     // ========== AES Key Generation ==========
@@ -65,6 +69,15 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      */
     public static SecretKey generateAesKey() throws NoSuchAlgorithmException {
         return generateAesKey(AesKeySize.BIT_256);
+    }
+
+    /**
+     * Generates a 256-bit key for HMAC-SHA256.
+     *
+     * @return generated SecretKey for HMAC
+     */
+    public static SecretKey generateHmacKey() {
+        return new SecretKeySpec(RandomUtil.randomBytes(HMAC_KEY_BYTES), "HmacSHA256");
     }
 
     // ========== RSA Key Generation ==========

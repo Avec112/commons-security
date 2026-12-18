@@ -75,6 +75,7 @@ For production systems, please use well-established and actively maintained secu
 * *Hybrid encryption* combines RSA and AES for secure and efficient encryption of large data. RSA encrypts a random AES key, while AES encrypts the actual data.
 * *Shamir's Secret Sharing* is a way to split a secret into shares. The secret can be recreated by putting the minimum required amount of shares back together.
 * *Digest* or message digest is the result of hashing and is a way to integrity check our data. A typical use case could be to compare content (hashed) with a stored hash to verify if the data has been altered.
+* *HMAC* is like a digest with a secret key, and shows that data has not been altered by anyone without the key.
 * Digital *Signature* and *verification* using RSA keypair with modern `RSASSA-PSS` padding, or ECC with `Ed25519` (modern, fast) or `ECDSA` (standards-compliant). The user signs data with their _private key_ and others verify the signature with the originator's _public key_.
 * *Password Encoder* uses proven algorithms for hashing passwords in a safe and secure way.
 
@@ -89,6 +90,7 @@ The `CryptoUtil` facade provides convenient methods for:
 * **Hybrid encryption/decryption** - `hybridEncrypt()` / `hybridDecrypt()`
 * **Shamir's Secret Sharing** - `getShamirShares()` / `getShamirSecret()` / `getShamirSecretAsBytes()`
 * **Digest (hashing)** - `digest()` / `base64Digest()` / `hexDigest()`
+* **HMAC** - `hmac()` / `verifyHmac()`
 * **Digital signatures** - `sign()` / `verify()` (the key decides the algorithm), `signRsa()` / `verifyRsa()` (RSA), `signEd25519()` / `verifyEd25519()` (ECC), `signEcdsa()` / `verifyEcdsa()` (ECC)
 * **Password encoding** - `encodePassword()` / `matchesPassword()` / `needsPasswordUpgrade()` / `upgradePassword()`
 
@@ -584,6 +586,23 @@ final String hexDigest = DigestUtil.hexDigest(data);
 final byte[] sha3Digest = DigestUtil.digest(data, DigestAlgorithm.SHA3_256);
 ----
 
+== HMAC
+
+An __HMAC__footnote:[https://en.wikipedia.org/wiki/HMAC] shows that data has not been altered by anyone without the key. A digest alone does not, since anyone can make a new one. Use an HMAC when the same application, or two that share a key, both create and verify it. Use a digital signature when others than the creator must be able to verify.
+
+[source,java]
+.HMAC-SHA256 using `CryptoUtil`
+----
+SecretKey key = KeyGeneratorUtil.generateHmacKey(); // 256-bit
+
+byte[] hmac = CryptoUtil.hmac("My data", key);
+boolean valid = CryptoUtil.verifyHmac(hmac, "My data", key);
+----
+
+`HmacUtil` also accepts `byte[]`. Keys with less than 128 bits are rejected. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
+
+IMPORTANT: Use `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
+
 == Signature and verification
 A __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] is a mathematical scheme for verifying the authenticity of digital messages or documents. A valid digital signature, where the prerequisites are satisfied, gives a recipient very strong reason to believe that the message was created by a known sender (authentication), and that the message was not altered in transit.
 
@@ -990,7 +1009,7 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-`AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty, except for Shamir's Secret Sharing.
+`AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. Unlike text, the data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
 .Sign and encrypt binary data
@@ -1052,7 +1071,7 @@ String version = CryptoUtil.getVersion();
 |Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
 
 |`InvalidKeyException`
-|The key has the wrong type or is too weak for the signature.
+|The key has the wrong type or is too weak for the signature or HMAC.
 
 |`IllegalArgumentException`
 |An argument is not valid, such as blank text, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.

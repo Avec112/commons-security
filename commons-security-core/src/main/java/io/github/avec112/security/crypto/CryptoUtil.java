@@ -11,6 +11,7 @@ import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
+import io.github.avec112.security.crypto.mac.HmacUtil;
 import io.github.avec112.security.crypto.password.PasswordEncoderUtil;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
 import io.github.avec112.security.crypto.shamir.Secret;
@@ -284,6 +285,33 @@ public class CryptoUtil {
      */
     public static String hexDigest(String data) throws GeneralSecurityException {
         return DigestUtil.hexDigest(data);
+    }
+
+    // ========== HMAC Methods ==========
+
+    /**
+     * Creates an HMAC-SHA256 of the given data, which shows that it has not been altered by anyone without the key.
+     *
+     * @param data the data
+     * @param key the secret key, for example from {@link KeyGeneratorUtil#generateHmacKey()}
+     * @return the HMAC as a byte array
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static byte[] hmac(String data, SecretKey key) throws GeneralSecurityException {
+        return HmacUtil.hmac(data, key);
+    }
+
+    /**
+     * Verifies an HMAC-SHA256 of the given data.
+     *
+     * @param hmac the HMAC to verify
+     * @param data the original data
+     * @param key the secret key
+     * @return true if the HMAC is valid, false otherwise
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static boolean verifyHmac(byte[] hmac, String data, SecretKey key) throws GeneralSecurityException {
+        return HmacUtil.verify(hmac, data, key);
     }
 
     // ========== Signature Methods ==========
