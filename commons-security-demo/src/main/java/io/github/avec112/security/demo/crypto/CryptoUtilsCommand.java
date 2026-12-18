@@ -13,7 +13,8 @@ import picocli.CommandLine;
             HybridEncryptCommand.class,
             HybridDecryptCommand.class,
             SignCommand.class,
-            VerifyCommand.class
+            VerifyCommand.class,
+            PasswordCommand.class
         })
 public class CryptoUtilsCommand implements Runnable {
 

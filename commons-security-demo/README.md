@@ -81,6 +81,9 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto hybrid-decrypt`               | Decrypts the JSON from `hybrid-encrypt`.                     |
 | `crypto sign`                         | Signs text with RSASSA-PSS, ECDSA or Ed25519.                |
 | `crypto verify`                       | Verifies a signature. The exit code is 1 if it is not valid. |
+| `crypto password encode`              | Encodes a password for storage, with Argon2 by default.      |
+| `crypto password matches`             | Checks a password. The exit code is 1 if it does not match.  |
+| `crypto password upgrade`             | Encodes a password again with Argon2, if it uses another type. |
 | *(more commands will be added later)* |                                                              |
 
 To view all commands:
