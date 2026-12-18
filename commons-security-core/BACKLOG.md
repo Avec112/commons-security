@@ -123,6 +123,9 @@ Goal: complete modernization, testing, and documentation for internal and educat
 - ✅ Add deterministic JSON serialization
 - ✅ Add streaming AES-GCM for large files
 - [ ] Create Vaadin demo UI for encryption/decryption workflow
+- [ ] Support more algorithms for hashing digests, including password hashing
+- [ ] Look into Diffie-Hellman and/or other better key exchange alternatives
+- [ ] Consider adding support for generating and validating passwords with help of [Passay](http://www.passay.org)
 
 ---
 

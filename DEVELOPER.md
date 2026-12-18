@@ -1,5 +1,43 @@
 # Development
 
+## Code formatting
+
+This project uses [Spotless](https://github.com/diffplug/spotless) to keep Java source formatting consistent across IDEs and build environments.
+
+The Maven build is the source of truth for formatting. Do not rely on local IDE formatting settings as the final authority.
+
+```bash
+# Apply formatting locally
+mvn spotless:apply
+
+# Check formatting without changing files
+mvn spotless:check
+```
+
+`mvn verify` also runs the Spotless check, so formatting issues should be fixed before opening a pull request.
+
+The Java formatter is [Palantir Java Format](https://github.com/palantir/palantir-java-format), a deterministic formatter derived from Google Java Format.
+
+For IntelliJ IDEA, the recommended setup is:
+
+* Install the `Spotless Applier` plugin.
+* Enable `Run spotless` under `Settings -> Tools -> Actions on Save`.
+* Leave IntelliJ's own `Reformat code` and `Optimize imports` actions disabled on save.
+
+This keeps the IDE aligned with the Maven configuration in `pom.xml`.
+
+## Generate PDF locally
+
+To generate a PDF version of the README locally, you can use your IDE's AsciiDoc plugin or install `asciidoctor-pdf`:
+
+```bash
+# Install asciidoctor-pdf
+gem install asciidoctor-pdf
+
+# Generate PDF
+asciidoctor-pdf README.adoc -o README.pdf
+```
+
 ## Release how to!
 
 ### Files needed

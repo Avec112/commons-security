@@ -52,13 +52,11 @@ toc::[]
 <<<
 
 [IMPORTANT]
-.Educational and Internal Use Only
+.Before You Use This in Production
 ====
-This library is intended for *educational and internal use only*.
+This library is maintained by one developer and has not been independently audited.
 
-It is *not intended for production deployment* or active maintenance as a public library. The codebase serves as a reference implementation and learning resource for cryptographic concepts and best practices in Java.
-
-For production systems, please use well-established and actively maintained security libraries such as:
+If you need an audited library or a large community, consider:
 
 * https://github.com/spring-projects/spring-security[Spring Security]
 * https://www.bouncycastle.org[BouncyCastle]
@@ -66,51 +64,8 @@ For production systems, please use well-established and actively maintained secu
 ====
 
 == Overview
-*Commons Security* is a Java library with several encryption features for `Java 17` and higher build on top of __Java Cryptography Architecture__ (JCA)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Architecture] and __Java Cryotography Extension__ (JCE)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Extension] with __Bouncy Castle__footnote:[https://www.bouncycastle.org/] as provider. The library hides the implementation behind a simple and easy to use API. Typically a simplified API requires that some decisions has been made already, like which algorithm to use, encryption strength, etc. However do not worry, look behind the simplified API and you will find more configuration options.
 
-.Features
-
-* *Asymmetric encryption* and decryption with _public key_ and _private key_. `RSA` and `ECIES` (ECC-based) are supported.
-* *Symmetric encryption* and decryption with one (same) key. `AES/GCM` is supported.
-* *Hybrid encryption* combines RSA and AES for secure and efficient encryption of large data. RSA encrypts a random AES key, while AES encrypts the actual data.
-* *Shamir's Secret Sharing* is a way to split a secret into shares. The secret can be recreated by putting the minimum required amount of shares back together.
-* *Digest* or message digest is the result of hashing and is a way to integrity check our data. A typical use case could be to compare content (hashed) with a stored hash to verify if the data has been altered.
-* *HMAC* is like a digest with a secret key, and shows that data has not been altered by anyone without the key.
-* Digital *Signature* and *verification* using RSA keypair with modern `RSASSA-PSS` padding, or ECC with `Ed25519` (modern, fast) or `ECDSA` (standards-compliant). The user signs data with their _private key_ and others verify the signature with the originator's _public key_.
-* *Password Encoder* uses proven algorithms for hashing passwords in a safe and secure way.
-
-
-You may use the simple delegate class `CryptoUtil` or you can access classes like `RsaCipher`, `AesCipher`, `HybridCipher`, `Shamir`, etc. directly. The latter might give you more options. Implementation alternatives are shown in examples below.
-
-The `CryptoUtil` facade provides convenient methods for:
-
-* **RSA encryption/decryption** - `rsaEncrypt()` / `rsaDecrypt()`
-* **ECIES encryption/decryption** - `eciesEncrypt()` / `eciesDecrypt()` (ECC-based, smaller keys than RSA)
-* **AES encryption/decryption** - `aesEncrypt()` / `aesDecrypt()`
-* **Hybrid encryption/decryption** - `hybridEncrypt()` / `hybridDecrypt()`
-* **Shamir's Secret Sharing** - `getShamirShares()` / `getShamirSecret()` / `getShamirSecretAsBytes()`
-* **Digest (hashing)** - `digest()` / `base64Digest()` / `hexDigest()`
-* **HMAC** - `hmac()` / `verifyHmac()`
-* **Digital signatures** - `sign()` / `verify()` (the key decides the algorithm), `signRsa()` / `verifyRsa()` (RSA), `signEd25519()` / `verifyEd25519()` (ECC), `signEcdsa()` / `verifyEcdsa()` (ECC)
-* **Password encoding** - `encodePassword()` / `matchesPassword()` / `needsPasswordUpgrade()` / `upgradePassword()`
-
-=== Some common classes
-This is some common classes used when working with _Symmetric_ and _Asymmetric encryption_ but also _Password Encoding_.
-
-* `PlainText` is a placeholder for unencrypted text. +
-`PlainText plainText = new PlainText("My secret plaintext");`
-* `CipherText` is a placeholder for encrypted text. +
-`CipherText cipherText = new CipherText("ymEIVhbBPhWAIzDx7MalbeLoccwnw=");`
-* `Password` is a placeholder for a string (the password) used for either encryption or decryption. +
-`Password password = new Password("SecretPassword123!");`
-* `PublicKey` holds the _public key_ derived from `java.security.KeyPair` and can be used for encryption or signature verification. +
-`PublicKey publicKey = keyPair.getPublic();`
-* `PrivateKey` holds the _private key_ derived from `java.security.KeyPair` and can be used for decryption or for creating a signature. +
-`PrivateKey privateKey = keyPair.getPrivate();`
-
-NOTE: BouncyCastle is registered as the last security provider, unless the application has already registered it. The default providers of the application are not changed.
-
-NOTE: `toString()` on `Password`, `PlainText`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
+*Commons Security* is a Java library with several encryption features for `Java 17` and higher built on top of __Java Cryptography Architecture__ (JCA)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Architecture] and __Java Cryptography Extension__ (JCE)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Extension] with __Bouncy Castle__footnote:[https://www.bouncycastle.org/] as provider. The library hides the implementation behind a simple and easy to use API. The defaults are chosen for you: algorithm, key size, IV, salt and iterations. When you need other settings, use the classes behind it directly.
 
 == Installation
 
@@ -125,7 +80,7 @@ The library is published to Maven Central. The latest release is `0.9.0`:
 </dependency>
 ----
 
-NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `Java 17` or higher is required.
+NOTE: This documentation describes version `{project-version}`, and many examples do not work with `0.9.0`. See https://github.com/Avec112/commons-security/blob/v0.9.0/README.adoc[the documentation for 0.9.0]. From `0.10.0`, `Java 17` or higher is required.
 
 [IMPORTANT]
 .Data from 0.9.0
@@ -135,68 +90,200 @@ NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `
 The formats for AES, RSA, hybrid, ECIES and Shamir shares are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
-== Command-line demo
+== Quick Start
 
-The module `commons-security-demo` is a command-line application where the features can be tried without writing code. It covers key generation, encryption, signatures, password encoding, digests and secret sharing. See https://github.com/Avec112/commons-security/blob/master/commons-security-demo/README.md[its README] for how to build and run it.
+Encrypt a text with a key, store it, and read it back:
+
+[source,java]
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey(); // keep it safe, see Key Storage
+
+CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key);
+String stored = cipherText.getValue(); // save this, for example in a database
+
+PlainText plainText = CryptoUtil.aesDecrypt(new CipherText(stored), key);
+String text = plainText.getValue(); // "Secret text"
+----
+
+A wrong key or altered data gives `BadCipherTextException`.
+
+== Which Method Should I Use?
+
+[cols="5,6"]
+|===
+|I want to |Use
+
+|Encrypt data that my own application reads
+|`aesEncrypt()` with an AES key
+
+|Encrypt something a person unlocks with a password
+|`aesEncrypt()` with a `Password`
+
+|Encrypt a large file
+|`AesCipher.encrypt(in, out, key)`
+
+|Encrypt for someone else, with their public key
+|`eciesEncrypt()` for an EC key, `hybridEncrypt()` for an RSA key
+
+|Store the passwords of my users
+|`encodePassword()`
+
+|Let others verify that the data comes from me
+|`sign()` and `verify()`
+
+|Detect altered data within my own application
+|`hmac()` and `verifyHmac()`
+
+|Compare or identify content
+|`digest()`
+
+|Require several people to unlock a secret
+|`getShamirShares()`
+|===
+
+If you are unsure, start with an AES key.
+
+=== Some common classes
+
+These types appear in most of the examples.
+
+* `PlainText` holds unencrypted text. +
+`PlainText plainText = new PlainText("My secret plaintext");`
+* `CipherText` holds encrypted text. +
+`CipherText cipherText = new CipherText("ymEIVhbBPhWAIzDx7MalbeLoccwnw=");`
+* `Password` holds a password, so that it cannot be mixed up with other text. +
+`Password password = new Password("SecretPassword123!");`
+* `PublicKey` holds the _public key_ derived from `java.security.KeyPair` and can be used for encryption or signature verification. +
+`PublicKey publicKey = keyPair.getPublic();`
+* `PrivateKey` holds the _private key_ derived from `java.security.KeyPair` and can be used for decryption or for creating a signature. +
+`PrivateKey privateKey = keyPair.getPrivate();`
+
+NOTE: BouncyCastle is registered as the last security provider, unless the application has already registered it. The default providers of the application are not changed.
+
+NOTE: `toString()` on `Password`, `PlainText`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
+
+== Symmetric Encryption
+
+Symmetric encryption uses the same key for both encryption and decryption. This library supports AES encryption.
+
+=== AES Encryption
+
+__The Advanced Encryption Standard__ (AES)footnote:[https://en.wikipedia.org/wiki/Advanced_Encryption_Standard], also known by its original name Rijndael is a specification for the encryption of electronic data established by the U.S. National Institute of Standards and Technology (NIST) in 2001.
+
+TIP: AES is fast and has no practical size limit. A symmetric key can be shared (distributed) by using _RSA public key encryption_, _Diffie-Hellman_ or even
+_Shamir's Secret Sharing_ if needed.
+
+Mode: `GCM` +
+Key sizes supported: `128`, `192`, `256` (default)
+
+==== AES Encryption with a Key
+
+Use an AES key when the key is made and stored by an application. This is the right choice for most applications. It is much faster, since no key has to be derived, and stronger than most passwords.
+
+[source,java]
+.AES encryption and decryption with a key
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey(); // 256-bit. See KeyStorageUtil for how to store it
+
+CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key);
+PlainText plainText = CryptoUtil.aesDecrypt(cipherText, key);
+----
+
+The format is `v1.key.<data>`, where the data is the Base64 encoded IV and encrypted text. The key size is decided by the key.
+
+NOTE: The IV is random, so do not use the same key for more than about four billion (2^32^) encryptions.
+
+==== AES Encryption with a Password
+
+Use a password when a person has to remember it.
+
+WARNING: Each operation deliberately takes a noticeable amount of time, since the key is derived from the password. Use an AES key to encrypt many values.
+
+[source,java]
+.AES encryption and decryption using `CryptoUtil` with `GCM`@`256`-bit
+----
+Password password = new Password("SecretPassword123!");
+CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), password);
+PlainText plainText = CryptoUtil.aesDecrypt(cipherText, password);
+----
+
+[source,java]
+.Alternative using `AesCipher` with custom key size
+----
+Password password = new Password("SecretPassword123!");
+
+// Immutable, can be reused and shared between threads
+AesCipher cipher = AesCipher.withDefaults().withKeySize(AesKeySize.BIT_192);
+
+CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), password);
+PlainText plainText = cipher.decrypt(cipherText, password);
+----
+
+The key size is stored in the cipher text, so the recipient does not need to know it. The format is `v1.<key size>.<data>`, where the data is the Base64 encoded salt, IV and encrypted text. The header is authenticated. `v1` means `GCM` with a key derived by PBKDF2 (HMAC-SHA256, 600 000 iterations).
+
+A wrong password or altered data gives `BadCipherTextException`.
+
+=== Large Files and Streams
+
+`AesCipher` can encrypt streams of any length without keeping the data in memory, with a password or an AES key.
+
+[source,java]
+.Encrypt and decrypt a file as a stream
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+AesCipher cipher = AesCipher.withDefaults();
+
+try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
+        OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
+    cipher.encrypt(in, out, key);
+}
+
+try (InputStream in = Files.newInputStream(Path.of("backup.zip.enc"));
+        OutputStream out = Files.newOutputStream(Path.of("restored.zip"))) {
+    cipher.decrypt(in, out, key);
+}
+----
+
+WARNING: The data is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded.
+
+The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Streams have their own format, which the methods for `byte[]` cannot read, and the other way around.
+
+To encrypt a large file for the owner of a public key, encrypt the file with a new AES key, and the key with the public key:
+
+[source,java]
+.Encrypt a large file for the owner of a public key
+----
+SecretKey fileKey = KeyGeneratorUtil.generateAesKey();
+try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
+        OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
+    AesCipher.withDefaults().encrypt(in, out, fileKey);
+}
+byte[] encryptedKey = EciesCipher.withDefaults().encrypt(fileKey.getEncoded(), publicKey);
+
+// The recipient gets the key back, and decrypts the file with it
+byte[] keyBytes = EciesCipher.withDefaults().decryptToBytes(encryptedKey, privateKey);
+SecretKey restoredKey = new SecretKeySpec(keyBytes, "AES");
+----
+
+=== Associated Data
+
+Encrypted data can be bound to a context, such as a user id or a file name. Then it cannot be moved to another context without being detected. The associated data is neither encrypted nor stored. Decryption gives `BadCipherTextException` unless the same value is given.
+
+[source,java]
+.Encrypt a value that is only valid for one user
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+AesCipher cipher = AesCipher.withDefaults().withAssociatedData("user:42".getBytes(StandardCharsets.UTF_8));
+
+CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), key);
+PlainText plainText = cipher.decrypt(cipherText, key);
+----
+
+`HybridCipher` and `EciesCipher` have the same method.
 
 == Asymmetric Encryption
 
-Asymmetric encryption uses a _public key_ for encryption and a _private key_ for decryption. This library supports both RSA and ECC-based encryption.
-
-=== RSA Encryption
-
-__RSA__footnote:[https://en.wikipedia.org/wiki/RSA_(cryptosystem)] (Rivest–Shamir–Adleman) is a _public-key_ cryptosystem that is widely used for secure data transmission. In a _public-key_ cryptosystem, the encryption key is public and distinct from the decryption key, which is kept secret (private).
-
-[quote]
-It involves the use of two mathematically related keys. The public key (the one that’s known to everybody) and the private key (which is only known by you) are required for encrypting and decrypting the message. The public key can be derived from the private key but not the other way.
-
-Asymmetric encryption use a _public key_ for encryption and a _private_ key for decryption. Useful when you want to
-share secrets with others. You may encrypt a file with someone's _public key_, so they will be able to decrypt with
-their matching _private key_.
-
-TIP: Used to share small files or text with other users. RSA can only encrypt up to 190 bytes with a `2048` bit key,
-318 bytes with `3072` and 446 bytes with `4096` (OAEP with SHA-256). For larger content use _Hybrid Encryption_ or AES symmetric encryption. The AES secret key can later be shared by using _Public Key Encryption_ like RSA encryption or __Diffie-Hellman__footnote:[https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange].
-
-==== RSA KeyPair
-
-RSA requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
-and `4096`.
-
-NOTE: A key size of `3072` bit or higher is recommended for strong security. Keys with less than `2048` bits are rejected when encrypting and signing.
-
-TIP: Any secret encrypted with a _public key_ can only be decrypted with the associated _private key_.
-
-[source,java]
-.Using `KeyGeneratorUtil` to generate a `4096` bit `KeyPair`
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
-----
-[source,java]
-.Alternative
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_4096);
-----
-
-==== RSA Encryption and Decryption
-
-[source,java]
-.RSA encryption and decryption using `CryptoUtil`
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
-CipherText cipherText = CryptoUtil.rsaEncrypt(new PlainText("My secret"), keyPair.getPublic());
-PlainText plainText = CryptoUtil.rsaDecrypt(cipherText, keyPair.getPrivate());
-----
-
-[source,java]
-.Alternative
-----
-RsaCipher rsaCipher = RsaCipher.withDefaults();
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_4096);
-CipherText cipherText = rsaCipher.encrypt(new PlainText("My secret"), keyPair.getPublic());
-PlainText plainText = rsaCipher.decrypt(cipherText, keyPair.getPrivate());
-----
-
-The format is `v1.<data>`, where the data is Base64 encoded. Text that is too long for the key gives `PlainTextTooLongException`.
+Asymmetric encryption uses a _public key_ for encryption and a _private key_ for decryption. This library supports both RSA and ECC-based encryption. Use ECIES if you can choose the keys yourself, and hybrid encryption if the recipient has an RSA key.
 
 === ECC (Elliptic Curve Cryptography)
 
@@ -251,133 +338,17 @@ CipherText cipherText = CryptoUtil.eciesEncrypt(new PlainText("Secret message"),
 PlainText plainText = CryptoUtil.eciesDecrypt(cipherText, keyPair.getPrivate());
 ----
 
-[source,java]
-.Alternative using `EciesCipher` directly
-----
-KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-
-CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText("Secret message"), keyPair.getPublic());
-PlainText plainText = EciesCipher.withDefaults().decrypt(cipherText, keyPair.getPrivate());
-----
-
 The format is `v1.<data>`, where the data is the Base64 encoded ephemeral public key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`.
 
 TIP: ECIES detects altered data and uses smaller keys than RSA for the same security level. Unlike RSA, it has no practical limit to the size of the data.
 
-== Symmetric Encryption
-
-Symmetric encryption uses the same key for both encryption and decryption. This library supports AES encryption.
-
-=== AES Encryption
-
-__The Advanced Encryption Standard__ (AES)footnote:[https://en.wikipedia.org/wiki/Advanced_Encryption_Standard], also known by its original name Rijndael is a specification for the encryption of electronic data established by the U.S. National Institute of Standards and Technology (NIST) in 2001.
-
-[quote]
-There's a single shared key that's used for encryption and decryption.
-
-TIP: Useful for encryption larger files compared to
-asymmetric encryption. A symmetric key can be shared (distributed) by using _RSA public key encryption_, _Diffie-Hellman_ or even
-_Sharmir's Secret Sharing_ if needed.
-
-Mode: `GCM` +
-Key sizes supported: `128`, `192`, `256` (default)
-
-==== AES Encryption and Decryption
-
-[source,java]
-.AES encryption and decryption using `CryptoUtil` with `GCM`@`256`-bit
-----
-Password password = new Password("SecretPassword123!");
-CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), password);
-PlainText plainText = CryptoUtil.aesDecrypt(cipherText, password);
-----
-
-[source,java]
-.Alternative using `AesCipher` with custom key size
-----
-Password password = new Password("SecretPassword123!");
-
-// Immutable, can be reused and shared between threads
-AesCipher cipher = AesCipher.withDefaults().withKeySize(AesKeySize.BIT_192);
-
-CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), password);
-PlainText plainText = cipher.decrypt(cipherText, password);
-----
-
-The key size is stored in the cipher text, so the recipient does not need to know it. The format is `v1.<key size>.<data>`, where the data is the Base64 encoded salt, IV and encrypted text. The header is authenticated. `v1` means `GCM` with a key derived by PBKDF2 (HMAC-SHA256, 600 000 iterations), which deliberately makes each operation take a noticeable amount of time.
-
-A wrong password or altered data gives `BadCipherTextException`.
-
-==== AES Encryption with a Key
-
-Use an AES key instead of a password when the key is made and stored by an application. It is much faster, since no key has to be derived, and stronger than most passwords.
-
-[source,java]
-.AES encryption and decryption with a key
-----
-SecretKey key = KeyGeneratorUtil.generateAesKey(); // 256-bit. See KeyStorageUtil for how to store it
-
-CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key);
-PlainText plainText = CryptoUtil.aesDecrypt(cipherText, key);
-----
-
-The format is `v1.key.<data>`, where the data is the Base64 encoded IV and encrypted text. The key size is decided by the key.
-
-NOTE: The IV is random, so do not use the same key for more than about four billion (2^32^) encryptions.
-
-=== Large Files and Streams
-
-`AesCipher` can encrypt streams of any length without keeping the data in memory, with a password or an AES key.
-
-[source,java]
-.Encrypt and decrypt a file as a stream
-----
-SecretKey key = KeyGeneratorUtil.generateAesKey();
-AesCipher cipher = AesCipher.withDefaults();
-
-try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
-        OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
-    cipher.encrypt(in, out, key);
-}
-
-try (InputStream in = Files.newInputStream(Path.of("backup.zip.enc"));
-        OutputStream out = Files.newOutputStream(Path.of("restored.zip"))) {
-    cipher.decrypt(in, out, key);
-}
-----
-
-WARNING: The data is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded.
-
-The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Streams have their own format, which the methods for `byte[]` cannot read, and the other way around.
-
-TIP: To encrypt a large file for the owner of a public key, generate an AES key for the file. Encrypt the file with the key, and the bytes of the key with `HybridCipher` or `EciesCipher`.
-
-=== Associated Data
-
-Encrypted data can be bound to a context, such as a user id or a file name. Then it cannot be moved to another context without being detected. The associated data is neither encrypted nor stored. Decryption gives `BadCipherTextException` unless the same value is given.
-
-[source,java]
-.Encrypt a value that only is valid for one user
-----
-SecretKey key = KeyGeneratorUtil.generateAesKey();
-AesCipher cipher = AesCipher.withDefaults().withAssociatedData("user:42".getBytes(StandardCharsets.UTF_8));
-
-CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), key);
-PlainText plainText = cipher.decrypt(cipherText, key);
-----
-
-`HybridCipher` and `EciesCipher` have the same method.
-
-== Hybrid Encryption
+=== Hybrid Encryption
 
 Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated AES key, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
 
-[quote]
-RSA can only encrypt small amounts of data (typically < 200 bytes depending on key size and padding). Hybrid encryption solves this by using RSA to encrypt a symmetric key, which then encrypts arbitrarily large data.
+TIP: Use hybrid encryption instead of plain RSA. All the data is kept in memory. See _Large Files and Streams_ for large files.
 
-TIP: Hybrid encryption is the recommended approach for encrypting large files or data. It's the same technique used in protocols like TLS/SSL and PGP.
-
-=== Hybrid Encryption and Decryption
+==== Hybrid Encryption and Decryption
 
 [source,java]
 .Hybrid encryption and decryption using `CryptoUtil`
@@ -409,7 +380,7 @@ PlainText decrypted = cipher.decrypt(result, keyPair.getPrivate());
 
 NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted AES key (`encryptedKey`), the format version and the key size. The version and key size are authenticated, so altering them makes decryption fail.
 
-=== JSON Serialization
+==== JSON Serialization
 
 `HybridEncryptionResult` supports JSON serialization for easy storage and transmission:
 
@@ -442,90 +413,51 @@ The JSON format includes a version field. Data with an unknown version is reject
 }
 ----
 
-=== Human-Readable Description
+=== RSA Encryption of Small Data
 
-The `describe()` method provides a convenient way to get a human-readable summary of the encryption configuration:
+__RSA__footnote:[https://en.wikipedia.org/wiki/RSA_(cryptosystem)] (Rivest–Shamir–Adleman) is a _public-key_ cryptosystem that is widely used for secure data transmission. In a _public-key_ cryptosystem, the encryption key is public and distinct from the decryption key, which is kept secret (private).
 
-[source,java,opts=novalidate]
-.Get encryption configuration description
-----
-HybridEncryptionResult result = CryptoUtil.hybridEncrypt(plainText, keyPair.getPublic());
+TIP: Use hybrid encryption unless you have a reason not to. RSA can only encrypt up to 190 bytes with a `2048` bit key,
+318 bytes with `3072` and 446 bytes with `4096` (OAEP with SHA-256).
 
-// Get human-readable description
-String description = result.describe(); // Returns "GCM@256-bit"
+==== RSA KeyPair
 
-// Useful for logging
-log.info("Data encrypted using: {}", result.describe());
-----
+RSA requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
+and `4096`.
 
-== Shamir's Secret Sharing
-
-__Shamir's Secret Sharing__footnote:[https://en.wikipedia.org/wiki/Shamir%27s_Secret_Sharing] is used to share a secret in a
-distributed way, most often to secure other encryption keys. These shares are used to reconstruct the original secret.
-
-To unlock the secret via Shamir's Secret Sharing, a minimum number of shares are needed. This is called the
-threshold, and is used to denote the minimum number of shares needed to unlock the secret.
-
-The secret is split with __BouncyCastle__, byte by byte over the field GF(2^8^), so a secret can have at most 255 shares. Fewer shares than the threshold reveal nothing but the length of the secret.
+NOTE: A key size of `3072` bit or higher is recommended for strong security. Keys with less than `2048` bits are rejected when encrypting and signing.
 
 [source,java]
-.Shamir's Secret Sharing using `CryptoUtil`
+.Using `KeyGeneratorUtil` to generate a `4096` bit `KeyPair`
 ----
-int totalShares = 5;
-int minShares = 2; // threshold
-Secret secret = new Secret("Secret text");
-
-// Split the secret into 5 shares
-Shares shares = CryptoUtil.getShamirShares(secret, totalShares, minShares);
-Share bob = shares.get(0);
-Share alice = shares.get(1);
-
-// Reconstruct the secret using any combination of at least `minShares` shares
-Secret reconstructed = CryptoUtil.getShamirSecret(bob, alice);
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
 ----
-NOTE: The API validates invalid configurations such as `threshold < 2` or `threshold > totalShares`.
-
-A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `getShamirSecret()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
-
 [source,java]
 .Alternative
 ----
-int totalShares = 5;
-int minShares = 2; // threshold
-Secret secret = new Secret("Secret text");
-
-// Split the secret into 5 shares
-Shares shares = Shamir.getShares(secret, totalShares, minShares);
-Share bob = shares.get(0);
-Share alice = shares.get(1);
-
-// Reconstruct the secret using any combination of at least `minShares` shares
-Secret reconstructed = Shamir.getSecret(bob, alice);
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_4096);
 ----
+
+==== RSA Encryption and Decryption
 
 [source,java]
-.Split a key or another secret that is not text
+.RSA encryption and decryption using `CryptoUtil`
 ----
-SecretKey key = KeyGeneratorUtil.generateAesKey();
-
-Shares shares = CryptoUtil.getShamirShares(key.getEncoded(), 5, 2);
-byte[] reconstructed = CryptoUtil.getShamirSecretAsBytes(shares.get(0), shares.get(1));
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
+CipherText cipherText = CryptoUtil.rsaEncrypt(new PlainText("My secret"), keyPair.getPublic());
+PlainText plainText = CryptoUtil.rsaDecrypt(cipherText, keyPair.getPrivate());
 ----
 
-=== Shamir example
-A bank has a vault full of money. The bank's policy requires that nobody should be able to open the vault alone.
-Five employees are selected to have access to the vault and there must be at least two (2) employees at any time when opening the vault.
-
-* *Split phase:* Five (5) keys are being distributed. `Bob`, `Alice`, `Eve`, `Tom` and `Lisa` all get one _share_ each using _Shamir's Secret Sharing_ to split the secret into five shares.
-* *Join phase:* It's time to open the safe. The requirement is two (2) shares to open the vault. `Bob` and `Alice` bring their shares. By using _Shamir's Secret Sharing_ the shares from both will be joined and the secret recreated.
+The format is `v1.<data>`, where the data is Base64 encoded. Text that is too long for the key gives `PlainTextTooLongException`.
 
 == Digest (hashing)
-_Digest_ or _message digest_ is the result of __hashing__footnote:[https://en.wikipedia.org/wiki/Hash_function] data or content. The hashing is a one-way compression function to convert inputs of different lengths into a fixed-length output (hash value). The default used by this library is `SHA-2`@`SHA-512/256`. It provides 256-bit output with the internal 64-bit strength of SHA-512, combining high security with good performance on modern CPUs. Up to `SHA-2`@`SHA-512` is possible with `JDK 8`. Stronger and newer hashing like `SHA3` is not supported out of the box with `JDK 8`. That would require `JDK 9` or higher. However  __BouncyCastle__footnote:bc[https://www.bouncycastle.org/java.html] is used by this library and `SHA-3` is therefore available.
+
+_Digest_ or _message digest_ is the result of __hashing__footnote:[https://en.wikipedia.org/wiki/Hash_function] data or content. It turns data of any length into a short value of fixed length, and cannot be reversed. The default used by this library is `SHA-2`@`SHA-512/256`. A digest does not show who made the data, since anyone can make a new one. Use an HMAC or a signature for that.
 
 NOTE: SHA-512/256 produces a 256-bit digest with 128-bit collision resistance, the same as SHA-256 (SHA-512 has 256-bit),
-and is typically faster than SHA-256 on 64-bit systems without hardware support for SHA-256. Other algorithms such as SHA3-256 and SHA3-512 are also supported when using the BouncyCastle provider.
+and is typically faster than SHA-256 on 64-bit systems without hardware support for SHA-256.
 
-IMPORTANT: Do not use Message Digest for password storage. For that you should use KDFfootnote:kdf[Key Derivation Functions. https://cryptobook.nakov.com/mac-and-key-derivation/kdf-deriving-key-from-password] algorithms like `ARGON2`, `BCRYPT`, `SCRYPT` or `PBKDF2`. Se _Password Encoder_ below.
+IMPORTANT: Do not use Message Digest for password storage. For that you should use KDFfootnote:kdf[Key Derivation Functions. https://cryptobook.nakov.com/mac-and-key-derivation/kdf-deriving-key-from-password] algorithms like `ARGON2`, `BCRYPT`, `SCRYPT` or `PBKDF2`. See _Storing User Passwords_ below.
 
 .Non supported hashing algorithms
 The following hashing algorithms are [.underline]#*not*# recommended or supported: `MD4`, `MD5`, `SHA-0` and `SHA-1`
@@ -535,10 +467,6 @@ The following hashing algorithms are [.underline]#*not*# recommended or supporte
 ----
 include::commons-security-core/src/main/java/io/github/avec112/security/crypto/digest/DigestAlgorithm.java[tag=algorithms]
 ----
-
-.Worth reading
-* Read more about __Secure Hash Algorithms__footnote:hash[https://en.wikipedia.org/wiki/Secure_Hash_Algorithms]
-* Nice article about __hashing security__footnote:[https://crackstation.net/hashing-security.htm]
 
 === Example
 
@@ -567,17 +495,8 @@ try (InputStream in = Files.newInputStream(Path.of("backup.zip"))) {
 ----
 
 [source,java]
-.Alternative using `DigestUtil` directly
+.Another algorithm using `DigestUtil`
 ----
-// Raw bytes
-final byte[] digest = DigestUtil.digest(data);
-
-// Base64 encoded
-final String base64Digest = DigestUtil.base64Digest(data);
-
-// Hex encoded
-final String hexDigest = DigestUtil.hexDigest(data);
-
 // Other hashing algorithms (example SHA3-256)
 final byte[] sha3Digest = DigestUtil.digest(data, DigestAlgorithm.SHA3_256);
 ----
@@ -600,14 +519,15 @@ boolean valid = CryptoUtil.verifyHmac(hmac, "My data", key);
 IMPORTANT: Use `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
 
 == Signature and verification
-A __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] is a mathematical scheme for verifying the authenticity of digital messages or documents. A valid digital signature, where the prerequisites are satisfied, gives a recipient very strong reason to believe that the message was created by a known sender (authentication), and that the message was not altered in transit.
+
+A __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] is a mathematical scheme for verifying the authenticity of digital messages or documents. It shows who made the message, and that it has not been altered.
 
 The `verify` methods return `false` for any signature that is not valid, also when it is malformed. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
 
 This library supports multiple signature algorithms:
 
 * **RSASSA-PSS** - Modern RSA signature scheme with probabilistic padding
-* **Ed25519** - Modern ECC signature (fastest, deterministic)
+* **Ed25519** - Modern ECC signature (deterministic). Recommended for new keys
 * **ECDSA** - Standards-compliant ECC signature (probabilistic)
 
 === Signing with Any Key
@@ -639,21 +559,13 @@ byte[] signature = CryptoUtil.signRsa("My data", keyPair.getPrivate());
 boolean verified = CryptoUtil.verifyRsa(signature, "My data", keyPair.getPublic());
 ----
 
-[source,java]
-.Alternative using `SignatureUtil` directly
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
-byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
-boolean verified = SignatureUtil.verifyRsa(signature, "My data", keyPair.getPublic());
-----
-
 TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the traditional PKCS#1 v1.5 (`SHA256withRSA`).
 
 === Ed25519 Signatures (ECC-based)
 
 Ed25519 is a modern signature algorithm providing:
 
-* **High performance** - Much faster than RSA and ECDSA
+* **High performance** - Signs much faster than RSA
 * **Strong security** - 128-bit security (equivalent to RSA-3072)
 * **Deterministic** - Same input always produces same signature
 * **Small signatures** - Only 64 bytes per signature
@@ -671,23 +583,11 @@ byte[] signature = CryptoUtil.signEd25519("My data", keyPair.getPrivate());
 boolean verified = CryptoUtil.verifyEd25519(signature, "My data", keyPair.getPublic());
 ----
 
-[source,java]
-.Alternative using `SignatureUtil` directly
-----
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
-byte[] signature = SignatureUtil.signEd25519("My data", keyPair.getPrivate());
-boolean verified = SignatureUtil.verifyEd25519(signature, "My data", keyPair.getPublic());
-----
-
 TIP: Ed25519 is used in modern protocols like SSH, Signal, and TLS 1.3.
 
 === ECDSA Signatures (ECC-based)
 
-ECDSA provides standards-compliant ECC signatures with much smaller key sizes than RSA:
-
-* 256-bit ECDSA ≈ 3072-bit RSA
-* 384-bit ECDSA ≈ 7680-bit RSA
-* 521-bit ECDSA ≈ 15360-bit RSA
+ECDSA provides standards-compliant ECC signatures.
 
 [source,java]
 .ECDSA signatures using `CryptoUtil`
@@ -701,21 +601,13 @@ byte[] signature = CryptoUtil.signEcdsa("My data", keyPair.getPrivate());
 boolean verified = CryptoUtil.verifyEcdsa(signature, "My data", keyPair.getPublic());
 ----
 
-[source,java]
-.Alternative using `SignatureUtil` directly
-----
-KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-byte[] signature = SignatureUtil.signEcdsa("My data", keyPair.getPrivate());
-boolean verified = SignatureUtil.verifyEcdsa(signature, "My data", keyPair.getPublic());
-----
-
 The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 
 == Key Storage and Management
 
-`KeyStorageUtil` provides utilities for storing and loading cryptographic keys in standard formats. It supports RSA, EC (ECDSA/ECIES), Ed25519, and symmetric AES keys.
+`KeyStorageUtil` provides utilities for storing and loading cryptographic keys in standard formats. It supports RSA, EC (ECDSA/ECIES), Ed25519, and symmetric AES and HMAC keys.
 
 === Storing and Loading RSA Keys
 
@@ -733,7 +625,7 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"));
 PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"));
 ----
 
-NOTE: The keys say which algorithm they are for. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
+NOTE: The keys say which algorithm they are for. The same methods work for EC and Ed25519 keys. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
 
 NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
 
@@ -765,36 +657,6 @@ PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(pem, password);
 
 String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
 PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(publicPem);
-----
-
-=== Storing and Loading ECC Keys
-
-[source,java]
-.Save and load EC keys (secp256r1)
-----
-KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-
-// Save keys
-KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("ec_private.pem"));
-KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("ec_public.pem"));
-
-// Load keys
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ec_private.pem"));
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ec_public.pem"));
-----
-
-[source,java]
-.Save and load Ed25519 keys
-----
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
-
-// Save keys
-KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("ed25519_private.pem"));
-KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("ed25519_public.pem"));
-
-// Load keys
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("ed25519_private.pem"));
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("ed25519_public.pem"));
 ----
 
 === Storing and Loading AES Keys
@@ -831,20 +693,6 @@ NOTE: The AES key is encrypted with AES-256 and the password, so the protection 
 === Key Format Conversion
 
 [source,java]
-.Convert keys to/from PEM format
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
-
-// Convert to PEM format
-String pemPrivateKey = KeyStorageUtil.toPemFormat(keyPair.getPrivate().getEncoded(), "PRIVATE KEY");
-String pemPublicKey = KeyStorageUtil.toPemFormat(keyPair.getPublic().getEncoded(), "PUBLIC KEY");
-
-// Convert from PEM format
-byte[] privateKeyBytes = KeyStorageUtil.fromPemFormat(pemPrivateKey);
-byte[] publicKeyBytes = KeyStorageUtil.fromPemFormat(pemPublicKey);
-----
-
-[source,java]
 .Export and import public keys as Base64
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
@@ -877,15 +725,16 @@ System.out.println("Format: " + metadata.getFormat());         // "PKCS#8"
 
 NOTE: `isRsaKeySufficient()` helps ensure your keys meet security requirements. NIST recommends minimum 2048-bit RSA keys, but 3072-bit or higher is preferred for long-term security.
 
-== Password Encoder
-Key Derivation Functions (KDF)footnote:kdf[] from a password must be able to stand attacks like *brute-forcing*, *dictionary attacks*, *rainbow attacks* and more. Attempts to reverse hashed password values is common.
+== Storing User Passwords
+
+Never store the password itself, and not a plain digest of it either. A password encoder is deliberately slow and uses a salt, which makes guessing expensive.
 
 `ARGON2`, `BCRYPT`, `SCRYPT` and `PBKDF2` are common algorithms used for password hashing since they are much more robust when attacked.
 
 TIP: `ARGON2id` (the hybrid variant combining Argon2i and Argon2d) is recommended as the most secure hash algorithm for passwords and is the default implementation for this API. It provides protection against both side-channel attacks and GPU/ASIC attacks.
 
 === Encoding
-A plaintext password should always be encoded in case of a breach. After a password is encoded it may be stored for future matching.
+Encode the password when the user chooses it, and store the result.
 
 [source,java]
 .Supported password encoders
@@ -903,10 +752,6 @@ final String encodedPassword = CryptoUtil.encodePassword(password);
 [source,java]
 .Alternative using `PasswordEncoderUtil` directly
 ----
-// Default ARGON2
-final String encodedPassword = PasswordEncoderUtil.encode(password);
-
-// Or specify encoder type
 final String bcryptPassword = PasswordEncoderUtil.encode(password, PasswordEncoderType.BCRYPT);
 ----
 === Matching
@@ -916,13 +761,6 @@ When a user is authenticated they must input their password. This plaintext pass
 .Password matching using `CryptoUtil` (auto-detects encoder type)
 ----
 final boolean isMatching = CryptoUtil.matchesPassword(rawPassword, encodedPassword);
-----
-
-[source,java]
-.Alternative using `PasswordEncoderUtil` directly
-----
-// Auto-detects encoder type from {id} prefix
-final boolean isMatching = PasswordEncoderUtil.matches(rawPassword, encodedPassword);
 ----
 
 NOTE: A blank password never matches. It gives `false`, not an exception.
@@ -977,6 +815,79 @@ if (PasswordEncoderUtil.needsUpgrade(storedEncodedPassword)) {
 ----
 
 TIP: Password upgrades happen transparently during user login, ensuring a smooth migration path without disrupting users.
+
+== Shamir's Secret Sharing
+
+__Shamir's Secret Sharing__footnote:[https://en.wikipedia.org/wiki/Shamir%27s_Secret_Sharing] is used to share a secret in a
+distributed way, most often to secure other encryption keys. These shares are used to reconstruct the original secret.
+
+To unlock the secret via Shamir's Secret Sharing, a minimum number of shares are needed. This is called the
+threshold, and is used to denote the minimum number of shares needed to unlock the secret.
+
+The secret is split with __BouncyCastle__, byte by byte over the field GF(2^8^), so a secret can have at most 255 shares. Fewer shares than the threshold reveal nothing but the length of the secret.
+
+[source,java]
+.Shamir's Secret Sharing using `CryptoUtil`
+----
+int totalShares = 5;
+int minShares = 2; // threshold
+Secret secret = new Secret("Secret text");
+
+// Split the secret into 5 shares
+Shares shares = CryptoUtil.getShamirShares(secret, totalShares, minShares);
+Share bob = shares.get(0);
+Share alice = shares.get(1);
+
+// Reconstruct the secret using any combination of at least `minShares` shares
+Secret reconstructed = CryptoUtil.getShamirSecret(bob, alice);
+----
+NOTE: The API validates invalid configurations such as `threshold < 2` or `threshold > totalShares`.
+
+A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `getShamirSecret()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
+
+[source,java]
+.Split a key or another secret that is not text
+----
+SecretKey key = KeyGeneratorUtil.generateAesKey();
+
+Shares shares = CryptoUtil.getShamirShares(key.getEncoded(), 5, 2);
+byte[] reconstructed = CryptoUtil.getShamirSecretAsBytes(shares.get(0), shares.get(1));
+----
+
+=== Example: A Bank Vault
+A bank has a vault full of money. The bank's policy requires that nobody should be able to open the vault alone.
+Five employees are selected to have access to the vault and there must be at least two (2) employees at any time when opening the vault.
+
+* *Split phase:* Five (5) keys are being distributed. `Bob`, `Alice`, `Eve`, `Tom` and `Lisa` all get one _share_ each using _Shamir's Secret Sharing_ to split the secret into five shares.
+* *Join phase:* It's time to open the safe. The requirement is two (2) shares to open the vault. `Bob` and `Alice` bring their shares. By using _Shamir's Secret Sharing_ the shares from both will be joined and the secret recreated.
+
+== Error Handling
+
+[cols="1,2"]
+|===
+|Exception |Meaning
+
+|`BadCipherTextException`
+|The data cannot be decrypted. It is corrupt, altered or in an unknown format, or the key or password is wrong.
+
+|`BadCipherConfigurationException`
+|Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
+
+|`InvalidKeyException`
+|The key has the wrong type or is too weak for the signature or HMAC.
+
+|`IllegalArgumentException`
+|An argument is not valid, such as blank text, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
+
+|`NullPointerException`
+|An argument is missing.
+|===
+
+The first three are all `GeneralSecurityException`, so it is enough to catch that one.
+
+NOTE: Blank text is rejected with an exception by AES, RSA, ECIES and hybrid encryption, digests, signatures and password encoding.
+
+NOTE: Other public classes, such as `AesUtil`, `RsaUtil` and `Validate`, are internal helpers. They may change without notice.
 
 == Utilities
 
@@ -1054,62 +965,9 @@ byte[] decrypted = cipher.decryptToBytes(restored, keyPair.getPrivate());
 String version = CryptoUtil.getVersion();
 ----
 
-=== Error Handling
+== Command-line demo
 
-[cols="1,2"]
-|===
-|Exception |Meaning
-
-|`BadCipherTextException`
-|The data cannot be decrypted. It is corrupt, altered or in an unknown format, or the key or password is wrong.
-
-|`BadCipherConfigurationException`
-|Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
-
-|`InvalidKeyException`
-|The key has the wrong type or is too weak for the signature or HMAC.
-
-|`IllegalArgumentException`
-|An argument is not valid, such as blank text, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
-
-|`NullPointerException`
-|An argument is missing.
-|===
-
-The first three are all `GeneralSecurityException`, so it is enough to catch that one.
-
-NOTE: Blank text is rejected with an exception by AES, RSA, ECIES and hybrid encryption, digests, signatures and password encoding.
-
-NOTE: Other public classes, such as `AesUtil`, `RsaUtil` and `Validate`, are internal helpers. They may change without notice.
-
-== Development
-
-=== Code formatting
-
-This project uses https://github.com/diffplug/spotless[Spotless] to keep Java source formatting consistent across IDEs and build environments.
-
-The Maven build is the source of truth for formatting. Do not rely on local IDE formatting settings as the final authority.
-
-[source,bash]
-----
-# Apply formatting locally
-mvn spotless:apply
-
-# Check formatting without changing files
-mvn spotless:check
-----
-
-`mvn verify` also runs the Spotless check, so formatting issues should be fixed before opening a pull request.
-
-The Java formatter is https://github.com/palantir/palantir-java-format[Palantir Java Format], a deterministic formatter derived from Google Java Format.
-
-For IntelliJ IDEA, the recommended setup is:
-
-* Install the `Spotless Applier` plugin.
-* Enable `Run spotless` under `Settings -> Tools -> Actions on Save`.
-* Leave IntelliJ's own `Reformat code` and `Optimize imports` actions disabled on save.
-
-This keeps the IDE aligned with the Maven configuration in `pom.xml`.
+The module `commons-security-demo` is a command-line application where the features can be tried without writing code. It covers key generation, encryption, signatures, password encoding, digests and secret sharing. See https://github.com/Avec112/commons-security/blob/master/commons-security-demo/README.md[its README] for how to build and run it.
 
 == Documentation
 
@@ -1120,24 +978,9 @@ A PDF version of this documentation is available:
 * **Latest version:** https://avec112.github.io/commons-security/README.pdf[Download PDF from GitHub Pages]
 * **Release versions:** Available as assets on the https://github.com/Avec112/commons-security/releases[Releases page]
 
-=== Generate PDF locally
+=== Development
 
-To generate a PDF version locally, you can use your IDE's AsciiDoc plugin or install `asciidoctor-pdf`:
-
-[source,bash]
-----
-# Install asciidoctor-pdf
-gem install asciidoctor-pdf
-
-# Generate PDF
-asciidoctor-pdf README.adoc -o README.pdf
-----
+See https://github.com/Avec112/commons-security/blob/master/DEVELOPER.md[DEVELOPER.md] for code formatting, how to generate the PDF and how to release.
 
 == Recommended reading
 * __Practical Cryptography for Developers__footnote:[https://cryptobook.nakov.com/] by Svetlin Nakov
-* __1Password - Why we moved to 256-bit AES keys__footnote:[https://blog.1password.com/why-we-moved-to-256-bit-aes-keys/] by Jeffrey Goldberg in 2013
-
-== TODO
-* Support more algorithms for hashing digestsfootnote:hash[] including password hashing
-* Look into Diffie-Hellman and/or other better key exchange alternatives
-* Consider adding support for generating and validation passwords with help of __Passay__footnote:[http://www.passay.org] library
