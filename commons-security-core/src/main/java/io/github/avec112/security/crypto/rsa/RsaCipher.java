@@ -9,10 +9,13 @@ import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.security.spec.MGF1ParameterSpec;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.bouncycastle.crypto.DataLengthException;
 
@@ -28,6 +31,10 @@ import org.bouncycastle.crypto.DataLengthException;
 public class RsaCipher extends BouncyCastleProviderInitializer {
 
     private static final String RSA_TRANSFORMATION = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
+
+    // Must be explicit, since the providers have different defaults. BouncyCastle uses SHA-256 in MGF1, the JDK SHA-1
+    private static final OAEPParameterSpec OAEP_PARAMETERS =
+            new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
 
     /**
      * Encrypts the provided plain text using the given public key.
@@ -81,7 +88,10 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
             // Typical symptom of corrupt ciphertext or wrong key. BouncyCastle throws the two unchecked exceptions
             // when the cipher text is too large for the key
             throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key");
-        } catch (InvalidKeyException | NoSuchAlgorithmException | NoSuchPaddingException e) {
+        } catch (InvalidKeyException
+                | NoSuchAlgorithmException
+                | NoSuchPaddingException
+                | InvalidAlgorithmParameterException e) {
             throw new BadCipherConfigurationException("RSA cipher configuration failed", e);
         }
     }
@@ -100,8 +110,8 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
      * @throws BadPaddingException if padding is incorrect (often indicates wrong key)
      */
     private byte[] processCipher(int cipherMode, Key key, byte[] input)
-            throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidKeyException, IllegalBlockSizeException,
-                    BadPaddingException {
+            throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidKeyException,
+                    InvalidAlgorithmParameterException, IllegalBlockSizeException, BadPaddingException {
 
         Validate.nonNull(key, MissingKeyException::new);
         Cipher cipher = initiateCipher(cipherMode, key);
@@ -119,11 +129,12 @@ public class RsaCipher extends BouncyCastleProviderInitializer {
      * @throws InvalidKeyException if key is invalid or unsupported
      */
     private Cipher initiateCipher(int encryptMode, Key key)
-            throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidKeyException {
+            throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidKeyException,
+                    InvalidAlgorithmParameterException {
 
         Validate.nonNull(key, NullPointerException::new);
         Cipher cipher = Cipher.getInstance(RSA_TRANSFORMATION);
-        cipher.init(encryptMode, key, RandomUtil.secureRandom());
+        cipher.init(encryptMode, key, OAEP_PARAMETERS, RandomUtil.secureRandom());
         return cipher;
     }
 }
