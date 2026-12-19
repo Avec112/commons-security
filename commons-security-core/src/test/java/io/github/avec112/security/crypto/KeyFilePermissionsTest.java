@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.avec112.security.crypto.domain.Password;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyPair;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,6 +74,30 @@ class KeyFilePermissionsTest {
         try (Stream<Path> files = Files.list(directory)) {
             assertThat(files).containsExactly(file);
         }
+    }
+
+    /** If the old file was deleted first, the key would be lost if the process stopped before the new one was in place. */
+    @Test
+    void theFileAlwaysExistsWhileItIsReplaced() throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateAesKey();
+        KeyStorageUtil.saveAesKey(key, file);
+
+        CompletableFuture<Void> replacements = CompletableFuture.runAsync(() -> {
+            try {
+                for (int i = 0; i < 2000; i++) {
+                    KeyStorageUtil.saveAesKey(key, file);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        boolean alwaysExists = true;
+        while (!replacements.isDone()) {
+            alwaysExists &= Files.exists(file);
+        }
+
+        replacements.join();
+        assertThat(alwaysExists).isTrue();
     }
 
     @Test

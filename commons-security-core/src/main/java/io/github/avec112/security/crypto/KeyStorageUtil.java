@@ -9,6 +9,7 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -35,7 +36,9 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * Supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
  *
  * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
- * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
+ * POSIX permissions, such as on Windows, the permissions are inherited from the directory. An existing file is replaced
+ * atomically, so that the old or the new key is always in place. If the file system does not support that, the key can be
+ * missing if the process stops while the file is replaced.
  */
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
@@ -482,9 +485,18 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         Path temporary = Files.createTempFile(target.getParent(), ".key", null);
         try {
             Files.writeString(temporary, content, StandardCharsets.UTF_8);
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            replace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
+        }
+    }
+
+    /** There is always a complete file at the target, also if the process stops, when the file system supports it. */
+    private static void replace(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
