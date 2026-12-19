@@ -5,7 +5,7 @@
 :toc: macro
 :toclevels: 2
 :experimental:
-:project-version: 0.10.1-SNAPSHOT
+:project-version: 0.10.1
 //ifdef::env-idea[:status:]
 //:status:
 //:toc: preamble
@@ -38,7 +38,7 @@ endif::[]
 = Commons Security: Cryptography made simple
 
 ifdef::status[]
-image:https://img.shields.io/badge/version-0.10.1--SNAPSHOT-blue[Version]
+image:https://img.shields.io/badge/version-0.10.1-blue[Version]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/maven.yml?logo=github[Build status]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/codeql.yml?label=CodeQL&logo=github[CodeQL]
 image:https://coveralls.io/repos/github/Avec112/commons-security/badge.svg?branch=master[Coverage, link=https://coveralls.io/github/Avec112/commons-security?branch=master]
@@ -71,14 +71,14 @@ See <<security-model>> for what the library does not protect against.
 
 == Installation
 
-The library is published to Maven Central. The latest release is `0.10.0`:
+The library is published to Maven Central. The latest release is `0.10.1`:
 
 [source,xml]
 ----
 <dependency>
     <groupId>io.github.avec112</groupId>
     <artifactId>commons-security-core</artifactId>
-    <version>0.10.0</version>
+    <version>0.10.1</version>
 </dependency>
 ----
 
