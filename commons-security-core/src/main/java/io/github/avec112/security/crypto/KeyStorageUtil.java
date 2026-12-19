@@ -106,6 +106,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Loads a private key from disk (encrypted PKCS#8 PEM format). The file says which algorithm the key is for. Supports
      * the same files as {@link #loadPrivateKeyEncrypted(Path, Password, KeyAlgorithm)}.
      *
+     * <p>The format does not guarantee that altered data is detected. It can in some cases be loaded as a different key.</p>
+     *
      * @param filePath path to the private key file
      * @param password password for decryption
      * @return loaded PrivateKey
@@ -147,6 +149,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     /**
      * Loads a private key from disk (encrypted PKCS#8 PEM format). Supports files from savePrivateKeyEncrypted(), and
      * from other tools that use PBES2 with PBKDF2, HMAC-SHA256 and AES-256-CBC.
+     *
+     * <p>The format does not guarantee that altered data is detected. It can in some cases be loaded as a different key.</p>
      *
      * @param filePath path to the private key file
      * @param password password for decryption
@@ -351,6 +355,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Reads a private key from encrypted PKCS#8 PEM text, for example from a secret manager.
+     *
+     * <p>The format does not guarantee that altered data is detected. It can in some cases be loaded as a different key.</p>
      *
      * @param pem the PEM text
      * @param password password for decryption

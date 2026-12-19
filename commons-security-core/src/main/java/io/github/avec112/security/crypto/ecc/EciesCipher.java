@@ -45,6 +45,10 @@ import org.bouncycastle.crypto.util.PublicKeyFactory;
  * <p>A 256-bit ECC key provides the same security as a 3072-bit RSA key. Unlike RSA, there is no practical limit to
  * the size of the data.</p>
  *
+ * <p>The encrypted data does not show who the sender is. Sign it as well if that matters. If the private key is
+ * stolen, all data that has been encrypted for it can be read. The value of the private key must be available, so it
+ * cannot be stored in hardware.</p>
+ *
  * <p>Instances are immutable, so they can be reused and shared between threads.</p>
  *
  * <p><b>Example usage:</b></p>

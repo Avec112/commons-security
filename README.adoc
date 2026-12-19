@@ -61,6 +61,8 @@ If you need an audited library or a large community, consider:
 * https://github.com/spring-projects/spring-security[Spring Security]
 * https://www.bouncycastle.org[BouncyCastle]
 * https://github.com/google/tink[Google Tink]
+
+See <<security-model>> for what the library does not protect against.
 ====
 
 == Overview
@@ -295,7 +297,7 @@ CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), key);
 PlainText plainText = cipher.decrypt(cipherText, key);
 ----
 
-`HybridCipher` and `EciesCipher` have the same method.
+`HybridCipher`, `EciesCipher` and `PostQuantumCipher` have the same method.
 
 === Replacing Keys
 
@@ -954,6 +956,31 @@ Five employees are selected to have access to the vault and there must be at lea
 
 * *Split phase:* Five (5) keys are being distributed. `Bob`, `Alice`, `Eve`, `Tom` and `Lisa` all get one _share_ each using _Shamir's Secret Sharing_ to split the secret into five shares.
 * *Join phase:* It's time to open the safe. The requirement is two (2) shares to open the vault. `Bob` and `Alice` bring their shares. By using _Shamir's Secret Sharing_ the shares from both will be joined and the secret recreated.
+
+== Security Model
+
+All encryption of data detects altered data, and the defaults are chosen to be secure. The library cannot protect against everything, so know these limits:
+
+Who sent the data::
+Encryption with a public key does not show who the sender is, since anyone with the public key can encrypt. Sign the data as well if that matters, see <<signature-and-verification>>.
+
+Stolen private keys::
+If the private key is stolen, all data that has been encrypted for it can be read. This is called a lack of _forward secrecy_. The library is made for stored data and single messages. Use TLS to protect a connection.
+
+Encrypted private keys::
+Files from `savePrivateKeyEncrypted()` use a standard format with `AES-256-CBC`, so that tools like OpenSSL can read them. The format does not guarantee that altered data is detected, so an altered file can in some cases be loaded as a different key. Protect the files against changes, also when they are encrypted. Encrypted AES and HMAC keys use `AES-GCM`, where changes are always detected.
+
+Weak keys::
+RSA keys with less than 2048 bits and EC keys with less than 256 are rejected when encrypting and signing. They are accepted when decrypting and verifying, so that existing data can be read. If you verify signatures with keys from others, check that you trust the key and that it is strong enough.
+
+Keys in hardware::
+ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key.
+
+Secrets in memory::
+Temporary copies made by the library are cleared where possible, but Java can have other copies. `Password`, `PlainText` and `Secret` hold text that cannot be erased. Someone who can read the memory of the application can find the secrets.
+
+Shamir's Secret Sharing::
+Damaged and mixed shares are detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people you trust.
 
 == Error Handling
 

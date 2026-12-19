@@ -19,7 +19,10 @@ import org.apache.commons.lang3.Validate;
 /**
  * Unified utility class for creating and verifying digital signatures.
  *
- * <p>A key of the wrong type or that is too weak gives {@link InvalidKeyException}. No argument can be null.</p>
+ * <p>A key of the wrong type gives {@link InvalidKeyException}. No argument can be null.</p>
+ *
+ * <p>A key that is too weak also gives {@link InvalidKeyException} when signing, but not when verifying, so that existing
+ * signatures can be verified. Check the strength of keys from others before trusting them.</p>
  *
  * <p>Supports multiple signature algorithms:</p>
  * <ul>

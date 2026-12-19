@@ -27,6 +27,9 @@ import org.apache.commons.lang3.StringUtils;
  *
  * <p>The version and key size in the result are authenticated, so they cannot be altered unnoticed.</p>
  *
+ * <p>The encrypted data does not show who the sender is. Sign it as well if that matters. If the private key is
+ * stolen, all data that has been encrypted for it can be read.</p>
+ *
  * <p>Instances are immutable and only hold settings, so they can be reused and shared between threads.</p>
  *
  * <pre>{@code

@@ -85,8 +85,9 @@ public class Shamir {
     /**
      * Reconstructs the original secret from the provided shares.
      * <p>
-     * All the shares must come from the same call to {@link #getShares(Secret, int, int)}. The secret is only returned
-     * if it is the one that was split.
+     * All the shares must come from the same call to {@link #getShares(Secret, int, int)}. Damaged and mixed shares are
+     * detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people
+     * you trust.
      * </p>
      *
      * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold

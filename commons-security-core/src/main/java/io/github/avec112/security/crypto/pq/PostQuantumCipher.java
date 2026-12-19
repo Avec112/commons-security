@@ -38,7 +38,9 @@ import org.bouncycastle.pqc.crypto.xwing.XWingPublicKeyParameters;
  * version as its first byte, followed by the same data. The data is the encapsulated key (1120 bytes) and the encrypted
  * text. The version is part of the key derivation, so it cannot be altered unnoticed.</p>
  *
- * <p>The encrypted data does not show who the sender is. Sign it as well if that matters.</p>
+ * <p>The encrypted data does not show who the sender is. Sign it as well if that matters. If the private key is
+ * stolen, all data that has been encrypted for it can be read. The value of the private key must be available, so it
+ * cannot be stored in hardware.</p>
  *
  * <p>Instances are immutable, so they can be reused and shared between threads.</p>
  *
