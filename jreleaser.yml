@@ -38,7 +38,6 @@ signing:
     active: ALWAYS
     armored: true
     mode: COMMAND
-    passphrase: "{{env.JRELEASER_GPG_PASSPHRASE}}"
 
 deploy:
   maven:
