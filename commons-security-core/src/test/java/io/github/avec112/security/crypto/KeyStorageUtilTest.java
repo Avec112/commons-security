@@ -141,7 +141,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         // Assert
         assertNotNull(loadedKey);
         assertEquals("Ed25519", loadedKey.getAlgorithm());
-        assertArrayEquals(keyPair.getPrivate().getEncoded(), loadedKey.getEncoded());
+        assertEquals(keyPair.getPrivate(), loadedKey); // the encoding is different, since the public key is not stored
     }
 
     @Test

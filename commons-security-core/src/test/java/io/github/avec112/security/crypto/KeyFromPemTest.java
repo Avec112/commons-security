@@ -7,7 +7,9 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.security.PrivateKey;
 import java.security.spec.InvalidKeySpecException;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -91,6 +93,36 @@ class KeyFromPemTest {
         String pem = KeyStorageUtil.privateKeyToPem(keys.getPrivate());
 
         assertThatThrownBy(() -> KeyStorageUtil.privateKeyFromPem(pem)).isInstanceOf(InvalidKeySpecException.class);
+    }
+
+    /** OpenSSL 3.0 only reads version 0 (RFC 5208), which does not have the public key. */
+    @Test
+    void ed25519KeyIsStoredWithoutThePublicKey() throws Exception {
+        PrivateKey key = generate(KeyAlgorithm.ED25519).getPrivate();
+        assertThat(PrivateKeyInfo.getInstance(key.getEncoded()).hasPublicKey()).isTrue();
+
+        String pem = KeyStorageUtil.privateKeyToPem(key);
+        byte[] plain = KeyStorageUtil.fromPemFormat(pem);
+        byte[] decrypted = EncryptedPrivateKey.decrypt(
+                KeyStorageUtil.fromPemFormat(KeyStorageUtil.privateKeyToPem(key, PASSWORD)), PASSWORD);
+
+        PrivateKeyInfo info = PrivateKeyInfo.getInstance(plain);
+        assertThat(info.getVersion().intValueExact()).isZero();
+        assertThat(info.hasPublicKey()).isFalse();
+        assertThat(decrypted).isEqualTo(plain);
+        assertThat(KeyStorageUtil.privateKeyFromPem(pem)).isEqualTo(key);
+    }
+
+    /** 0.10.0 stored the public key too, which is the encoding that BouncyCastle uses. */
+    @Test
+    void ed25519KeyStoredWithThePublicKeyCanBeLoaded() throws Exception {
+        PrivateKey key = generate(KeyAlgorithm.ED25519).getPrivate();
+        String plain = KeyStorageUtil.toPemFormat(key.getEncoded(), "PRIVATE KEY");
+        String encrypted = KeyStorageUtil.toPemFormat(
+                EncryptedPrivateKey.encrypt(key.getEncoded(), PASSWORD), "ENCRYPTED PRIVATE KEY");
+
+        assertThat(KeyStorageUtil.privateKeyFromPem(plain)).isEqualTo(key);
+        assertThat(KeyStorageUtil.privateKeyFromPem(encrypted, PASSWORD)).isEqualTo(key);
     }
 
     private static KeyPair generate(KeyAlgorithm algorithm) throws Exception {

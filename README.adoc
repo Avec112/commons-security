@@ -742,6 +742,8 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_
 
 The file is a standard encrypted PKCS#8 file (`BEGIN ENCRYPTED PRIVATE KEY`) with PBKDF2 (HMAC-SHA256, 600 000 iterations) and `AES-256-CBC`. It works for RSA, EC, Ed25519 and post-quantum keys, and can also be read by tools like OpenSSL if they support the key type. Files from other tools can be loaded if they use the same algorithms and at most 10 000 000 iterations.
 
+NOTE: Ed25519 private keys are stored without the public key, which OpenSSL 3.0 requires. Files from 0.10.0 include it, and can still be loaded. Load and save the key again to be able to use it with OpenSSL.
+
 [source,java]
 .Keys as text, for example from a secret manager
 ----

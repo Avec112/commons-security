@@ -320,7 +320,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return the PEM text, which must be kept secret
      */
     public static String privateKeyToPem(PrivateKey privateKey) {
-        return toPemFormat(privateKey.getEncoded(), "PRIVATE KEY");
+        return toPemFormat(encode(privateKey), "PRIVATE KEY");
     }
 
     /**
@@ -333,7 +333,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static String privateKeyToPem(PrivateKey privateKey, Password password)
             throws BadCipherConfigurationException {
-        byte[] encrypted = EncryptedPrivateKey.encrypt(privateKey.getEncoded(), password);
+        byte[] encrypted = EncryptedPrivateKey.encrypt(encode(privateKey), password);
         return toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY");
     }
 
@@ -484,6 +484,27 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     // ========== Helper Methods ==========
+
+    /**
+     * BouncyCastle includes the public key for Ed25519 (version 1, RFC 5958), which OpenSSL 3.0 cannot read. It can be
+     * computed from the private key, so it is left out.
+     */
+    private static byte[] encode(PrivateKey privateKey) {
+        byte[] encoded = privateKey.getEncoded();
+        if (encoded == null) {
+            return null; // the key cannot be exported, such as one in an HSM
+        }
+        PrivateKeyInfo info = PrivateKeyInfo.getInstance(encoded);
+        AlgorithmIdentifier algorithm = info.getPrivateKeyAlgorithm();
+        if (!info.hasPublicKey() || !ED25519_ID.equals(algorithm.getAlgorithm())) {
+            return encoded;
+        }
+        try {
+            return new PrivateKeyInfo(algorithm, info.parsePrivateKey(), info.getAttributes()).getEncoded();
+        } catch (IOException e) {
+            throw new IllegalArgumentException("The private key cannot be encoded", e);
+        }
+    }
 
     /**
      * Writes to a new file that replaces any existing one. The content is then never in a file that others can read, as
