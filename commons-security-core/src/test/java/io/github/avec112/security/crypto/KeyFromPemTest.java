@@ -7,8 +7,13 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.spec.InvalidKeySpecException;
+import java.security.spec.MGF1ParameterSpec;
+import java.security.spec.PSSParameterSpec;
+import java.security.spec.RSAKeyGenParameterSpec;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -125,6 +130,26 @@ class KeyFromPemTest {
 
         assertThat(KeyStorageUtil.privateKeyFromPem(plain)).isEqualTo(key);
         assertThat(KeyStorageUtil.privateKeyFromPem(encrypted, PASSWORD)).isEqualTo(key);
+    }
+
+    /** RSA keys from other tools can have their own identifier for RSASSA-PSS, with or without parameters. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void loadsRsassaPssKeysWithoutTheAlgorithm(boolean withParameters) throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSASSA-PSS");
+        generator.initialize(new RSAKeyGenParameterSpec(
+                2048,
+                RSAKeyGenParameterSpec.F4,
+                withParameters ? new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1) : null));
+        KeyPair keys = generator.generateKeyPair();
+
+        PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(KeyStorageUtil.privateKeyToPem(keys.getPrivate()));
+        PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(KeyStorageUtil.publicKeyToPem(keys.getPublic()));
+
+        assertThat(privateKey.getEncoded()).isEqualTo(keys.getPrivate().getEncoded());
+        assertThat(publicKey.getEncoded()).isEqualTo(keys.getPublic().getEncoded());
+        assertThat(CryptoUtil.verify(CryptoUtil.sign("text", privateKey), "text", publicKey))
+                .isTrue();
     }
 
     private static KeyPair generate(KeyAlgorithm algorithm) throws Exception {

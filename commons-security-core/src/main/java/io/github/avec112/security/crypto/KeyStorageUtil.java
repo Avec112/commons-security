@@ -678,7 +678,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static KeyAlgorithm algorithmOf(AlgorithmIdentifier identifier) throws InvalidKeySpecException {
         ASN1ObjectIdentifier id = identifier.getAlgorithm();
-        if (PKCSObjectIdentifiers.rsaEncryption.equals(id)) {
+        if (PKCSObjectIdentifiers.rsaEncryption.equals(id) || PKCSObjectIdentifiers.id_RSASSA_PSS.equals(id)) {
             return KeyAlgorithm.RSA;
         }
         if (X9ObjectIdentifiers.id_ecPublicKey.equals(id)) {
