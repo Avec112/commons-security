@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import java.io.IOException;
@@ -509,6 +510,46 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act & Assert
         assertThrows(Exception.class, () -> KeyStorageUtil.loadPublicKey(nonExistentPath, KeyAlgorithm.RSA));
+    }
+
+    /** The checked exceptions are the documented ones, so that a damaged file can be handled. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", " \n", "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n"})
+    void emptyAsymmetricKeyFileGivesTheDocumentedException(String content) throws Exception {
+        Path file = Files.writeString(tempDir.resolve("empty"), content);
+        Password password = new Password("password");
+
+        assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.loadPrivateKey(file));
+        assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.loadPublicKey(file));
+        assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadPrivateKeyEncrypted(file, password));
+        for (KeyAlgorithm algorithm : KeyAlgorithm.values()) {
+            assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.loadPrivateKey(file, algorithm));
+            assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.loadPublicKey(file, algorithm));
+            assertThrows(
+                    BadCipherTextException.class,
+                    () -> KeyStorageUtil.loadPrivateKeyEncrypted(file, password, algorithm));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " \n"})
+    void emptySecretKeyFileGivesTheDocumentedException(String content) throws Exception {
+        Path file = Files.writeString(tempDir.resolve("empty"), content);
+        Password password = new Password("password");
+
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadAesKeyEncrypted(file, password));
+        assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadHmacKeyEncrypted(file, password));
+    }
+
+    /** The decoder skips all of it, which is the same as an empty file. */
+    @Test
+    void secretKeyFileWithoutBase64GivesTheDocumentedException() throws Exception {
+        Path file = Files.writeString(tempDir.resolve("damaged"), "!!!!");
+
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
     }
 
     @Test

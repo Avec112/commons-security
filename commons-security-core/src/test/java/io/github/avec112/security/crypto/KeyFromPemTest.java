@@ -81,10 +81,12 @@ class KeyFromPemTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"AAAA", "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"})
+    @ValueSource(strings = {"", " ", "AAAA", "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"})
     void textThatIsNotAKeyIsRejected(String pem) {
         assertThatThrownBy(() -> KeyStorageUtil.privateKeyFromPem(pem)).isInstanceOf(InvalidKeySpecException.class);
         assertThatThrownBy(() -> KeyStorageUtil.publicKeyFromPem(pem)).isInstanceOf(InvalidKeySpecException.class);
+        assertThatThrownBy(() -> KeyStorageUtil.privateKeyFromPem(pem, PASSWORD))
+                .isInstanceOf(BadCipherTextException.class);
     }
 
     @Test
