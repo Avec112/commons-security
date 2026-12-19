@@ -10,6 +10,10 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -204,6 +208,126 @@ class AesStreamTest {
 
         assertThat(first).isEqualTo(Arrays.copyOf(data, CHUNK));
         assertThat(last).isEqualTo(Arrays.copyOfRange(data, CHUNK, data.length));
+    }
+
+    /** Sockets and others can give less data than asked for, also in the middle of a chunk or the header. */
+    @Test
+    void acceptsShortReads() throws Exception {
+        Password password = new Password("password");
+        KeyRing keys = KeyRing.of("id", key);
+        byte[] data = RandomUtil.randomBytes(2 * CHUNK + 1);
+        ByteArrayOutputStream withKey = new ByteArrayOutputStream();
+        ByteArrayOutputStream withPassword = new ByteArrayOutputStream();
+        ByteArrayOutputStream withKeyRing = new ByteArrayOutputStream();
+
+        CIPHER.encrypt(shortReads(data), withKey, key);
+        CIPHER.encrypt(shortReads(data), withPassword, password);
+        CIPHER.encrypt(shortReads(data), withKeyRing, keys);
+
+        assertThat(withKey.toByteArray()).hasSize(HEADER + data.length + 3 * TAG);
+        ByteArrayOutputStream decrypted = new ByteArrayOutputStream();
+        CIPHER.decrypt(shortReads(withKey.toByteArray()), decrypted, key);
+        assertThat(decrypted.toByteArray()).isEqualTo(data);
+        decrypted.reset();
+        CIPHER.decrypt(shortReads(withPassword.toByteArray()), decrypted, password);
+        assertThat(decrypted.toByteArray()).isEqualTo(data);
+        decrypted.reset();
+        CIPHER.decrypt(shortReads(withKeyRing.toByteArray()), decrypted, keys);
+        assertThat(decrypted.toByteArray()).isEqualTo(data);
+    }
+
+    /** The key, the plain text and the position are the same, so only the salt separates the streams. */
+    @Test
+    void detectsChunksFromAnotherStream() throws Exception {
+        byte[] data = new byte[3 * CHUNK];
+        byte[] encrypted = encrypt(CIPHER, data);
+        byte[] other = encrypt(CIPHER, data);
+
+        for (int chunk = 0; chunk < 3; chunk++) {
+            byte[] mixed = encrypted.clone();
+            System.arraycopy(other, positionOf(chunk), mixed, positionOf(chunk), CHUNK + TAG);
+            assertBadCipherText(mixed);
+        }
+        byte[] otherHeader = encrypted.clone();
+        System.arraycopy(other, 0, otherHeader, 0, HEADER);
+        assertBadCipherText(otherHeader);
+    }
+
+    @Test
+    void detectsRepeatedChunks() throws Exception {
+        byte[] encrypted = encrypt(CIPHER, new byte[3 * CHUNK]);
+
+        for (int chunk = 0; chunk < 3; chunk++) {
+            // The chunk is added once more, and the rest is moved
+            byte[] repeated = new byte[encrypted.length + CHUNK + TAG];
+            System.arraycopy(encrypted, 0, repeated, 0, positionOf(chunk + 1));
+            System.arraycopy(
+                    encrypted,
+                    positionOf(chunk),
+                    repeated,
+                    positionOf(chunk + 1),
+                    encrypted.length - positionOf(chunk));
+            assertBadCipherText(repeated);
+        }
+        // The chunk replaces the next one, so the length is the same
+        byte[] replaced = encrypted.clone();
+        System.arraycopy(encrypted, positionOf(0), replaced, positionOf(1), CHUNK + TAG);
+        assertBadCipherText(replaced);
+    }
+
+    /** What was written before the failure must not look like a complete stream. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 10, CHUNK, 2 * CHUNK, 2 * CHUNK + 10})
+    void passesOnFailureInTheSourceWhenEncrypting(int length) {
+        IOException failure = new IOException("read failed");
+        ByteArrayOutputStream encrypted = new ByteArrayOutputStream();
+
+        assertThatThrownBy(() -> CIPHER.encrypt(failsAfter(new byte[length], failure), encrypted, key))
+                .isSameAs(failure);
+
+        assertBadCipherText(encrypted.toByteArray());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 5, HEADER, HEADER + CHUNK + TAG, HEADER + 2 * (CHUNK + TAG) + 10})
+    void passesOnFailureInTheSourceWhenDecrypting(int length) throws Exception {
+        byte[] data = RandomUtil.randomBytes(3 * CHUNK);
+        byte[] available = Arrays.copyOf(encrypt(CIPHER, data), length);
+        IOException failure = new IOException("read failed");
+        ByteArrayOutputStream decrypted = new ByteArrayOutputStream();
+
+        assertThatThrownBy(() -> CIPHER.decrypt(failsAfter(available, failure), decrypted, key))
+                .isSameAs(failure);
+
+        assertThat(decrypted.toByteArray()).isEqualTo(Arrays.copyOf(data, decrypted.size()));
+    }
+
+    private static int positionOf(int chunk) {
+        return HEADER + chunk * (CHUNK + TAG);
+    }
+
+    private static InputStream shortReads(byte[] data) {
+        return new FilterInputStream(new ByteArrayInputStream(data)) {
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+                return super.read(buffer, offset, Math.min(length, 7));
+            }
+        };
+    }
+
+    private static InputStream failsAfter(byte[] data, IOException failure) {
+        InputStream failing = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw failure;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+                throw failure; // the default implementation hides failures after the first byte
+            }
+        };
+        return new SequenceInputStream(new ByteArrayInputStream(data), failing);
     }
 
     private static byte[] open(
