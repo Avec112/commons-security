@@ -725,6 +725,8 @@ NOTE: The keys say which algorithm they are for. The same methods work for EC, E
 
 NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
 
+NOTE: All key files are written to a temporary file in the same directory, which then replaces any existing file. The user must therefore be able to create files in the directory. An existing public key file keeps its permissions. If the path is a symbolic link, the file that it points to is written.
+
 WARNING: `savePrivateKey()` stores the key unencrypted. Use `savePrivateKeyEncrypted()` unless the file is protected in another way.
 
 === Storing and Loading Encrypted Private Keys

@@ -6,19 +6,31 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.*;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.Value;
@@ -36,9 +48,12 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * Supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
  *
  * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
- * POSIX permissions, such as on Windows, the permissions are inherited from the directory. An existing file is replaced
- * atomically, so that the old or the new key is always in place. If the file system does not support that, the key can be
- * missing if the process stops while the file is replaced.
+ * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
+ *
+ * All files, also those with public keys, are written to a temporary file in the same directory, so the user must be able
+ * to create files there. An existing file is then replaced atomically, so that the old or the new key is always in place.
+ * If the file system does not support that, the key can be missing if the process stops while the file is replaced. If the
+ * path is a symbolic link, the file that it points to is created or replaced.
  */
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
@@ -47,6 +62,9 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             new ASN1ObjectIdentifier("1.3.6.1.4.1.62253.25722"); // draft-connolly-cfrg-xwing-kem
     private static final ASN1ObjectIdentifier ML_DSA_65_ED25519_ID =
             new ASN1ObjectIdentifier("1.3.6.1.5.5.7.6.48"); // RFC 10073
+
+    private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
+    private static final int MAX_LINKS = 40; // the same as Linux
 
     private KeyStorageUtil() {}
 
@@ -79,13 +97,14 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Saves a public key to disk in X.509 PEM format.
+     * Saves a public key to disk in X.509 PEM format. The permissions of an existing file are kept.
      *
      * @param publicKey the public key to save
      * @param filePath path where to save the key
+     * @throws IOException if the file cannot be written
      */
     public static void savePublicKey(PublicKey publicKey, Path filePath) throws IOException {
-        Files.writeString(filePath, publicKeyToPem(publicKey), StandardCharsets.UTF_8);
+        writePublic(filePath, publicKeyToPem(publicKey));
     }
 
     // ========== Asymmetric Key Loading ==========
@@ -511,16 +530,79 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * it would be if the permissions were changed afterwards.
      */
     private static void writeSecret(Path filePath, String content) throws IOException {
-        // Replace the file that a symbolic link points to, not the link itself
-        Path target = Files.exists(filePath) ? filePath.toRealPath() : filePath.toAbsolutePath();
-        // Only accessible to the owner when the file system supports it
-        Path temporary = Files.createTempFile(target.getParent(), ".key", null);
+        Path target = targetOf(filePath);
+        Path temporary = temporaryFileFor(target);
+        FileAttribute<?>[] attributes = supportsPosix(target)
+                ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(OWNER_ONLY)}
+                : new FileAttribute<?>[0];
         try {
-            Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            writeNewFile(temporary, content, attributes);
             replace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
         }
+    }
+
+    /** Like {@link #writeSecret}, but with the permissions of the existing file, or the default ones for a new file. */
+    private static void writePublic(Path filePath, String content) throws IOException {
+        Path target = targetOf(filePath);
+        Path temporary = temporaryFileFor(target);
+        try {
+            writeNewFile(temporary, content);
+            if (supportsPosix(target) && Files.exists(target)) {
+                copyPermissions(target, temporary);
+            }
+            replace(temporary, target);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    /** The file that a symbolic link points to is written, and not the link itself, also if it does not exist yet. */
+    private static Path targetOf(Path filePath) throws IOException {
+        if (Files.exists(filePath)) {
+            return filePath.toRealPath();
+        }
+        Path target = filePath.toAbsolutePath();
+        for (int links = 0; Files.isSymbolicLink(target); links++) {
+            if (links == MAX_LINKS) {
+                throw new FileSystemLoopException(filePath.toString());
+            }
+            target = target.resolveSibling(Files.readSymbolicLink(target));
+        }
+        return target;
+    }
+
+    private static Path temporaryFileFor(Path target) {
+        return target.resolveSibling(".key" + RandomUtil.randomHex(16) + ".tmp");
+    }
+
+    /**
+     * Writes through the channel that creates the file. If the file was opened again by name, another user with access
+     * to the directory could have replaced it with one that they can read.
+     */
+    private static void writeNewFile(Path file, String content, FileAttribute<?>... attributes) throws IOException {
+        Set<OpenOption> options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        try (SeekableByteChannel channel = Files.newByteChannel(file, options, attributes)) {
+            ByteBuffer buffer = StandardCharsets.UTF_8.encode(content);
+            while (buffer.hasRemaining()) {
+                channel.write(buffer);
+            }
+        }
+    }
+
+    private static void copyPermissions(Path from, Path to) throws IOException {
+        Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(from);
+        // Links are not followed, so that the permissions of another file cannot be changed
+        PosixFileAttributeView view =
+                Files.getFileAttributeView(to, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        if (!permissions.equals(view.readAttributes().permissions())) {
+            view.setPermissions(permissions);
+        }
+    }
+
+    private static boolean supportsPosix(Path path) {
+        return path.getFileSystem().supportedFileAttributeViews().contains("posix");
     }
 
     /** There is always a complete file at the target, also if the process stops, when the file system supports it. */
