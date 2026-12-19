@@ -24,6 +24,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.*;
@@ -99,11 +100,14 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Saves a public key to disk in X.509 PEM format. The permissions of an existing file are kept.
+     * Saves a public key to disk in X.509 PEM format.
+     *
+     * <p>An existing file is replaced, also if it is read-only. The new file gets the same POSIX permissions and group. If
+     * that is not allowed, saving fails and the existing file is kept. The owner is the user who saves the key.</p>
      *
      * @param publicKey the public key to save
      * @param filePath path where to save the key
-     * @throws IOException if the file cannot be written
+     * @throws IOException if the file cannot be written, or the group cannot be kept
      */
     public static void savePublicKey(PublicKey publicKey, Path filePath) throws IOException {
         writePublic(filePath, publicKeyToPem(publicKey));
@@ -582,7 +586,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
     }
 
-    /** Like {@link #writeSecret}, but with the permissions of the existing file, or the default ones for a new file. */
+    /** Like {@link #writeSecret}, but with the permissions and group of the existing file, or the default ones for a new file. */
     private static void writePublic(Path filePath, String content) throws IOException {
         Path target = targetOf(filePath);
         Path temporary = temporaryFileFor(target);
@@ -639,12 +643,16 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     private static void copyPermissions(Path from, Path to) throws IOException {
-        Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(from);
+        PosixFileAttributes existing = Files.readAttributes(from, PosixFileAttributes.class);
         // Links are not followed, so that the permissions of another file cannot be changed
         PosixFileAttributeView view =
                 Files.getFileAttributeView(to, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
-        if (!permissions.equals(view.readAttributes().permissions())) {
-            view.setPermissions(permissions);
+        // The group first, so that the permissions are never given to another group
+        if (!existing.group().equals(view.readAttributes().group())) {
+            view.setGroup(existing.group());
+        }
+        if (!existing.permissions().equals(view.readAttributes().permissions())) {
+            view.setPermissions(existing.permissions());
         }
     }
 

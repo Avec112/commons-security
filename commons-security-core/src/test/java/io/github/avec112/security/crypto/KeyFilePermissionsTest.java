@@ -10,6 +10,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.GroupPrincipal;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyPair;
 import java.security.PublicKey;
@@ -159,7 +162,8 @@ class KeyFilePermissionsTest {
 
     /**
      * Another user with write access to the directory replaces the temporary file with one that they can read. This is a
-     * race, so it is repeated. With the error, the attacker normally wins within a few tenths of a second.
+     * race, so it is repeated. The attacker does not always win within the time, so a pass does not prove that the code is
+     * correct, but a failure is always an error.
      */
     @Test
     void theKeyIsNotWrittenToAFileMadeByOthers() throws Exception {
@@ -251,6 +255,32 @@ class KeyFilePermissionsTest {
         KeyStorageUtil.savePublicKey(keyPair().getPublic(), file);
 
         assertThat(permissionsOf(file)).isEqualTo(permissions);
+    }
+
+    /** Otherwise the permissions of the group would apply to another group. Skipped if the user only has one group. */
+    @Test
+    void keepsTheGroupOfAnExistingPublicKey() throws Exception {
+        Files.writeString(file, "old");
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-rw----"));
+        PosixFileAttributeView view = Files.getFileAttributeView(file, PosixFileAttributeView.class);
+        Process process = new ProcessBuilder("id", "-G").start();
+        String[] groups =
+                new String(process.getInputStream().readAllBytes()).trim().split(" ");
+        GroupPrincipal original = view.readAttributes().group();
+        GroupPrincipal group = original;
+        for (String id : groups) {
+            GroupPrincipal candidate =
+                    file.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByGroupName(id);
+            group = candidate.equals(original) ? group : candidate;
+        }
+        assumeTrue(!group.equals(original));
+        view.setGroup(group);
+
+        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file);
+
+        PosixFileAttributes attributes = Files.readAttributes(file, PosixFileAttributes.class);
+        assertThat(attributes.group()).isEqualTo(group);
+        assertThat(PosixFilePermissions.toString(attributes.permissions())).isEqualTo("rw-rw----");
     }
 
     @Test
