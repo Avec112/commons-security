@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -205,6 +206,25 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         // Act & Assert
         assertThrows(Exception.class, () -> KeyStorageUtil.loadAesKeyEncrypted(keyPath, wrongPassword));
+    }
+
+    /** Otherwise the text of the file becomes the key, and anyone who can read the file knows it. */
+    @Test
+    void encryptedSecretKeyIsNotLoadedAsUnencrypted() throws Exception {
+        Path file = tempDir.resolve("hmac.key");
+        KeyStorageUtil.saveHmacKeyEncrypted(KeyGeneratorUtil.generateHmacKey(), new Password("password"), file);
+
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
+    }
+
+    @Test
+    void pemFileIsNotLoadedAsSecretKey() throws Exception {
+        Path file = tempDir.resolve("public.pem");
+        KeyStorageUtil.savePublicKey(KeyGeneratorUtil.generateEd25519KeyPair().getPublic(), file);
+
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
     }
 
     // ========== PEM Format Conversion Tests ==========

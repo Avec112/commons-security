@@ -771,6 +771,8 @@ SecretKey loadedKey = KeyStorageUtil.loadAesKey(Path.of("aes_key.txt"));
 
 WARNING: `saveAesKey()` stores the key in Base64 format without encryption. Use `saveAesKeyEncrypted()` unless the file is protected in another way.
 
+NOTE: `loadAesKey()` and `loadHmacKey()` throw an `IOException` for encrypted files and PEM files.
+
 [source,java]
 .Save and load AES key (encrypted with password)
 ----

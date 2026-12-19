@@ -221,6 +221,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param filePath path to the key file
      * @return loaded SecretKey
+     * @throws IOException if the file cannot be read, or is encrypted or in PEM format
      */
     public static SecretKey loadAesKey(Path filePath) throws IOException {
         return loadSecretKey(filePath, "AES");
@@ -273,7 +274,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param filePath path to the key file
      * @return loaded SecretKey
-     * @throws IOException if the file cannot be read
+     * @throws IOException if the file cannot be read, or is encrypted or in PEM format
      */
     public static SecretKey loadHmacKey(Path filePath) throws IOException {
         return loadSecretKey(filePath, "HmacSHA256");
@@ -296,6 +297,10 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static SecretKey loadSecretKey(Path filePath, String algorithm) throws IOException {
         String encoded = Files.readString(filePath, StandardCharsets.UTF_8).trim();
+        // The decoder skips characters that are not Base64, so the text of these files would become the key
+        if (encoded.contains(".") || encoded.contains("-----BEGIN")) {
+            throw new IOException("The file is encrypted or in PEM format, and not an unencrypted secret key");
+        }
         return new SecretKeySpec(EncodingUtil.base64Decode(encoded), algorithm);
     }
 
