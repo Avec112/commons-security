@@ -16,10 +16,12 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
@@ -595,15 +597,23 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
     }
 
-    /** The file that a symbolic link points to is written, and not the link itself, also if it does not exist yet. */
+    /**
+     * The file that a symbolic link points to is written, and not the link itself, also if it does not exist yet.
+     *
+     * <p>The system can refuse to follow a link, such as one that another user has made in a shared directory. Each link
+     * is therefore only followed here if the system also does it.</p>
+     */
     private static Path targetOf(Path filePath) throws IOException {
-        if (Files.exists(filePath)) {
-            return filePath.toRealPath();
-        }
         Path target = filePath.toAbsolutePath();
         for (int links = 0; Files.isSymbolicLink(target); links++) {
             if (links == MAX_LINKS) {
                 throw new FileSystemLoopException(filePath.toString());
+            }
+            try {
+                // Not Files.exists(), which hides that access is denied
+                Files.readAttributes(target, BasicFileAttributes.class);
+            } catch (NoSuchFileException e) {
+                // The link is allowed, but the file does not exist yet
             }
             target = target.resolveSibling(Files.readSymbolicLink(target));
         }
