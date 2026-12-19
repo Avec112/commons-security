@@ -345,12 +345,17 @@ public final class AesCipher {
      * @param out      receives the encrypted data
      * @param key      the AES key. Its value must be available, so it cannot be stored in hardware
      * @throws IOException if reading or writing fails
-     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws BadCipherConfigurationException if the key cannot be used, for example because it is not 128, 192 or 256 bits
      */
     public void encrypt(InputStream in, OutputStream out, SecretKey key)
             throws IOException, BadCipherConfigurationException {
         requireStreams(in, out);
         requireAesKey(key);
+        // Not checked when decrypting, since 0.10.0 could encrypt with other lengths
+        if (!hasValidLength(key)) {
+            throw new BadCipherConfigurationException(
+                    new InvalidKeyException("The AES key must have 128, 192 or 256 bits"));
+        }
 
         byte[] salt = AesUtil.getRandomNonce(SALT_LENGTH_BYTE);
         byte[] header = streamHeader(KEY_MARKER, salt);
@@ -677,6 +682,12 @@ public final class AesCipher {
     private static void requirePassword(Password password) {
         Validate.nonNull(password, "password");
         Validate.nonBlank(password.getValue(), () -> new IllegalArgumentException("Password cannot be blank"));
+    }
+
+    /** The length is unknown if the key is stored in hardware. The key is then accepted here. */
+    static boolean hasValidLength(SecretKey key) {
+        byte[] encoded = key.getEncoded();
+        return encoded == null || encoded.length == 16 || encoded.length == 24 || encoded.length == 32;
     }
 
     private static void requireAesKey(SecretKey key) throws BadCipherConfigurationException {

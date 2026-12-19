@@ -136,8 +136,7 @@ public final class KeyRing {
         if (!"AES".equals(key.getAlgorithm())) {
             throw new IllegalArgumentException("The key must be an AES key, but was: " + key.getAlgorithm());
         }
-        byte[] encoded = key.getEncoded(); // null if it is stored in hardware
-        if (encoded != null && encoded.length != 16 && encoded.length != 24 && encoded.length != 32) {
+        if (!AesCipher.hasValidLength(key)) {
             throw new IllegalArgumentException("The AES key must have 128, 192 or 256 bits");
         }
         return key;

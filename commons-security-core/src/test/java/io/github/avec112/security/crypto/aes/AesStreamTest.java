@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -143,6 +144,46 @@ class AesStreamTest {
         assertThatThrownBy(() ->
                         CIPHER.encrypt(new ByteArrayInputStream(new byte[1]), new ByteArrayOutputStream(), hardwareKey))
                 .isInstanceOf(BadCipherConfigurationException.class);
+    }
+
+    /** The key for the stream is derived, so AES itself does not reject these. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 5, 15, 17, 31, 33, 64})
+    void rejectsInvalidKeyLengthsWhenEncrypting(int length) {
+        SecretKey invalid = new SecretKeySpec(new byte[length], "AES");
+        ByteArrayInputStream in = new ByteArrayInputStream(new byte[1]);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        assertThatThrownBy(() -> CIPHER.encrypt(in, out, invalid))
+                .isInstanceOf(BadCipherConfigurationException.class)
+                .hasMessageContaining("128, 192 or 256 bits");
+        assertThat(out.toByteArray()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AesKeySize.class)
+    void acceptsAllAesKeySizes(AesKeySize keySize) throws Exception {
+        SecretKey valid = KeyGeneratorUtil.generateAesKey(keySize);
+        ByteArrayOutputStream encrypted = new ByteArrayOutputStream();
+        ByteArrayOutputStream decrypted = new ByteArrayOutputStream();
+
+        CIPHER.encrypt(new ByteArrayInputStream(new byte[] {1, 2}), encrypted, valid);
+        CIPHER.decrypt(new ByteArrayInputStream(encrypted.toByteArray()), decrypted, valid);
+
+        assertThat(decrypted.toByteArray()).containsExactly(1, 2);
+    }
+
+    /** 0.10.0 accepted any key length. The sample was created with it, and must remain readable. */
+    @Test
+    void decryptsExistingStreamWithInvalidKeyLength() throws Exception {
+        byte[] encrypted =
+                Base64.getDecoder().decode("AgBbNLgi2tpsoGJKHKo431skq/K52Yy5MlKiet21dKmy2xA5PrZIK8VRSfbDIEo=");
+        ByteArrayOutputStream decrypted = new ByteArrayOutputStream();
+
+        CIPHER.decrypt(
+                new ByteArrayInputStream(encrypted), decrypted, new SecretKeySpec(new byte[] {1, 2, 3, 4, 5}, "AES"));
+
+        assertThat(decrypted.toString(StandardCharsets.UTF_8)).isEqualTo("existing data");
     }
 
     /** Decrypts without using the library, since a round trip does not show that the format has changed. */
