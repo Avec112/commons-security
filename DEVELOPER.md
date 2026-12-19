@@ -61,30 +61,59 @@ JRELEASER_DEFAULT_REPO_OWNER=Avec112
 JRELEASER_DEFAULT_REPO_NAME=commons-security
 ```
 
+### Before the release
 
+The dry run does not check that the credentials are valid. Maven Central comes before GitHub, so an expired GitHub token is not discovered until the version is published. Check it first. The answer should be `200`:
 
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer $(grep '^JRELEASER_GITHUB_TOKEN=' ~/.jreleaser/config.properties | cut -d= -f2-)" \
+  https://api.github.com/user
+```
+
+Write the release notes in a file, for example `target/release-notes.md` after the build below. JReleaser only lists the commits. Start with what those who upgrade must know, such as data or methods that no longer work.
 
 ### Release steps
-```bash
-mvn clean verify
 
-mvn versions:set -DnewVersion=0.10.0
+The example releases `0.10.1`. Nothing is pushed or published before the dry run has succeeded.
+
+```bash
+mvn versions:set -DnewVersion=0.10.1 -DgenerateBackupPoms=false
 # Update the version in README.adoc (project-version, badge, Installation) and commons-security-demo/README.md
 
-git add .
-git commit -m "Release 0.10.0"
+# Build, test and put the files in a local directory
+mvn clean deploy -DaltDeploymentRepository=local::default::file://$(pwd)/target/staging-deploy
+
+git add -u
+git commit -m "Release 0.10.1"
+
+# Signs the files, but does not upload them
+mvn -N jreleaser:full-release -Djreleaser.dry.run=true
+
+# Wait until the build is green on GitHub
 git push
 
-mvn clean deploy -DaltDeploymentRepository=local::default::file://$(pwd)/target/staging-deploy
-mvn -N jreleaser:full-release -Djreleaser.dry.run=true
+# Publishes to Maven Central, and creates the tag and the release on GitHub. A version on Maven Central can never be
+# changed or deleted. The validation can take several minutes. Do not press Publish or Drop on central.sonatype.com
 mvn -N jreleaser:full-release
 
-# Verify publishing https://central.sonatype.com/ 
+# Replace the list of commits with the release notes. The build of the tag adds README.pdf to the release
+gh release edit v0.10.1 --notes-file target/release-notes.md
+
+# Verify publishing https://central.sonatype.com/artifact/io.github.avec112/commons-security-core
 
 # Update version after successful release
-mvn versions:set -DnewVersion=0.10.1-SNAPSHOT
-# Update project-version and badge in README.adoc, and commons-security-demo/README.md
-git add .
-git commit -m "Next development iteration 0.10.1-SNAPSHOT"
+mvn versions:set -DnewVersion=0.10.2-SNAPSHOT -DgenerateBackupPoms=false
+# Update project-version and badge in README.adoc, and commons-security-demo/README.md. Installation keeps the released version
+git add -u
+git commit -m "Next development iteration 0.10.2-SNAPSHOT"
 git push
+```
+
+### If it fails after Maven Central
+
+Do not run `full-release` again if the version is on Maven Central, since the same version cannot be published twice. Create the tag and the release with `gh` instead, from the release commit:
+
+```bash
+gh release create v0.10.1 --target $(git rev-parse HEAD) --title "commons-security 0.10.1" --notes-file target/release-notes.md
 ```
