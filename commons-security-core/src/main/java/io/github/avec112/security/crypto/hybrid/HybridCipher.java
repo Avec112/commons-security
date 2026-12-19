@@ -16,6 +16,7 @@ import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.util.Arrays;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.ArrayUtils;
@@ -109,11 +110,16 @@ public final class HybridCipher {
         byte[] key = RandomUtil.randomBytes(aesKeySize.getKeySize() / Byte.SIZE);
         // The key is Base64 encoded also before it is encrypted. It is not necessary, but part of the format
         byte[] encodedKey = EncodingUtil.base64Encode(key).getBytes(StandardCharsets.US_ASCII);
-        String encryptedKey = EncodingUtil.base64Encode(RsaUtil.encrypt(encodedKey, publicKey));
-        byte[] encrypted = AesUtil.encrypt(data, new SecretKeySpec(key, "AES"), header(aesKeySize));
+        try {
+            String encryptedKey = EncodingUtil.base64Encode(RsaUtil.encrypt(encodedKey, publicKey));
+            byte[] encrypted = AesUtil.encrypt(data, new SecretKeySpec(key, "AES"), header(aesKeySize));
 
-        return new HybridEncryptionResult(
-                new CipherText(EncodingUtil.base64Encode(encrypted)), encryptedKey, aesKeySize);
+            return new HybridEncryptionResult(
+                    new CipherText(EncodingUtil.base64Encode(encrypted)), encryptedKey, aesKeySize);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+            Arrays.fill(encodedKey, (byte) 0);
+        }
     }
 
     /**

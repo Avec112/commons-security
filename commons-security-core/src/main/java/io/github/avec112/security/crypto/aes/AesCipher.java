@@ -617,7 +617,7 @@ public final class AesCipher {
 
     /** Every stream needs its own key, since the nonces are the same for all streams. */
     private static SecretKey deriveStreamKey(SecretKey key, byte[] salt) throws BadCipherConfigurationException {
-        byte[] encoded = key.getEncoded();
+        byte[] encoded = key.getEncoded(); // not cleared, since it could be the array inside the key
         if (encoded == null) {
             throw new BadCipherConfigurationException(
                     new InvalidKeyException("The value of the key is not available, which is needed for streams"));
@@ -626,7 +626,9 @@ public final class AesCipher {
         hkdf.init(new HKDFParameters(encoded, salt, STREAM_INFO));
         byte[] streamKey = new byte[AesKeySize.BIT_256.getKeySize() / Byte.SIZE];
         hkdf.generateBytes(streamKey, 0, streamKey.length);
-        return new SecretKeySpec(streamKey, "AES");
+        SecretKey result = new SecretKeySpec(streamKey, "AES"); // makes its own copy
+        Arrays.fill(streamKey, (byte) 0);
+        return result;
     }
 
     private static void requireStreams(InputStream in, OutputStream out) {
@@ -656,10 +658,13 @@ public final class AesCipher {
 
     private static SecretKey deriveKey(Password password, byte[] salt, AesKeySize keySize)
             throws BadCipherConfigurationException {
+        char[] characters = password.getValue().toCharArray();
         try {
-            return AesUtil.getAESKeyFromPassword(password.getValue().toCharArray(), salt, keySize.getKeySize());
+            return AesUtil.getAESKeyFromPassword(characters, salt, keySize.getKeySize());
         } catch (GeneralSecurityException e) {
             throw new BadCipherConfigurationException(e);
+        } finally {
+            Arrays.fill(characters, '\0');
         }
     }
 

@@ -8,9 +8,11 @@ import io.github.avec112.security.crypto.validate.Validate;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
+import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
@@ -125,13 +127,25 @@ final class EncryptedPrivateKey extends BouncyCastleProviderInitializer {
 
     private static Cipher cipher(int mode, Password password, byte[] salt, int iterations, byte[] iv)
             throws GeneralSecurityException {
-        PBEKeySpec spec = new PBEKeySpec(password.getValue().toCharArray(), salt, iterations, KEY_LENGTH_BIT);
-        byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256", PROVIDER)
-                .generateSecret(spec)
-                .getEncoded();
         Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding", PROVIDER);
-        cipher.init(mode, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+        cipher.init(mode, deriveKey(password, salt, iterations), new IvParameterSpec(iv));
         return cipher;
+    }
+
+    private static SecretKey deriveKey(Password password, byte[] salt, int iterations) throws GeneralSecurityException {
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256", PROVIDER);
+        char[] characters = password.getValue().toCharArray();
+        PBEKeySpec spec = new PBEKeySpec(characters, salt, iterations, KEY_LENGTH_BIT);
+        byte[] derived;
+        try {
+            derived = factory.generateSecret(spec).getEncoded();
+        } finally {
+            spec.clearPassword();
+            Arrays.fill(characters, '\0');
+        }
+        SecretKey key = new SecretKeySpec(derived, "AES"); // makes its own copy
+        Arrays.fill(derived, (byte) 0);
+        return key;
     }
 
     private static void requirePassword(Password password) {

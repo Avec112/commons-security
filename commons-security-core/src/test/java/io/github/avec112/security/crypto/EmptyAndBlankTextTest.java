@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import java.security.KeyPair;
@@ -86,5 +87,12 @@ class EmptyAndBlankTextTest {
                 .isInstanceOf(MissingPlainTextException.class);
         assertThatThrownBy(() -> CryptoUtil.hybridEncrypt(missing, rsa.getPublic()))
                 .isInstanceOf(MissingPlainTextException.class);
+    }
+
+    /** Blank plain text is accepted, and blank cipher text has its own exception. */
+    @Test
+    void missingTextIsNotDescribedAsBlank() {
+        assertThat(new MissingPlainTextException()).hasMessage("plainText cannot be null");
+        assertThat(new MissingCipherTextException()).hasMessage("cipherText cannot be null");
     }
 }

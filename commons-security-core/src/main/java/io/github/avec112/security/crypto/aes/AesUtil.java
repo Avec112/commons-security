@@ -8,7 +8,7 @@ import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
-import java.security.spec.KeySpec;
+import java.util.Arrays;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
@@ -115,7 +115,15 @@ public class AesUtil extends BouncyCastleProviderInitializer {
             throws NoSuchAlgorithmException, InvalidKeySpecException {
         SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256", PROVIDER);
         // PBE = Password-based Encryption
-        KeySpec spec = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS, keyLength);
-        return new SecretKeySpec(factory.generateSecret(spec).getEncoded(), "AES");
+        PBEKeySpec spec = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS, keyLength);
+        byte[] derived;
+        try {
+            derived = factory.generateSecret(spec).getEncoded();
+        } finally {
+            spec.clearPassword(); // only the copy in the spec
+        }
+        SecretKey key = new SecretKeySpec(derived, "AES"); // makes its own copy
+        Arrays.fill(derived, (byte) 0);
+        return key;
     }
 }
