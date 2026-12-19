@@ -3,10 +3,13 @@ package io.github.avec112.security.crypto.pq;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.avec112.security.crypto.KeyStorageUtil;
+import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.util.Properties;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -18,7 +21,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Examples from the standards. X-Wing is still a draft, so an update of BouncyCastle could change it. If that happens,
+ * Examples from the standards, and from an independent implementation of them. X-Wing is still a draft, so an update of BouncyCastle could change it. If that happens,
  * existing data becomes unreadable, see {@code CompatibilityTest}.
  */
 class StandardVectorsTest {
@@ -52,6 +55,21 @@ class StandardVectorsTest {
         assertThat(hpke.setupBaseR(hex("hpke.encapsulatedKey"), keys, hex("hpke.info"))
                         .open(hex("hpke.associatedData"), hex("hpke.cipherText")))
                 .isEqualTo(hex("hpke.plainText"));
+    }
+
+    /** Encrypted without BouncyCastle, so this covers the whole format: X-Wing, HPKE, AES-256-GCM, info and version. */
+    @Test
+    void decryptsDataFromAnIndependentImplementation() throws Exception {
+        PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(VECTORS.getProperty("independent.privateKey"));
+        PostQuantumCipher cipher = PostQuantumCipher.withDefaults();
+        CipherText withoutContext = new CipherText(VECTORS.getProperty("independent.cipherText"));
+        CipherText withContext = new CipherText(VECTORS.getProperty("independent.associatedData.cipherText"));
+
+        assertThat(cipher.decrypt(withoutContext, privateKey).getValue()).isEqualTo("Independent æøå");
+        assertThat(cipher.withAssociatedData("context".getBytes(StandardCharsets.UTF_8))
+                        .decrypt(withContext, privateKey)
+                        .getValue())
+                .isEqualTo("Independent æøå");
     }
 
     private static byte[] base64(String name) {
