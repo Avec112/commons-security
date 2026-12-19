@@ -1,7 +1,6 @@
 package io.github.avec112.security.crypto.random;
 
 import io.github.avec112.security.encoding.EncodingUtil;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 
 /**
@@ -9,19 +8,8 @@ import java.security.SecureRandom;
  */
 public class RandomUtil {
 
-    private static final SecureRandom SECURE_RANDOM;
-
-    static {
-        SecureRandom tmp;
-        try {
-            // Prefer the strongest available PRNG (may block briefly on some systems)
-            tmp = SecureRandom.getInstanceStrong();
-        } catch (NoSuchAlgorithmException e) {
-            // Fallback: standard non-blocking SecureRandom
-            tmp = new SecureRandom();
-        }
-        SECURE_RANDOM = tmp;
-    }
+    // Secure enough for keys. getInstanceStrong() is not better for this, and can block
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private RandomUtil() {}
 
