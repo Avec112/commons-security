@@ -1,35 +1,36 @@
 # commons-security
 
-Kryptobibliotek for Java, publisert på Maven Central (`io.github.avec112`).
+Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 
-- `commons-security-core`: selve biblioteket
-- `commons-security-demo`: Picocli-CLI som bruker core
+- `commons-security-core`: the library itself
+- `commons-security-demo`: Picocli CLI that uses core
 
-## Kommandoer (kjør fra rotmappen)
+## Commands (run from the root directory)
 
-- Full sjekk, samme faser som CI: `mvn -B verify`
-- Én testklasse: `mvn -B -pl commons-security-core test -Dtest=AesUtilTest`
-- Én testmetode: `-Dtest=AesUtilTest#metodenavn`
-- Formatering: `mvn spotless:apply` (`verify` feiler ved formatavvik)
-- Dekningsrapport etter `verify`: `commons-security-core/target/site/jacoco/index.html`
+- Full check, same phases as CI: `mvn -B verify`
+- One test class: `mvn -B -pl commons-security-core test -Dtest=AesUtilTest`
+- One test method: `-Dtest=AesUtilTest#methodName`
+- Formatting: `mvn spotless:apply` (`verify` fails if the formatting is wrong)
+- Coverage report after `verify`: `commons-security-core/target/site/jacoco/index.html`
 
-## Regler
+## Rules
 
-- Koden må kompilere med `release=17`. CI kjører JDK 17, som er den laveste versjonen biblioteket støtter.
-- `CryptoUtil` er fasaden. Logikken ligger i underpakkene (`aes`, `rsa`, `ecc`, `hybrid`, `sign` osv.).
-- Klasser som trenger BouncyCastle, arver `BouncyCastleProviderInitializer` og sender `PROVIDER` til `getInstance`. BC registreres sist, så vertsapplikasjonens standardprovidere ikke endres. Unntaket er `Cipher`, `Signature` og `Mac` med nøkler fra brukeren: der utelates provideren, så Java kan velge en som støtter nøkkelen (f.eks. HSM), og alle parametere må angis eksplisitt.
-- Ikke endre algoritmer, standardverdier eller format på kryptert data uten å avklare det først. Det kan gjøre eksisterende data uleselige.
-- 0.10.0 er startpunktet for kompatibilitet: alt som er laget av 0.10.0 eller nyere, skal kunne leses og verifiseres. Endres et format, får det ny versjon, og den gamle kan fortsatt leses. `CompatibilityTest` sjekker dette mot faste eksempler i `src/test/resources/compatibility/`. De skal ikke genereres på nytt etter at 0.10.0 er utgitt. Legg i stedet til en ny fil for nye formater.
-- Verdien i `Password`, `PlainText`, `Secret` og `Share` må aldri logges. `toString()` maskerer den. Nye typer med hemmeligheter må gjøre det samme, siden Lombok `@Value` ellers tar med verdien.
-- Foretrekk uforanderlige datatyper (`final`, `@Value`).
-- Oppdater `README.adoc` når det offentlige API-et endres.
-- Nye funksjoner i API-et skal også få en kommando i `commons-security-demo`, med test og en rad i kommandotabellen i demoens `README.md`.
+- All code and documentation must be in English. This includes comments, Javadoc, test names, error messages, commit messages, issues and pull requests.
+- The code must compile with `release=17`. CI runs JDK 17, which is the lowest version the library supports.
+- `CryptoUtil` is the facade. The logic is in the subpackages (`aes`, `rsa`, `ecc`, `hybrid`, `sign` etc.).
+- Classes that need BouncyCastle extend `BouncyCastleProviderInitializer` and pass `PROVIDER` to `getInstance`. BC is registered last, so that the default providers of the host application are not changed. The exception is `Cipher`, `Signature` and `Mac` with keys from the user: there the provider is omitted, so that Java can choose one that supports the key (e.g. HSM), and all parameters must be set explicitly.
+- Do not change algorithms, default values or the format of encrypted data without clarifying it first. It can make existing data unreadable.
+- 0.10.0 is the starting point for compatibility: everything created by 0.10.0 or later must remain readable and verifiable. If a format changes, it gets a new version, and the old one can still be read. `CompatibilityTest` checks this against fixed samples in `src/test/resources/compatibility/`. They must not be regenerated after 0.10.0 has been released. Add a new file for new formats instead.
+- The value in `Password`, `PlainText`, `Secret` and `Share` must never be logged. `toString()` masks it. New types with secrets must do the same, since Lombok `@Value` otherwise includes the value.
+- Prefer immutable data types (`final`, `@Value`).
+- Update `README.adoc` when the public API changes.
+- New features in the API must also get a command in `commons-security-demo`, with a test and a row in the command table in the `README.md` of the demo.
 
-## Tester
+## Tests
 
-- JUnit Jupiter og AssertJ. Testene kjører parallelt, så unngå delt, muterbar tilstand.
-- Kryptering bruker tilfeldig IV/salt. Test at kryptering og dekryptering gir originalen, ikke mot fast chiffertekst.
+- JUnit Jupiter and AssertJ. The tests run in parallel, so avoid shared, mutable state.
+- Encryption uses a random IV/salt. Test that encryption followed by decryption gives the original, not against a fixed cipher text.
 
 ## Release
 
-Se `DEVELOPER.md`. Ikke kjør `deploy`, `jreleaser` eller `versions:set` uten at brukeren ber om det.
+See `DEVELOPER.md`. Do not run `deploy`, `jreleaser` or `versions:set` unless the user asks for it.
