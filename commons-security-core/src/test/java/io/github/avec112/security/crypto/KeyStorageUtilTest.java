@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,10 +14,14 @@ import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Unit tests for the {@code KeyStorageUtil} class.
@@ -225,6 +230,62 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
 
         assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
         assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
+    }
+
+    /** A damaged key must not replace one that works. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 5, 15, 17, 31, 33, 64})
+    void invalidAesKeyIsNotSaved(int length) throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateAesKey();
+        SecretKey invalid = new SecretKeySpec(new byte[length], "AES");
+        Password password = new Password("password");
+        Path file = tempDir.resolve("aes.key");
+        KeyStorageUtil.saveAesKey(key, file);
+
+        assertThrows(IllegalArgumentException.class, () -> KeyStorageUtil.saveAesKey(invalid, file));
+        assertThrows(IllegalArgumentException.class, () -> KeyStorageUtil.saveAesKeyEncrypted(invalid, password, file));
+
+        assertEquals(key, KeyStorageUtil.loadAesKey(file));
+    }
+
+    @ParameterizedTest
+    @EnumSource(AesKeySize.class)
+    void allAesKeySizesCanBeSaved(AesKeySize keySize) throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateAesKey(keySize);
+        Password password = new Password("password");
+        Path plain = tempDir.resolve("plain.key");
+        Path encrypted = tempDir.resolve("encrypted.key");
+
+        KeyStorageUtil.saveAesKey(key, plain);
+        KeyStorageUtil.saveAesKeyEncrypted(key, password, encrypted);
+
+        assertEquals(key, KeyStorageUtil.loadAesKey(plain));
+        assertEquals(key, KeyStorageUtil.loadAesKeyEncrypted(encrypted, password));
+    }
+
+    /** 0.10.0 could save such keys and encrypt streams with them, so they must remain readable. */
+    @Test
+    void existingAesKeyWithInvalidLengthCanBeLoaded() throws Exception {
+        Path file = Files.writeString(tempDir.resolve("aes.key"), "AQIDBAU=");
+
+        assertArrayEquals(
+                new byte[] {1, 2, 3, 4, 5}, KeyStorageUtil.loadAesKey(file).getEncoded());
+    }
+
+    /** HMAC keys can have any length, unlike AES keys. */
+    @ParameterizedTest
+    @ValueSource(ints = {20, 33, 64})
+    void hmacKeyOfAnyLengthCanBeSaved(int length) throws Exception {
+        SecretKey key = new SecretKeySpec(RandomUtil.randomBytes(length), "HmacSHA256");
+        Password password = new Password("password");
+        Path plain = tempDir.resolve("plain.key");
+        Path encrypted = tempDir.resolve("encrypted.key");
+
+        KeyStorageUtil.saveHmacKey(key, plain);
+        KeyStorageUtil.saveHmacKeyEncrypted(key, password, encrypted);
+
+        assertEquals(key, KeyStorageUtil.loadHmacKey(plain));
+        assertEquals(key, KeyStorageUtil.loadHmacKeyEncrypted(encrypted, password));
     }
 
     // ========== PEM Format Conversion Tests ==========

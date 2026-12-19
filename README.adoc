@@ -792,6 +792,8 @@ SecretKey loadedKey = KeyStorageUtil.loadAesKeyEncrypted(Path.of("aes_key_encryp
 
 NOTE: The AES key is encrypted with AES-256 and the password, so the protection is only as strong as the password.
 
+NOTE: `saveAesKey()` and `saveAesKeyEncrypted()` throw an `IllegalArgumentException` for keys that are not 128, 192 or 256 bits.
+
 === Key Format Conversion
 
 [source,java]

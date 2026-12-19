@@ -213,10 +213,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param secretKey the AES key to save
      * @param filePath path where to save the key
+     * @throws IOException if the file cannot be written
+     * @throws IllegalArgumentException if the key is not 128, 192 or 256 bits
      */
     public static void saveAesKey(SecretKey secretKey, Path filePath) throws IOException {
-        String encoded = EncodingUtil.base64Encode(secretKey.getEncoded());
-        writeSecret(filePath, encoded);
+        requireAesKeyLength(secretKey);
+        saveSecretKey(secretKey, filePath);
     }
 
     /**
@@ -227,12 +229,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param filePath path where to save the encrypted key
      * @throws IOException if the file cannot be written
      * @throws BadCipherConfigurationException if encryption fails
+     * @throws IllegalArgumentException if the key is not 128, 192 or 256 bits
      */
     public static void saveAesKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
             throws IOException, BadCipherConfigurationException {
-        PlainText keyData = new PlainText(EncodingUtil.base64Encode(secretKey.getEncoded()));
-        CipherText encrypted = CryptoUtil.aesEncrypt(keyData, password);
-        writeSecret(filePath, encrypted.getValue());
+        requireAesKeyLength(secretKey);
+        saveSecretKeyEncrypted(secretKey, password, filePath);
     }
 
     /**
@@ -271,7 +273,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws IOException if the file cannot be written
      */
     public static void saveHmacKey(SecretKey secretKey, Path filePath) throws IOException {
-        saveAesKey(secretKey, filePath); // the format does not depend on the type of key
+        saveSecretKey(secretKey, filePath);
     }
 
     /**
@@ -285,7 +287,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static void saveHmacKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
             throws IOException, BadCipherConfigurationException {
-        saveAesKeyEncrypted(secretKey, password, filePath);
+        saveSecretKeyEncrypted(secretKey, password, filePath);
     }
 
     /**
@@ -312,6 +314,25 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static SecretKey loadHmacKeyEncrypted(Path filePath, Password password)
             throws IOException, BadCipherConfigurationException, BadCipherTextException {
         return loadSecretKeyEncrypted(filePath, password, "HmacSHA256");
+    }
+
+    /** Loading does not check this, since 0.10.0 could save other lengths and encrypt streams with them. */
+    private static void requireAesKeyLength(SecretKey secretKey) {
+        int length = secretKey.getEncoded().length;
+        if (length != 16 && length != 24 && length != 32) {
+            throw new IllegalArgumentException("The AES key must be 128, 192 or 256 bits");
+        }
+    }
+
+    private static void saveSecretKey(SecretKey secretKey, Path filePath) throws IOException {
+        writeSecret(filePath, EncodingUtil.base64Encode(secretKey.getEncoded()));
+    }
+
+    private static void saveSecretKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
+            throws IOException, BadCipherConfigurationException {
+        PlainText keyData = new PlainText(EncodingUtil.base64Encode(secretKey.getEncoded()));
+        CipherText encrypted = CryptoUtil.aesEncrypt(keyData, password);
+        writeSecret(filePath, encrypted.getValue());
     }
 
     private static SecretKey loadSecretKey(Path filePath, String algorithm) throws IOException {
