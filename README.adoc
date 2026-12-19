@@ -5,7 +5,7 @@
 :toc: macro
 :toclevels: 2
 :experimental:
-:project-version: 0.10.0
+:project-version: 0.10.1-SNAPSHOT
 //ifdef::env-idea[:status:]
 //:status:
 //:toc: preamble
@@ -38,7 +38,7 @@ endif::[]
 = Commons Security: Cryptography made simple
 
 ifdef::status[]
-image:https://img.shields.io/badge/version-0.10.0-blue[Version]
+image:https://img.shields.io/badge/version-0.10.1--SNAPSHOT-blue[Version]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/maven.yml?logo=github[Build status]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/codeql.yml?label=CodeQL&logo=github[CodeQL]
 image:https://coveralls.io/repos/github/Avec112/commons-security/badge.svg?branch=master[Coverage, link=https://coveralls.io/github/Avec112/commons-security?branch=master]
