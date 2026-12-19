@@ -1,7 +1,7 @@
 # 🧩 commons-security Backlog
 
 A modernization and quality-improvement plan for the **commons-security** library.  
-Goal: complete modernization, testing, and documentation for internal and educational use.
+Goal: complete modernization, testing, and documentation.
 
 ---
 
@@ -87,7 +87,7 @@ Goal: complete modernization, testing, and documentation for internal and educat
 - ✅ **Update `README.adoc`**
   - Reflect new AES/RSA defaults and PSS signatures.
   - Add section on hybrid encryption.
-  - Include a *"Not for production use"* disclaimer.
+  - Tell what to consider before using the library in production.
 
 - ✅ **Add library version metadata**
   - e.g. `public static final String VERSION = "1.0.0";`
@@ -103,10 +103,9 @@ Goal: complete modernization, testing, and documentation for internal and educat
   - ✅ Shamir split/join
   - ✅ Password encoder encode/match
 
-- ✅ **Tag release as educational/reference**
-  - Clarify in README:  
-    > “This library is for educational and internal use only.  
-    > Not intended for production deployment or active maintenance.”
+- ✅ **Describe the status of the library**
+  - The README says that the library is maintained by one developer and has not been independently audited.
+    This replaced the statement that it was for educational and internal use only.
 
 ---
 
