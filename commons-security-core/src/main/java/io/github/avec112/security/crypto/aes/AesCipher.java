@@ -37,9 +37,13 @@ import org.bouncycastle.crypto.params.HKDFParameters;
  * <p>With an AES key, the format is {@code v1.key.<data>}, where the data is the IV and encrypted text. In the byte
  * variant, the key size is 0.</p>
  *
+ * <p>With a {@link KeyRing}, the format is {@code v1.keyid.<id>.<data>}. In the byte variant, the key size is 1, followed by
+ * the length of the id in one byte, and the id. The id is authenticated.</p>
+ *
  * <p>Streams have version 2 of the byte format: the version, the key size (0 with an AES key), a 16 byte salt, and chunks
  * of 64 KiB, each with a 16 byte tag. The key for the stream is derived from the salt and the password with PBKDF2, or
- * the AES key with HKDF and HMAC-SHA256.</p>
+ * the AES key with HKDF and HMAC-SHA256. With a key ring, the key size is 1, and the length of the id and the id come
+ * before the salt.</p>
  *
  * <p>Instances are immutable and only hold settings, so they can be reused and shared between threads.</p>
  *
@@ -62,6 +66,10 @@ public final class AesCipher {
     // Used instead of the key size when the key is given
     private static final String KEY_TEXT_HEADER = "v" + VERSION + ".key.";
     private static final byte KEY_MARKER = 0;
+
+    // The same for a key ring. The key id follows
+    private static final String KEY_ID_TEXT_HEADER = "v" + VERSION + ".keyid.";
+    private static final byte KEY_ID_MARKER = 1;
 
     private static final AesCipher DEFAULTS = new AesCipher(AesKeySize.BIT_256, new byte[0]);
 
@@ -374,6 +382,212 @@ public final class AesCipher {
             throw new BadCipherTextException("Unknown cipher text format");
         }
         AesStream.decrypt(in, out, deriveStreamKey(key, saltOf(header)), ArrayUtils.addAll(header, associatedData));
+    }
+
+    /**
+     * Encrypts the plain text with the current key of the key ring. The id of the key is stored with the data.
+     *
+     * @param plainText the text to encrypt, can be empty
+     * @param keys      the key ring
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public CipherText encrypt(PlainText plainText, KeyRing keys) throws BadCipherConfigurationException {
+        Validate.nonNull(plainText, MissingPlainTextException::new);
+        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
+        Validate.nonNull(keys, "keys");
+
+        String header = keyIdTextHeader(keys.currentId());
+        byte[] data = plainText.getValue().getBytes(StandardCharsets.UTF_8);
+        return new CipherText(
+                header + EncodingUtil.base64Encode(AesUtil.encrypt(data, keys.currentKey(), authenticated(header))));
+    }
+
+    /**
+     * Decrypts cipher text created by {@link #encrypt(PlainText, KeyRing)}, with the key it was encrypted with. Cipher text
+     * created by {@link #encrypt(PlainText, SecretKey)} has no key id, so there all the keys are tried.
+     *
+     * @param cipherText the encrypted data
+     * @param keys       the key ring
+     * @return the decrypted text
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key ring does not have the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public PlainText decrypt(CipherText cipherText, KeyRing keys)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        Validate.nonNull(cipherText, MissingCipherTextException::new);
+        Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
+        Validate.nonNull(keys, "keys");
+
+        String value = cipherText.getValue().strip();
+        String id = keyIdOf(value);
+        String header = id == null ? KEY_TEXT_HEADER : keyIdTextHeader(id);
+        if (value.length() == header.length()) {
+            throw new BadCipherTextException("Unknown cipher text format");
+        }
+        byte[] data = EncodingUtil.base64Decode(value.substring(header.length()));
+        return new PlainText(new String(open(data, keys, id), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Encrypts bytes with the current key of the key ring. All the data is kept in memory. The id of the key is stored with
+     * the data.
+     *
+     * @param data the data to encrypt
+     * @param keys the key ring
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public byte[] encrypt(byte[] data, KeyRing keys) throws BadCipherConfigurationException {
+        Validate.nonNull(data, "data");
+        Validate.nonNull(keys, "keys");
+
+        byte[] encrypted = AesUtil.encrypt(data, keys.currentKey(), authenticated(keyIdTextHeader(keys.currentId())));
+        return ArrayUtils.addAll(keyIdHeader(VERSION, keys.currentId()), encrypted);
+    }
+
+    /**
+     * Decrypts bytes created by {@link #encrypt(byte[], KeyRing)}, with the key they were encrypted with. Bytes created by
+     * {@link #encrypt(byte[], SecretKey)} have no key id, so there all the keys are tried.
+     *
+     * @param data the encrypted data
+     * @param keys the key ring
+     * @return the decrypted data
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key ring does not have the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public byte[] decryptToBytes(byte[] data, KeyRing keys)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        Validate.nonNull(data, "data");
+        Validate.nonNull(keys, "keys");
+
+        String id = keyIdOf(data);
+        int headerLength = id == null ? BYTES_HEADER_LENGTH : keyIdHeader(VERSION, id).length;
+        return open(Arrays.copyOfRange(data, headerLength, data.length), keys, id);
+    }
+
+    /**
+     * Encrypts a stream of any length with the current key of the key ring. Only a small part of the data is kept in
+     * memory. The id of the key is stored with the data. The streams are not closed.
+     *
+     * @param in   the data to encrypt
+     * @param out  receives the encrypted data
+     * @param keys the key ring. The value of the current key must be available, so it cannot be stored in hardware
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public void encrypt(InputStream in, OutputStream out, KeyRing keys)
+            throws IOException, BadCipherConfigurationException {
+        requireStreams(in, out);
+        Validate.nonNull(keys, "keys");
+
+        byte[] salt = AesUtil.getRandomNonce(SALT_LENGTH_BYTE);
+        byte[] header = ArrayUtils.addAll(keyIdHeader(STREAM_VERSION, keys.currentId()), salt);
+        SecretKey streamKey = deriveStreamKey(keys.currentKey(), salt);
+        out.write(header);
+        AesStream.encrypt(in, out, streamKey, ArrayUtils.addAll(header, associatedData));
+    }
+
+    /**
+     * Decrypts a stream created by {@link #encrypt(InputStream, OutputStream, KeyRing)}, with the key it was encrypted with.
+     * The streams are not closed. A stream created with a key instead of a key ring has no key id, and must be decrypted
+     * with the key.
+     *
+     * <p>The data is written as it is decrypted. What is written is always genuine, but it may be incomplete. If an
+     * exception is thrown, discard what has been written.</p>
+     *
+     * @param in   the encrypted data
+     * @param out  receives the decrypted data
+     * @param keys the key ring
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherTextException if the data is corrupt, altered or incomplete, or the key ring does not have the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public void decrypt(InputStream in, OutputStream out, KeyRing keys)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        requireStreams(in, out);
+        Validate.nonNull(keys, "keys");
+
+        byte[] start = in.readNBytes(BYTES_HEADER_LENGTH);
+        if (start.length == BYTES_HEADER_LENGTH && start[0] == STREAM_VERSION && start[1] == KEY_MARKER) {
+            throw new BadCipherTextException("The stream has no key id. Decrypt it with the key instead of a key ring");
+        }
+        int idLength = Math.max(in.read(), 0);
+        byte[] idHeader = ArrayUtils.addAll(ArrayUtils.add(start, (byte) idLength), in.readNBytes(idLength));
+        String id = readKeyId(idHeader, STREAM_VERSION);
+        byte[] salt = in.readNBytes(SALT_LENGTH_BYTE);
+        if (salt.length < SALT_LENGTH_BYTE) {
+            throw new BadCipherTextException("The cipher text is too short");
+        }
+        byte[] header = ArrayUtils.addAll(idHeader, salt);
+        AesStream.decrypt(in, out, deriveStreamKey(keys.key(id), salt), ArrayUtils.addAll(header, associatedData));
+    }
+
+    /** Returns the key id, or null if the text is encrypted with a key without id. */
+    static String keyIdOf(String cipherText) throws BadCipherTextException {
+        if (cipherText.startsWith(KEY_TEXT_HEADER)) {
+            return null;
+        }
+        int end = cipherText.indexOf('.', KEY_ID_TEXT_HEADER.length());
+        if (cipherText.startsWith(KEY_ID_TEXT_HEADER) && end > 0) {
+            String id = cipherText.substring(KEY_ID_TEXT_HEADER.length(), end);
+            if (KeyRing.isValidId(id)) {
+                return id;
+            }
+        }
+        throw new BadCipherTextException("Unknown cipher text format");
+    }
+
+    /** Returns the key id, or null if the data is encrypted with a key without id. */
+    static String keyIdOf(byte[] data) throws BadCipherTextException {
+        if (data.length >= BYTES_HEADER_LENGTH && data[0] == VERSION && data[1] == KEY_MARKER) {
+            return null;
+        }
+        return readKeyId(data, VERSION);
+    }
+
+    private static String readKeyId(byte[] data, byte version) throws BadCipherTextException {
+        int idStart = BYTES_HEADER_LENGTH + 1;
+        if (data.length > idStart && data[0] == version && data[1] == KEY_ID_MARKER) {
+            int idEnd = idStart + Byte.toUnsignedInt(data[BYTES_HEADER_LENGTH]);
+            if (data.length >= idEnd) {
+                String id = new String(data, idStart, idEnd - idStart, StandardCharsets.US_ASCII);
+                if (KeyRing.isValidId(id)) {
+                    return id;
+                }
+            }
+        }
+        throw new BadCipherTextException("Unknown cipher text format");
+    }
+
+    private static String keyIdTextHeader(String id) {
+        return KEY_ID_TEXT_HEADER + id + ".";
+    }
+
+    private static byte[] keyIdHeader(byte version, String id) {
+        byte[] encodedId = id.getBytes(StandardCharsets.US_ASCII);
+        return ByteBuffer.allocate(BYTES_HEADER_LENGTH + 1 + encodedId.length)
+                .put(version)
+                .put(KEY_ID_MARKER)
+                .put((byte) encodedId.length)
+                .put(encodedId)
+                .array();
+    }
+
+    private byte[] open(byte[] data, KeyRing keys, String id)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        if (id != null) {
+            return AesUtil.decrypt(data, keys.key(id), authenticated(keyIdTextHeader(id)));
+        }
+        BadCipherTextException failure = null;
+        for (SecretKey key : keys.allKeys()) {
+            try {
+                return AesUtil.decrypt(data, key, authenticated(KEY_TEXT_HEADER));
+            } catch (BadCipherTextException e) {
+                failure = e;
+            }
+        }
+        throw failure; // a key ring is never empty
     }
 
     private static byte[] streamHeader(byte keySize, byte[] salt) {

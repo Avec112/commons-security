@@ -126,6 +126,9 @@ A wrong key or altered data gives `BadCipherTextException`.
 |Encrypt data that my own application reads
 |`aesEncrypt()` with an AES key
 
+|Replace the key from time to time
+|`aesEncrypt()` with a `KeyRing`
+
 |Encrypt something a person unlocks with a password
 |`aesEncrypt()` with a `Password`
 
@@ -290,6 +293,35 @@ PlainText plainText = cipher.decrypt(cipherText, key);
 ----
 
 `HybridCipher` and `EciesCipher` have the same method.
+
+=== Replacing Keys
+
+With a `KeyRing`, a key can be replaced without losing access to existing data. New data is encrypted with the current key. The id of the key is stored with the data, so the right key is used for decryption.
+
+[source,java]
+.Replace a key, and encrypt existing data again
+----
+SecretKey oldKey = KeyGeneratorUtil.generateAesKey();
+CipherText stored = CryptoUtil.aesEncrypt(new PlainText("Secret text"), KeyRing.of("2026", oldKey));
+
+// Later, a new key takes over. The old one is kept for existing data
+SecretKey newKey = KeyGeneratorUtil.generateAesKey();
+KeyRing keys = KeyRing.of("2027", newKey).withOldKey("2026", oldKey);
+
+PlainText plainText = CryptoUtil.aesDecrypt(stored, keys);
+
+if (keys.needsReencryption(stored)) {
+    stored = CryptoUtil.aesEncrypt(plainText, keys); // save this instead
+}
+----
+
+When `needsReencryption()` gives `false` for all the data, the old key can be removed. Data that still needs a removed key gives `BadCipherTextException` with the id of the key.
+
+Data that was encrypted with an AES key without a key ring can also be read, as long as the key is in the key ring. This does not apply to streams, which must be decrypted with the key itself.
+
+The format is `v1.keyid.<id>.<data>`, where the data is the Base64 encoded IV and encrypted text. The id is authenticated, but not secret. It can have up to 64 letters (a-z), digits, hyphens and underscores. Never use the same id for two different keys.
+
+NOTE: The application must store the keys and their ids itself, for example with one file from `KeyStorageUtil` for each key. If a key has been stolen, encrypting the data again does not protect copies of the old data.
 
 == Asymmetric Encryption
 

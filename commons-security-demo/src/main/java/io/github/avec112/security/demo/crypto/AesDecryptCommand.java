@@ -16,7 +16,7 @@ import picocli.CommandLine.Spec;
 /** Demonstrates AES-GCM decryption from commons-security-core. */
 @Command(
         name = "aes-decrypt",
-        description = "Decrypts text or a file using AES-GCM and a password or an AES key.",
+        description = "Decrypts text or a file using AES-GCM and a password or AES keys.",
         mixinStandardHelpOptions = true)
 public class AesDecryptCommand implements Callable<Integer> {
     @Spec
@@ -63,7 +63,9 @@ public class AesDecryptCommand implements Callable<Integer> {
                 AesCipher.withDefaults().withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
             OutputFile.create(out, input.file, (source, target) -> {
-                if (secret.isKey()) {
+                if (secret.isKeyRing()) {
+                    aesCipher.decrypt(source, target, secret.loadKeyRing());
+                } else if (secret.isKey()) {
                     aesCipher.decrypt(source, target, secret.loadKey());
                 } else {
                     aesCipher.decrypt(source, target, secret.toPassword());
@@ -74,9 +76,14 @@ public class AesDecryptCommand implements Callable<Integer> {
         }
         // Alternative CryptoUtil.aesDecrypt(cipherText, password) or CryptoUtil.aesDecrypt(cipherText, key)
         CipherText cipherText = new CipherText(input.cipher);
-        PlainText plainText = secret.isKey()
-                ? aesCipher.decrypt(cipherText, secret.loadKey())
-                : aesCipher.decrypt(cipherText, secret.toPassword());
+        PlainText plainText;
+        if (secret.isKeyRing()) {
+            plainText = aesCipher.decrypt(cipherText, secret.loadKeyRing());
+        } else if (secret.isKey()) {
+            plainText = aesCipher.decrypt(cipherText, secret.loadKey());
+        } else {
+            plainText = aesCipher.decrypt(cipherText, secret.toPassword());
+        }
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

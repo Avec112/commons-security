@@ -3,6 +3,7 @@ package io.github.avec112.security.crypto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.avec112.security.crypto.aes.AesCipher;
+import io.github.avec112.security.crypto.aes.KeyRing;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
@@ -214,6 +215,19 @@ class CompatibilityTest {
 
         assertThat(withKey.toByteArray()).isEqualTo(BYTES);
         assertThat(withPassword.toByteArray()).isEqualTo(BYTES);
+    }
+
+    @Test
+    void aesWithKeyRing() throws Exception {
+        KeyRing keys = KeyRing.of("2026", aesKey());
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+
+        AesCipher.withDefaults().decrypt(new ByteArrayInputStream(bytes("aes.keyid.stream")), stream, keys);
+
+        assertThat(CryptoUtil.aesDecrypt(new CipherText(sample("aes.keyid")), keys))
+                .isEqualTo(PLAIN_TEXT);
+        assertThat(CryptoUtil.aesDecryptToBytes(bytes("aes.keyid.bytes"), keys)).isEqualTo(BYTES);
+        assertThat(stream.toByteArray()).isEqualTo(BYTES);
     }
 
     @Test

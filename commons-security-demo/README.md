@@ -89,14 +89,23 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --text "A message" --key-file aes.key --associated-data "user:42"
 ```
 
+Replace an AES key. The first `--key` encrypts, and the others are only used for what they have encrypted before:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto secret-keygen --out 2026.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-encrypt --text "A message" --key 2026=2026.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto secret-keygen --out 2027.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto aes-decrypt --cipher "<encrypted>" --key 2027=2027.key --key 2026=2026.key
+```
+
 ---
 
 ## Commands
 
 | Command                   | Description                                                            |
 |---------------------------|------------------------------------------------------------------------|
-| `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password or an AES key.    |
-| `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password or an AES key.    |
+| `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password or AES keys.      |
+| `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password or AES keys.      |
 | `crypto keygen`           | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files.    |
 | `crypto secret-keygen`    | Generates an AES or HMAC key and saves it to a file.                   |
 | `crypto hybrid-encrypt`   | Encrypts text of any size with AES and an RSA public key. Prints JSON. |

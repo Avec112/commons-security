@@ -17,7 +17,7 @@ import picocli.CommandLine.Spec;
 /** Demonstrates AES-GCM encryption from commons-security-core. */
 @Command(
         name = "aes-encrypt",
-        description = "Encrypts text or a file using AES-GCM and a password or an AES key.",
+        description = "Encrypts text or a file using AES-GCM and a password or AES keys.",
         mixinStandardHelpOptions = true)
 public class AesEncryptCommand implements Callable<Integer> {
     @Spec
@@ -70,7 +70,9 @@ public class AesEncryptCommand implements Callable<Integer> {
                 .withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
             OutputFile.create(out, input.file, (source, target) -> {
-                if (secret.isKey()) {
+                if (secret.isKeyRing()) {
+                    aesCipher.encrypt(source, target, secret.loadKeyRing());
+                } else if (secret.isKey()) {
                     aesCipher.encrypt(source, target, secret.loadKey());
                 } else {
                     aesCipher.encrypt(source, target, secret.toPassword());
@@ -81,9 +83,14 @@ public class AesEncryptCommand implements Callable<Integer> {
         }
         // Alternative CryptoUtil.aesEncrypt(plainText, password) or CryptoUtil.aesEncrypt(plainText, key)
         PlainText plainText = new PlainText(input.text);
-        CipherText cipherText = secret.isKey()
-                ? aesCipher.encrypt(plainText, secret.loadKey())
-                : aesCipher.encrypt(plainText, secret.toPassword());
+        CipherText cipherText;
+        if (secret.isKeyRing()) {
+            cipherText = aesCipher.encrypt(plainText, secret.loadKeyRing());
+        } else if (secret.isKey()) {
+            cipherText = aesCipher.encrypt(plainText, secret.loadKey());
+        } else {
+            cipherText = aesCipher.encrypt(plainText, secret.toPassword());
+        }
         spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());
         return 0;
     }

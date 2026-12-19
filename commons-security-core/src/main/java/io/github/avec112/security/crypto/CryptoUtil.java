@@ -2,6 +2,7 @@ package io.github.avec112.security.crypto;
 
 import io.github.avec112.security.VersionProvider;
 import io.github.avec112.security.crypto.aes.AesCipher;
+import io.github.avec112.security.crypto.aes.KeyRing;
 import io.github.avec112.security.crypto.digest.DigestUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
@@ -126,6 +127,61 @@ public class CryptoUtil {
     public static byte[] aesDecryptToBytes(byte[] data, SecretKey key)
             throws BadCipherConfigurationException, BadCipherTextException {
         return AesCipher.withDefaults().decryptToBytes(data, key);
+    }
+
+    /**
+     * Encrypts the provided plaintext using AES encryption with the current key of the key ring. Use a key ring instead of
+     * a single key to be able to replace the key later.
+     *
+     * @param plainText the plaintext to encrypt
+     * @param keys the key ring
+     * @return the encrypted ciphertext, which includes the id of the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public static CipherText aesEncrypt(PlainText plainText, KeyRing keys) throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().encrypt(plainText, keys);
+    }
+
+    /**
+     * Decrypts the provided ciphertext with the key in the key ring that it was encrypted with. Also decrypts ciphertext
+     * from {@link #aesEncrypt(PlainText, SecretKey)}, if the key ring has the key.
+     *
+     * @param cipherText the ciphertext to be decrypted
+     * @param keys the key ring
+     * @return the decrypted plaintext
+     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key ring does not have the key
+     */
+    public static PlainText aesDecrypt(CipherText cipherText, KeyRing keys)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().decrypt(cipherText, keys);
+    }
+
+    /**
+     * Encrypts bytes using AES encryption with the current key of the key ring. All the data is kept in memory.
+     *
+     * @param data the data to encrypt, can be empty
+     * @param keys the key ring
+     * @return the encrypted data, which includes the id of the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     */
+    public static byte[] aesEncrypt(byte[] data, KeyRing keys) throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().encrypt(data, keys);
+    }
+
+    /**
+     * Decrypts bytes with the key in the key ring that they were encrypted with. Also decrypts bytes from
+     * {@link #aesEncrypt(byte[], SecretKey)}, if the key ring has the key.
+     *
+     * @param data the encrypted data
+     * @param keys the key ring
+     * @return the decrypted data
+     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key ring does not have the key
+     */
+    public static byte[] aesDecryptToBytes(byte[] data, KeyRing keys)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().decryptToBytes(data, keys);
     }
 
     // ========== Asymmetric Encryption Methods ==========
