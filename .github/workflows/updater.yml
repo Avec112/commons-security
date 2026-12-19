@@ -6,6 +6,10 @@ on:
     # Automatically run on every Sunday
     - cron:  '0 0 * * 0'
 
+# The updater uses its own token
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
