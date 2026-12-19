@@ -39,7 +39,7 @@ public class ShamirCombineCommand implements Callable<Integer> {
             spec.commandLine().getOut().println("Secret written to: " + out);
             return 0;
         }
-        // Alternative CryptoUtil.getShamirSecret(shares);
+        // Alternative CryptoUtil.combineShares(shares);
         Secret secret = Shamir.getSecret(parts);
         spec.commandLine().getOut().println("Secret: " + secret.getValue());
         return 0;

@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
+import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.KeyPair;
@@ -23,13 +24,13 @@ class ErrorHandlingTest {
         KeyPair rsa = KeyGeneratorUtil.generateRsaKeyPair(); // must not declare a broader exception
         KeyPair ec = KeyGeneratorUtil.generateEcKeyPair();
 
-        assertThatThrownBy(() -> CryptoUtil.signEcdsa("data", rsa.getPrivate()))
+        assertThatThrownBy(() -> SignatureUtil.signEcdsa("data", rsa.getPrivate()))
                 .isInstanceOf(InvalidKeyException.class);
-        assertThatThrownBy(() -> CryptoUtil.verifyEcdsa(new byte[64], "data", rsa.getPublic()))
+        assertThatThrownBy(() -> SignatureUtil.verifyEcdsa(new byte[64], "data", rsa.getPublic()))
                 .isInstanceOf(InvalidKeyException.class);
-        assertThatThrownBy(() -> CryptoUtil.signEd25519("data", ec.getPrivate()))
+        assertThatThrownBy(() -> SignatureUtil.signEd25519("data", ec.getPrivate()))
                 .isInstanceOf(InvalidKeyException.class);
-        assertThatThrownBy(() -> CryptoUtil.verifyEd25519(new byte[64], "data", ec.getPublic()))
+        assertThatThrownBy(() -> SignatureUtil.verifyEd25519(new byte[64], "data", ec.getPublic()))
                 .isInstanceOf(InvalidKeyException.class);
     }
 

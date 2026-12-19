@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
+import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.security.InvalidKeyException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -48,7 +49,7 @@ class WeakKeyTest extends BouncyCastleProviderInitializer {
         generator.initialize(new ECGenParameterSpec("secp192r1"));
         KeyPair weak = generator.generateKeyPair();
 
-        assertThatThrownBy(() -> CryptoUtil.signEcdsa("data", weak.getPrivate()))
+        assertThatThrownBy(() -> SignatureUtil.signEcdsa("data", weak.getPrivate()))
                 .isInstanceOf(InvalidKeyException.class)
                 .hasMessageContaining("at least 256 bits");
     }

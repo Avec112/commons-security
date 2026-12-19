@@ -13,9 +13,9 @@ class ShamirBytesTest {
     void recreatesBytesThatAreNotText() {
         byte[] secret = {0, -1, -128, 127, (byte) 0xC3, 0};
 
-        Shares shares = CryptoUtil.getShamirShares(secret, 5, 3);
+        Shares shares = CryptoUtil.splitSecret(secret, 5, 3);
 
-        assertThat(CryptoUtil.getShamirSecretAsBytes(shares.get(4), shares.get(0), shares.get(2)))
+        assertThat(CryptoUtil.combineSharesToBytes(shares.get(4), shares.get(0), shares.get(2)))
                 .isEqualTo(secret);
     }
 

@@ -37,12 +37,25 @@ public class RandomUtil {
     }
 
     /**
-     * A randomized byte array (See randomBytes(..)) that is hex encoded
-     * @param size SecureRandom byte size
-     * @return hex encoded random bytes
+     * Random bytes, hex encoded. The text has two characters for each byte.
+     *
+     * @param numberOfBytes the number of random bytes
+     * @return the hex encoded bytes
      */
+    public static String randomHex(int numberOfBytes) {
+        return EncodingUtil.hexEncode(randomBytes(numberOfBytes));
+    }
+
+    /**
+     * Random bytes, hex encoded.
+     *
+     * @param size the number of random bytes, which is half the length of the text
+     * @return the hex encoded bytes
+     * @deprecated renamed to {@link #randomHex(int)}
+     */
+    @Deprecated(since = "0.10.0")
     public static String randomString(int size) {
-        return EncodingUtil.hexEncode(randomBytes(size));
+        return randomHex(size);
     }
 
     /**

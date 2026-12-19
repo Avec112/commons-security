@@ -21,7 +21,7 @@ class SignatureByKeyTest {
 
         assertThat(SignatureUtil.verifyRsa(CryptoUtil.sign(DATA, keys.getPrivate()), DATA, keys.getPublic()))
                 .isTrue();
-        assertThat(CryptoUtil.verify(CryptoUtil.signRsa(DATA, keys.getPrivate()), DATA, keys.getPublic()))
+        assertThat(CryptoUtil.verify(SignatureUtil.signRsa(DATA, keys.getPrivate()), DATA, keys.getPublic()))
                 .isTrue();
     }
 
@@ -68,8 +68,9 @@ class SignatureByKeyTest {
     void explicitRsaRejectsOtherKeys() throws Exception {
         KeyPair keys = KeyGeneratorUtil.generateEd25519KeyPair();
 
-        assertThatThrownBy(() -> CryptoUtil.signRsa(DATA, keys.getPrivate())).isInstanceOf(InvalidKeyException.class);
-        assertThatThrownBy(() -> CryptoUtil.verifyRsa(new byte[256], DATA, keys.getPublic()))
+        assertThatThrownBy(() -> SignatureUtil.signRsa(DATA, keys.getPrivate()))
+                .isInstanceOf(InvalidKeyException.class);
+        assertThatThrownBy(() -> SignatureUtil.verifyRsa(new byte[256], DATA, keys.getPublic()))
                 .isInstanceOf(InvalidKeyException.class);
     }
 }

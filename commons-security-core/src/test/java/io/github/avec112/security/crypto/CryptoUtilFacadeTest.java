@@ -44,7 +44,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  *         variants and validates bidirectional interoperability between
  *         {@link CryptoUtil} and {@link RsaCipher}.</li>
  *     <li><b>Shamir's Secret Sharing</b> – Verifies share generation and
- *         reconstruction via {@link CryptoUtil#getShamirShares} and {@link CryptoUtil#getShamirSecret}.</li>
+ *         reconstruction via {@link CryptoUtil#splitSecret} and {@link CryptoUtil#combineShares}.</li>
  *     <li><b>Error handling</b> – Confirms that invalid inputs (such as corrupted shares)
  *         correctly propagate exceptions instead of producing undefined results.</li>
  * </ul>
@@ -155,18 +155,18 @@ class CryptoUtilFacadeTest {
     }
 
     @Test
-    void getShamirShares() {
+    void splitSecretAndCombineShares() {
         final Secret secretExpected = new Secret("Shamirs Secret Shared");
-        final Shares shares = CryptoUtil.getShamirShares(secretExpected, 5, 3);
-        final Secret secret = CryptoUtil.getShamirSecret(shares.get(1), shares.get(3), shares.get(2));
+        final Shares shares = CryptoUtil.splitSecret(secretExpected, 5, 3);
+        final Secret secret = CryptoUtil.combineShares(shares.get(1), shares.get(3), shares.get(2));
 
         assertEquals(secretExpected, secret);
     }
 
     @Test
-    void getShamirSecret_withInvalidShare_shouldThrow() {
+    void combineShares_withInvalidShare_shouldThrow() {
         final Secret secretExpected = new Secret("Top secret data");
-        final Shares shares = CryptoUtil.getShamirShares(secretExpected, 5, 3);
+        final Shares shares = CryptoUtil.splitSecret(secretExpected, 5, 3);
 
         // Use two valid shares and one deliberately corrupted share
         final Share valid1 = shares.get(0);
@@ -177,7 +177,7 @@ class CryptoUtilFacadeTest {
 
         Exception ex = Assertions.assertThrows(
                 RuntimeException.class, // or your custom type if you have one
-                () -> CryptoUtil.getShamirSecret(valid1, valid2, invalid),
+                () -> CryptoUtil.combineShares(valid1, valid2, invalid),
                 "Expected an exception when one of the shares is invalid");
 
         // Optional: verify cause chain for debug clarity
@@ -290,64 +290,6 @@ class CryptoUtilFacadeTest {
         assertThat(CryptoUtil.verify(signatureFromDirect, data, keyPair.getPublic()))
                 .isTrue();
         assertThat(SignatureUtil.verify(signatureFromUtils, data, keyPair.getPublic()))
-                .isTrue();
-    }
-
-    // ========== Ed25519 Signature Tests ==========
-
-    @Test
-    void signAndVerifyEd25519() throws Exception {
-        final String data = "Ed25519 facade test";
-        final KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
-
-        final byte[] signature = CryptoUtil.signEd25519(data, keyPair.getPrivate());
-        final boolean isValid = CryptoUtil.verifyEd25519(signature, data, keyPair.getPublic());
-
-        assertThat(isValid).isTrue();
-    }
-
-    @Test
-    void compareEd25519WithSignatureUtils() throws Exception {
-        final String data = "Ed25519 interoperability test";
-        final KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
-
-        // Sign with both CryptoUtil and SignatureUtil
-        final byte[] signatureFromUtils = CryptoUtil.signEd25519(data, keyPair.getPrivate());
-        final byte[] signatureFromDirect = SignatureUtil.signEd25519(data, keyPair.getPrivate());
-
-        // Cross-verification should work
-        assertThat(CryptoUtil.verifyEd25519(signatureFromDirect, data, keyPair.getPublic()))
-                .isTrue();
-        assertThat(SignatureUtil.verifyEd25519(signatureFromUtils, data, keyPair.getPublic()))
-                .isTrue();
-    }
-
-    // ========== ECDSA Signature Tests ==========
-
-    @Test
-    void signAndVerifyEcdsa() throws Exception {
-        final String data = "ECDSA facade test";
-        final KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-
-        final byte[] signature = CryptoUtil.signEcdsa(data, keyPair.getPrivate());
-        final boolean isValid = CryptoUtil.verifyEcdsa(signature, data, keyPair.getPublic());
-
-        assertThat(isValid).isTrue();
-    }
-
-    @Test
-    void compareEcdsaWithSignatureUtils() throws Exception {
-        final String data = "ECDSA interoperability test";
-        final KeyPair keyPair = KeyGeneratorUtil.generateSecp384r1KeyPair();
-
-        // Sign with both CryptoUtil and SignatureUtil
-        final byte[] signatureFromUtils = CryptoUtil.signEcdsa(data, keyPair.getPrivate());
-        final byte[] signatureFromDirect = SignatureUtil.signEcdsa(data, keyPair.getPrivate());
-
-        // Cross-verification should work
-        assertThat(CryptoUtil.verifyEcdsa(signatureFromDirect, data, keyPair.getPublic()))
-                .isTrue();
-        assertThat(SignatureUtil.verifyEcdsa(signatureFromUtils, data, keyPair.getPublic()))
                 .isTrue();
     }
 

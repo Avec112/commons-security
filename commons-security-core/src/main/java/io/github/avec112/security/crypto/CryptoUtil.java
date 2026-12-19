@@ -199,12 +199,12 @@ public class CryptoUtil {
      * Splits a secret into multiple shares using Shamir's Secret Sharing scheme.
      *
      * @param secret the secret to be divided into shares
-     * @param keysTotal the total number of shares to generate
-     * @param keysMinimum the minimum number of shares required to reconstruct the secret
+     * @param totalShares the total number of shares to generate
+     * @param threshold the minimum number of shares required to reconstruct the secret
      * @return a {@code Shares} object containing the generated shares
      */
-    public static Shares getShamirShares(Secret secret, int keysTotal, int keysMinimum) {
-        return Shamir.getShares(secret, keysTotal, keysMinimum);
+    public static Shares splitSecret(Secret secret, int totalShares, int threshold) {
+        return Shamir.getShares(secret, totalShares, threshold);
     }
 
     /**
@@ -213,7 +213,7 @@ public class CryptoUtil {
      * @param shares the shares to be combined to reconstruct the secret
      * @return the reconstructed secret
      */
-    public static Secret getShamirSecret(Share... shares) {
+    public static Secret combineShares(Share... shares) {
         return Shamir.getSecret(shares);
     }
 
@@ -221,12 +221,12 @@ public class CryptoUtil {
      * Splits a secret that is not text, such as a key, into multiple shares.
      *
      * @param secret the secret to be divided into shares
-     * @param keysTotal the total number of shares to generate
-     * @param keysMinimum the minimum number of shares required to reconstruct the secret
+     * @param totalShares the total number of shares to generate
+     * @param threshold the minimum number of shares required to reconstruct the secret
      * @return a {@code Shares} object containing the generated shares
      */
-    public static Shares getShamirShares(byte[] secret, int keysTotal, int keysMinimum) {
-        return Shamir.getShares(secret, keysTotal, keysMinimum);
+    public static Shares splitSecret(byte[] secret, int totalShares, int threshold) {
+        return Shamir.getShares(secret, totalShares, threshold);
     }
 
     /**
@@ -235,8 +235,34 @@ public class CryptoUtil {
      * @param shares the shares to be combined to reconstruct the secret
      * @return the reconstructed secret
      */
-    public static byte[] getShamirSecretAsBytes(Share... shares) {
+    public static byte[] combineSharesToBytes(Share... shares) {
         return Shamir.getSecretAsBytes(shares);
+    }
+
+    /**
+     * Splits a secret into multiple shares.
+     *
+     * @param secret the secret to be divided into shares
+     * @param totalShares the total number of shares to generate
+     * @param threshold the minimum number of shares required to reconstruct the secret
+     * @return a {@code Shares} object containing the generated shares
+     * @deprecated renamed to {@link #splitSecret(Secret, int, int)}
+     */
+    @Deprecated(since = "0.10.0")
+    public static Shares getShamirShares(Secret secret, int totalShares, int threshold) {
+        return splitSecret(secret, totalShares, threshold);
+    }
+
+    /**
+     * Reconstructs a secret from the provided shares.
+     *
+     * @param shares the shares to be combined to reconstruct the secret
+     * @return the reconstructed secret
+     * @deprecated renamed to {@link #combineShares(Share...)}
+     */
+    @Deprecated(since = "0.10.0")
+    public static Secret getShamirSecret(Share... shares) {
+        return combineShares(shares);
     }
 
     // ========== Digest Methods ==========
@@ -425,34 +451,6 @@ public class CryptoUtil {
         return SignatureUtil.verify(signature, data, publicKey);
     }
 
-    // RSA Signatures
-
-    /**
-     * Signs the given data using RSASSA-PSS with the provided private key.
-     *
-     * @param data       the data to sign
-     * @param privateKey the RSA private key to use for signing
-     * @return the signature as a byte array
-     * @throws GeneralSecurityException if an error occurs during signing
-     */
-    public static byte[] signRsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        return SignatureUtil.signRsa(data, privateKey);
-    }
-
-    /**
-     * Verifies a signature for the given data using RSASSA-PSS with the provided public key.
-     *
-     * @param signature the signature to verify
-     * @param data      the original data
-     * @param publicKey the RSA public key to use for verification
-     * @return true if the signature is valid, false otherwise
-     * @throws GeneralSecurityException if an error occurs during verification
-     */
-    public static boolean verifyRsa(byte[] signature, String data, PublicKey publicKey)
-            throws GeneralSecurityException {
-        return SignatureUtil.verifyRsa(signature, data, publicKey);
-    }
-
     // Ed25519 Signatures (ECC-based, modern and fast)
 
     /**
@@ -463,7 +461,10 @@ public class CryptoUtil {
      * @param privateKey the Ed25519 private key to use for signing
      * @return the signature as a byte array (64 bytes)
      * @throws GeneralSecurityException if an error occurs during signing
+     * @deprecated use {@link #sign(String, PrivateKey)}, or {@link SignatureUtil#signEd25519(String, PrivateKey)} to only accept
+     *     Ed25519 keys
      */
+    @Deprecated(since = "0.10.0")
     public static byte[] signEd25519(String data, PrivateKey privateKey) throws GeneralSecurityException {
         return SignatureUtil.signEd25519(data, privateKey);
     }
@@ -476,7 +477,10 @@ public class CryptoUtil {
      * @param publicKey the Ed25519 public key to use for verification
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if an error occurs during verification
+     * @deprecated use {@link #verify(byte[], String, PublicKey)}, or {@link SignatureUtil#verifyEd25519(byte[], String, PublicKey)} to only accept
+     *     Ed25519 keys
      */
+    @Deprecated(since = "0.10.0")
     public static boolean verifyEd25519(byte[] signature, String data, PublicKey publicKey)
             throws GeneralSecurityException {
         return SignatureUtil.verifyEd25519(signature, data, publicKey);
@@ -492,7 +496,10 @@ public class CryptoUtil {
      * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
      * @return the signature as a byte array
      * @throws GeneralSecurityException if an error occurs during signing
+     * @deprecated use {@link #sign(String, PrivateKey)}, or {@link SignatureUtil#signEcdsa(String, PrivateKey)} to only accept
+     *     ECDSA keys
      */
+    @Deprecated(since = "0.10.0")
     public static byte[] signEcdsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
         return SignatureUtil.signEcdsa(data, privateKey);
     }
@@ -505,7 +512,10 @@ public class CryptoUtil {
      * @param publicKey the ECDSA public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if an error occurs during verification
+     * @deprecated use {@link #verify(byte[], String, PublicKey)}, or {@link SignatureUtil#verifyEcdsa(byte[], String, PublicKey)} to only accept
+     *     ECDSA keys
      */
+    @Deprecated(since = "0.10.0")
     public static boolean verifyEcdsa(byte[] signature, String data, PublicKey publicKey)
             throws GeneralSecurityException {
         return SignatureUtil.verifyEcdsa(signature, data, publicKey);

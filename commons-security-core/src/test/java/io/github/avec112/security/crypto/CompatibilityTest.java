@@ -10,6 +10,7 @@ import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.shamir.Share;
+import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -85,20 +86,20 @@ class CompatibilityTest {
     @ParameterizedTest
     @ValueSource(strings = {"secp256r1", "secp384r1", "secp521r1"})
     void ecdsaSignature(String curve) throws Exception {
-        assertThat(CryptoUtil.verifyEcdsa(signature(curve), TEXT, publicKey(curve, KeyAlgorithm.EC)))
+        assertThat(SignatureUtil.verifyEcdsa(signature(curve), TEXT, publicKey(curve, KeyAlgorithm.EC)))
                 .isTrue();
     }
 
     @Test
     void ed25519Signature() throws Exception {
-        assertThat(CryptoUtil.verifyEd25519(signature("ed25519"), TEXT, publicKey("ed25519", KeyAlgorithm.ED25519)))
+        assertThat(SignatureUtil.verifyEd25519(signature("ed25519"), TEXT, publicKey("ed25519", KeyAlgorithm.ED25519)))
                 .isTrue();
     }
 
     /** The only sample that uses the Ed25519 private key file. Ed25519 signatures are deterministic. */
     @Test
     void ed25519PrivateKeyFile() throws Exception {
-        assertThat(CryptoUtil.signEd25519(TEXT, privateKey("ed25519", KeyAlgorithm.ED25519)))
+        assertThat(SignatureUtil.signEd25519(TEXT, privateKey("ed25519", KeyAlgorithm.ED25519)))
                 .isEqualTo(signature("ed25519"));
     }
 
@@ -125,7 +126,7 @@ class CompatibilityTest {
 
     @Test
     void shamirShares() {
-        assertThat(CryptoUtil.getShamirSecret(
+        assertThat(CryptoUtil.combineShares(
                                 new Share(sample("shamir.v1.1")),
                                 new Share(sample("shamir.v1.3")),
                                 new Share(sample("shamir.v1.5")))

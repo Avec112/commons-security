@@ -90,6 +90,16 @@ NOTE: This documentation describes version `{project-version}`, and many example
 The formats for AES, RSA, hybrid, ECIES and Shamir shares are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
+[NOTE]
+.Deprecated methods
+====
+These methods from `0.9.0` still work, but will be removed in a later version:
+
+* `CryptoUtil.getShamirShares()` and `getShamirSecret()` are renamed to `splitSecret()` and `combineShares()`.
+* `CryptoUtil.signEd25519()`, `verifyEd25519()`, `signEcdsa()` and `verifyEcdsa()` are replaced by `sign()` and `verify()`. Use `SignatureUtil` to only accept one algorithm.
+* `RandomUtil.randomString()` is renamed to `randomHex()`.
+====
+
 == Quick Start
 
 Encrypt a text with a key, store it, and read it back:
@@ -138,7 +148,7 @@ A wrong key or altered data gives `BadCipherTextException`.
 |`digest()`
 
 |Require several people to unlock a secret
-|`getShamirShares()`
+|`splitSecret()` and `combineShares()`
 |===
 
 If you are unsure, start with an AES key.
@@ -532,7 +542,7 @@ This library supports multiple signature algorithms:
 
 === Signing with Any Key
 
-`sign()` and `verify()` use the algorithm that belongs to the key. Use these unless only one algorithm should be accepted. The methods in the sections below reject other keys with `InvalidKeyException`.
+`sign()` and `verify()` use the algorithm that belongs to the key. Use these unless only one algorithm should be accepted. The methods of `SignatureUtil` in the sections below reject other keys with `InvalidKeyException`.
 
 [source,java]
 .Using `CryptoUtil` (recommended for simple use cases)
@@ -548,15 +558,15 @@ boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
 Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern and recommended RSA signature scheme replacing legacy `SHA256withRSA`.
 
 [source,java]
-.Using `CryptoUtil` (recommended for simple use cases)
+.RSA signatures using `SignatureUtil`
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
 
 // Sign data
-byte[] signature = CryptoUtil.signRsa("My data", keyPair.getPrivate());
+byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
 
 // Verify signature
-boolean verified = CryptoUtil.verifyRsa(signature, "My data", keyPair.getPublic());
+boolean verified = SignatureUtil.verifyRsa(signature, "My data", keyPair.getPublic());
 ----
 
 TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the traditional PKCS#1 v1.5 (`SHA256withRSA`).
@@ -572,15 +582,15 @@ Ed25519 is a modern signature algorithm providing:
 * **Small keys** - 32-byte public keys, 32-byte private keys
 
 [source,java]
-.Ed25519 signatures using `CryptoUtil`
+.Ed25519 signatures using `SignatureUtil`
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
 
 // Sign data
-byte[] signature = CryptoUtil.signEd25519("My data", keyPair.getPrivate());
+byte[] signature = SignatureUtil.signEd25519("My data", keyPair.getPrivate());
 
 // Verify signature
-boolean verified = CryptoUtil.verifyEd25519(signature, "My data", keyPair.getPublic());
+boolean verified = SignatureUtil.verifyEd25519(signature, "My data", keyPair.getPublic());
 ----
 
 TIP: Ed25519 is used in modern protocols like SSH, Signal, and TLS 1.3.
@@ -590,15 +600,15 @@ TIP: Ed25519 is used in modern protocols like SSH, Signal, and TLS 1.3.
 ECDSA provides standards-compliant ECC signatures.
 
 [source,java]
-.ECDSA signatures using `CryptoUtil`
+.ECDSA signatures using `SignatureUtil`
 ----
 KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
 // Sign data (hash algorithm auto-selected based on curve)
-byte[] signature = CryptoUtil.signEcdsa("My data", keyPair.getPrivate());
+byte[] signature = SignatureUtil.signEcdsa("My data", keyPair.getPrivate());
 
 // Verify signature
-boolean verified = CryptoUtil.verifyEcdsa(signature, "My data", keyPair.getPublic());
+boolean verified = SignatureUtil.verifyEcdsa(signature, "My data", keyPair.getPublic());
 ----
 
 The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
@@ -830,28 +840,28 @@ The secret is split with __BouncyCastle__, byte by byte over the field GF(2^8^),
 .Shamir's Secret Sharing using `CryptoUtil`
 ----
 int totalShares = 5;
-int minShares = 2; // threshold
+int threshold = 2;
 Secret secret = new Secret("Secret text");
 
 // Split the secret into 5 shares
-Shares shares = CryptoUtil.getShamirShares(secret, totalShares, minShares);
+Shares shares = CryptoUtil.splitSecret(secret, totalShares, threshold);
 Share bob = shares.get(0);
 Share alice = shares.get(1);
 
-// Reconstruct the secret using any combination of at least `minShares` shares
-Secret reconstructed = CryptoUtil.getShamirSecret(bob, alice);
+// Reconstruct the secret using any combination of at least `threshold` shares
+Secret reconstructed = CryptoUtil.combineShares(bob, alice);
 ----
 NOTE: The API validates invalid configurations such as `threshold < 2` or `threshold > totalShares`.
 
-A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `getShamirSecret()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
+A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `combineShares()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
 
 [source,java]
 .Split a key or another secret that is not text
 ----
 SecretKey key = KeyGeneratorUtil.generateAesKey();
 
-Shares shares = CryptoUtil.getShamirShares(key.getEncoded(), 5, 2);
-byte[] reconstructed = CryptoUtil.getShamirSecretAsBytes(shares.get(0), shares.get(1));
+Shares shares = CryptoUtil.splitSecret(key.getEncoded(), 5, 2);
+byte[] reconstructed = CryptoUtil.combineSharesToBytes(shares.get(0), shares.get(1));
 ----
 
 === Example: A Bank Vault
@@ -899,7 +909,7 @@ NOTE: Other public classes, such as `AesUtil`, `RsaUtil` and `Validate`, are int
 byte[] bytes = RandomUtil.randomBytes(32);
 
 // 32 random bytes, hex encoded (64 characters)
-String token = RandomUtil.randomString(32);
+String token = RandomUtil.randomHex(32);
 ----
 
 [source,java]
