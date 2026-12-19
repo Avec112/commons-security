@@ -14,6 +14,7 @@ import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.mac.HmacUtil;
 import io.github.avec112.security.crypto.password.PasswordEncoderUtil;
+import io.github.avec112.security.crypto.pq.PostQuantumCipher;
 import io.github.avec112.security.crypto.rsa.RsaCipher;
 import io.github.avec112.security.crypto.shamir.Secret;
 import io.github.avec112.security.crypto.shamir.Shamir;
@@ -31,7 +32,7 @@ import javax.crypto.SecretKey;
  * Utility class providing cryptographic functions such as encryption, decryption, hashing, signature
  * generation/verification, and secret sharing mechanisms. This class covers a wide range of cryptographic
  * operations, including AES encryption, RSA encryption, ECC signatures (Ed25519, ECDSA), ECIES encryption,
- * Shamir's Secret Sharing, message digests, and hybrid encryption.
+ * post-quantum encryption and signatures, Shamir's Secret Sharing, message digests, and hybrid encryption.
  */
 public class CryptoUtil {
 
@@ -249,6 +250,36 @@ public class CryptoUtil {
         return EciesCipher.withDefaults().decrypt(cipherText, privateKey);
     }
 
+    // Post-quantum encryption
+
+    /**
+     * Encrypts plain text so that it is also protected against quantum computers. A key is agreed with X-Wing, which
+     * combines ML-KEM-768 and X25519, and the data is encrypted with AES-256-GCM.
+     *
+     * @param plainText the plain text to encrypt, can be empty
+     * @param publicKey the recipient's public key, see {@link KeyGeneratorUtil#generatePostQuantumEncryptionKeyPair()}
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     */
+    public static CipherText postQuantumEncrypt(PlainText plainText, PublicKey publicKey)
+            throws BadCipherConfigurationException {
+        return PostQuantumCipher.withDefaults().encrypt(plainText, publicKey);
+    }
+
+    /**
+     * Decrypts cipher text from {@link #postQuantumEncrypt(PlainText, PublicKey)}.
+     *
+     * @param cipherText the encrypted data
+     * @param privateKey the recipient's private key
+     * @return the decrypted plain text
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or the key is wrong
+     */
+    public static PlainText postQuantumDecrypt(CipherText cipherText, PrivateKey privateKey)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return PostQuantumCipher.withDefaults().decrypt(cipherText, privateKey);
+    }
+
     // ========== Shamir's Secret Sharing Methods ==========
 
     /**
@@ -458,7 +489,8 @@ public class CryptoUtil {
     // Algorithm chosen from the key
 
     /**
-     * Signs the given data with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     * Signs the given data with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
+     * post-quantum.
      *
      * @param data       the data to sign
      * @param privateKey the private key to use for signing
@@ -470,7 +502,8 @@ public class CryptoUtil {
     }
 
     /**
-     * Signs the given bytes with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     * Signs the given bytes with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
+     * post-quantum.
      *
      * @param data       the data to sign, can be empty
      * @param privateKey the private key to use for signing
@@ -482,7 +515,8 @@ public class CryptoUtil {
     }
 
     /**
-     * Verifies a signature for the given data with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     * Verifies a signature for the given data with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
+     * post-quantum.
      *
      * @param signature the signature to verify
      * @param data      the original data
@@ -495,7 +529,8 @@ public class CryptoUtil {
     }
 
     /**
-     * Verifies a signature for the given bytes with the algorithm of the key: RSASSA-PSS, ECDSA or Ed25519.
+     * Verifies a signature for the given bytes with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
+     * post-quantum.
      *
      * @param signature the signature to verify
      * @param data      the original data

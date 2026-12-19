@@ -11,20 +11,30 @@ record TestKeys(String privateKey, String publicKey) {
     static final String PASSWORD = "key password";
 
     static TestKeys generate(Path directory, String algorithm) {
-        String privateKey = directory.resolve(algorithm + ".pem").toString();
-        String publicKey = directory.resolve(algorithm + ".pub.pem").toString();
-        CliResult result = CliResult.run(
+        CliResult result = keygen(directory, algorithm);
+        assertThat(result.exitCode()).as(result.err()).isZero();
+        return new TestKeys(privateKey(directory, algorithm), publicKey(directory, algorithm));
+    }
+
+    static CliResult keygen(Path directory, String algorithm) {
+        return CliResult.run(
                 "crypto",
                 "keygen",
                 "--algorithm",
                 algorithm,
                 "--private-key",
-                privateKey,
+                privateKey(directory, algorithm),
                 "--public-key",
-                publicKey,
+                publicKey(directory, algorithm),
                 "--password",
                 PASSWORD);
-        assertThat(result.exitCode()).as(result.err()).isZero();
-        return new TestKeys(privateKey, publicKey);
+    }
+
+    private static String privateKey(Path directory, String algorithm) {
+        return directory.resolve(algorithm + ".pem").toString();
+    }
+
+    private static String publicKey(Path directory, String algorithm) {
+        return directory.resolve(algorithm + ".pub.pem").toString();
     }
 }

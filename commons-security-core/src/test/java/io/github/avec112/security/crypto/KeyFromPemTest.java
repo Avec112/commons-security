@@ -98,6 +98,8 @@ class KeyFromPemTest {
             case RSA -> KeyGeneratorUtil.generateRsaKeyPair2048();
             case EC -> KeyGeneratorUtil.generateEcKeyPair();
             case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
+            case X_WING -> KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+            case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
         };
     }
 }

@@ -26,6 +26,7 @@ import org.apache.commons.lang3.Validate;
  *   <li><b>RSASSA-PSS</b> - Modern RSA signature scheme with probabilistic padding</li>
  *   <li><b>Ed25519</b> - Modern ECC signature (fastest, deterministic, 64-byte signatures)</li>
  *   <li><b>ECDSA</b> - Standards-compliant ECC signature (probabilistic)</li>
+ *   <li><b>ML-DSA-65 with Ed25519</b> - Post-quantum signature (RFC 10073, 3373-byte signatures)</li>
  * </ul>
  *
  * <p><b>Example usage:</b></p>
@@ -43,6 +44,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     private static final String RSA_ALGORITHM = "RSASSA-PSS";
     private static final String ED25519_ALGORITHM = "Ed25519";
+    private static final String POST_QUANTUM_ALGORITHM = KeyAlgorithm.ML_DSA_65_ED25519.getAlgorithmName();
 
     // Recommended parameters for SHA-256 PSS
     private static final PSSParameterSpec PSS_SHA256_PARAMS = new PSSParameterSpec(
@@ -58,7 +60,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     // ========== Algorithm chosen from the key ==========
 
     /**
-     * Signs the given text with the algorithm of the key: RSASSA-PSS for RSA, ECDSA for EC and Ed25519 for Ed25519.
+     * Signs the given text with the algorithm of the key: RSASSA-PSS for RSA, ECDSA for EC, Ed25519 for Ed25519,
+     * and ML-DSA-65 with Ed25519 for post-quantum keys.
      *
      * @param data       the string to sign
      * @param privateKey the private key
@@ -73,8 +76,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Signs the given byte array with the algorithm of the key: RSASSA-PSS for RSA, ECDSA for EC and Ed25519 for
-     * Ed25519.
+     * Signs the given byte array with the algorithm of the key: RSASSA-PSS for RSA, ECDSA for EC, Ed25519 for
+     * Ed25519, and ML-DSA-65 with Ed25519 for post-quantum keys.
      *
      * @param data       the data to sign
      * @param privateKey the private key
@@ -88,6 +91,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
             case RSA -> signRsa(data, privateKey);
             case EC -> signEcdsa(data, privateKey);
             case ED25519 -> signEd25519(data, privateKey);
+            case ML_DSA_65_ED25519 -> signPostQuantum(data, privateKey);
+            case X_WING -> throw notForSignatures(privateKey);
         };
     }
 
@@ -127,6 +132,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
             case RSA -> verifyRsa(signatureBytes, data, publicKey);
             case EC -> verifyEcdsa(signatureBytes, data, publicKey);
             case ED25519 -> verifyEd25519(signatureBytes, data, publicKey);
+            case ML_DSA_65_ED25519 -> verifyPostQuantum(signatureBytes, data, publicKey);
+            case X_WING -> throw notForSignatures(publicKey);
         };
     }
 
@@ -340,6 +347,74 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         return verifyWith(Signature.getInstance(determineEcdsaAlgorithm(publicKey)), signatureBytes, data, publicKey);
     }
 
+    // ========== Post-Quantum Signatures (ML-DSA-65 with Ed25519) ==========
+
+    /**
+     * Signs the given text using ML-DSA-65 combined with Ed25519 (RFC 10073). Both have to be broken to forge a
+     * signature, so it also protects against quantum computers.
+     *
+     * @param data       the string to sign
+     * @param privateKey the post-quantum signing key
+     * @return the signature bytes (3373 bytes)
+     * @throws GeneralSecurityException if signing fails
+     * @throws IllegalArgumentException if data is blank
+     */
+    public static byte[] signPostQuantum(String data, PrivateKey privateKey) throws GeneralSecurityException {
+        Validate.notBlank(data, "data cannot be blank");
+
+        return signPostQuantum(data.getBytes(StandardCharsets.UTF_8), privateKey);
+    }
+
+    /**
+     * Signs the given byte array using ML-DSA-65 combined with Ed25519 (RFC 10073).
+     *
+     * @param data       the data to sign
+     * @param privateKey the post-quantum signing key
+     * @return the signature bytes (3373 bytes)
+     * @throws GeneralSecurityException if signing fails
+     */
+    public static byte[] signPostQuantum(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
+        Objects.requireNonNull(data, "data cannot be null");
+        Objects.requireNonNull(privateKey, "privateKey cannot be null");
+
+        return signWith(Signature.getInstance(POST_QUANTUM_ALGORITHM), data, privateKey);
+    }
+
+    /**
+     * Verifies a post-quantum signature for the given text. Both the ML-DSA-65 and the Ed25519 part must be valid.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the post-quantum public key
+     * @return true if the signature is valid, false otherwise
+     * @throws GeneralSecurityException if verification fails
+     * @throws IllegalArgumentException if data is blank
+     */
+    public static boolean verifyPostQuantum(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Validate.notBlank(data, "data cannot be blank");
+
+        return verifyPostQuantum(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+    }
+
+    /**
+     * Verifies a post-quantum signature for the given byte array. Both the ML-DSA-65 and the Ed25519 part must be valid.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the post-quantum public key
+     * @return true if the signature is valid, false otherwise
+     * @throws GeneralSecurityException if verification fails
+     */
+    public static boolean verifyPostQuantum(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
+        Objects.requireNonNull(data, "data cannot be null");
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
+
+        return verifyWith(Signature.getInstance(POST_QUANTUM_ALGORITHM), signatureBytes, data, publicKey);
+    }
+
     // ========== Helper Methods ==========
 
     private static KeyAlgorithm algorithmOf(Key key) throws InvalidKeyException {
@@ -348,8 +423,13 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
             case "RSA", "RSASSA-PSS" -> KeyAlgorithm.RSA;
             case "EC" -> KeyAlgorithm.EC;
             case "Ed25519", "EdDSA" -> KeyAlgorithm.ED25519; // EdDSA is the name used by the JDK
-            default -> throw new InvalidKeyException("The key cannot be used for signatures: " + algorithm);
+            case "MLDSA65-Ed25519-SHA512" -> KeyAlgorithm.ML_DSA_65_ED25519;
+            default -> throw notForSignatures(key);
         };
+    }
+
+    private static InvalidKeyException notForSignatures(Key key) {
+        return new InvalidKeyException("The key cannot be used for signatures: " + key.getAlgorithm());
     }
 
     private static Signature rsaPssSignature() throws GeneralSecurityException {

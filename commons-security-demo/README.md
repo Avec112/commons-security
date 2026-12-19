@@ -68,6 +68,14 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto verify --text "A message" --signature "<signature>" --public-key ed.pub.pem
 ```
 
+Encrypt so that the text is also protected against quantum computers. Use `ml_dsa_65_ed25519` for post-quantum signatures:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto keygen --algorithm x_wing --private-key pq.pem --public-key pq.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto pq-encrypt --text "A message" --public-key pq.pub.pem
+java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar crypto pq-decrypt --cipher "<encrypted>" --private-key pq.pem --password
+```
+
 Split a secret into five shares, where any three recreate it:
 
 ```bash
@@ -106,11 +114,11 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 |---------------------------|------------------------------------------------------------------------|
 | `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password or AES keys.      |
 | `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password or AES keys.      |
-| `crypto keygen`           | Generates an RSA, EC or Ed25519 key pair and saves it as PEM files.    |
+| `crypto keygen`           | Generates an RSA, EC, Ed25519 or post-quantum key pair as PEM files.   |
 | `crypto secret-keygen`    | Generates an AES or HMAC key and saves it to a file.                   |
 | `crypto hybrid-encrypt`   | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`   | Decrypts the JSON from `hybrid-encrypt`.                               |
-| `crypto sign`             | Signs text. The key decides between RSA, ECDSA and Ed25519.              |
+| `crypto sign`             | Signs text. The key decides the algorithm.                             |
 | `crypto verify`           | Verifies a signature. The exit code is 1 if it is not valid.           |
 | `crypto hmac`             | Creates an HMAC of text, for those who have the same key.              |
 | `crypto hmac-verify`      | Verifies an HMAC. The exit code is 1 if it is not valid.               |
@@ -121,6 +129,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.0-SNAPSHOT.jar
 | `crypto shamir combine`   | Recreates the secret. Fails with too few or wrong shares.              |
 | `crypto ecies-encrypt`    | Encrypts text with ECIES and an EC public key.                         |
 | `crypto ecies-decrypt`    | Decrypts text from `ecies-encrypt`.                                    |
+| `crypto pq-encrypt`       | Encrypts text with a post-quantum (X-Wing) public key.                 |
+| `crypto pq-decrypt`       | Decrypts text from `pq-encrypt`.                                       |
 | `crypto rsa-encrypt`      | Encrypts a short text with RSA-OAEP.                                   |
 | `crypto rsa-decrypt`      | Decrypts text from `rsa-encrypt`.                                      |
 | `crypto digest`           | Creates a digest of text or a file, with SHA-512/256 by default.       |

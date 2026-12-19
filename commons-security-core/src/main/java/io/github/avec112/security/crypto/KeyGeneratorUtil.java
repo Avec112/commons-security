@@ -23,6 +23,7 @@ import javax.crypto.spec.SecretKeySpec;
  *   <li><b>RSA</b> - 2048, 3072 (default), and 4096 bit keys</li>
  *   <li><b>Ed25519</b> - Modern EdDSA signature curve (256-bit security)</li>
  *   <li><b>ECC (Elliptic Curve)</b> - secp256r1, secp384r1, secp521r1 for ECDSA and ECIES</li>
+ *   <li><b>Post-quantum</b> - X-Wing for encryption, and ML-DSA-65 with Ed25519 for signatures</li>
  * </ul>
  *
  * <p><b>Example usage:</b></p>
@@ -174,6 +175,35 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     public static KeyPair generateEd25519KeyPair() throws NoSuchAlgorithmException {
         KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("Ed25519", PROVIDER);
         return keyPairGenerator.generateKeyPair();
+    }
+
+    // ========== Post-Quantum Key Generation ==========
+
+    /**
+     * Generates a key pair for {@link io.github.avec112.security.crypto.pq.PostQuantumCipher}. The keys are X-Wing keys,
+     * which combine ML-KEM-768 and X25519. They cannot be used for signatures.
+     *
+     * @return the key pair
+     * @throws NoSuchAlgorithmException if the algorithm is not available
+     */
+    public static KeyPair generatePostQuantumEncryptionKeyPair() throws NoSuchAlgorithmException {
+        return generateKeyPair(KeyAlgorithm.X_WING);
+    }
+
+    /**
+     * Generates a key pair for post-quantum signatures. The keys combine ML-DSA-65 and Ed25519 (RFC 10073). They cannot
+     * be used for encryption.
+     *
+     * @return the key pair
+     * @throws NoSuchAlgorithmException if the algorithm is not available
+     */
+    public static KeyPair generatePostQuantumSigningKeyPair() throws NoSuchAlgorithmException {
+        return generateKeyPair(KeyAlgorithm.ML_DSA_65_ED25519);
+    }
+
+    private static KeyPair generateKeyPair(KeyAlgorithm algorithm) throws NoSuchAlgorithmException {
+        return KeyPairGenerator.getInstance(algorithm.getAlgorithmName(), PROVIDER)
+                .generateKeyPair();
     }
 
     /**

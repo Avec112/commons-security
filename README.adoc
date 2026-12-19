@@ -87,7 +87,7 @@ NOTE: This documentation describes version `{project-version}`, and many example
 ====
 `0.10.0` introduces new data formats, and does not support encrypted data or Shamir shares from `0.9.0`. Decrypt the data and combine the shares with `0.9.0` before upgrading. ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys can not be verified.
 
-The formats for AES, RSA, hybrid, ECIES and Shamir shares are versioned. Data created by `0.10.0` will remain readable in later versions.
+The formats for AES, RSA, hybrid, ECIES, post-quantum encryption and Shamir shares are versioned. Data created by `0.10.0` will remain readable in later versions.
 ====
 
 [NOTE]
@@ -137,6 +137,9 @@ A wrong key or altered data gives `BadCipherTextException`.
 
 |Encrypt for someone else, with their public key
 |`eciesEncrypt()` for an EC key, `hybridEncrypt()` for an RSA key
+
+|Encrypt for someone else, and keep it secret for many years
+|`postQuantumEncrypt()`, see <<post-quantum-cryptography>>
 
 |Store the passwords of my users
 |`encodePassword()`
@@ -325,7 +328,7 @@ NOTE: The application must store the keys and their ids itself, for example with
 
 == Asymmetric Encryption
 
-Asymmetric encryption uses a _public key_ for encryption and a _private key_ for decryption. This library supports both RSA and ECC-based encryption. Use ECIES if you can choose the keys yourself, and hybrid encryption if the recipient has an RSA key.
+Asymmetric encryption uses a _public key_ for encryption and a _private key_ for decryption. This library supports RSA, ECC-based and post-quantum encryption. Use ECIES if you can choose the keys yourself, and hybrid encryption if the recipient has an RSA key. Use post-quantum encryption if the data must stay secret for many years.
 
 === ECC (Elliptic Curve Cryptography)
 
@@ -571,6 +574,7 @@ This library supports multiple signature algorithms:
 * **RSASSA-PSS** - Modern RSA signature scheme with probabilistic padding
 * **Ed25519** - Modern ECC signature (deterministic). Recommended for new keys
 * **ECDSA** - Standards-compliant ECC signature (probabilistic)
+* **ML-DSA-65 with Ed25519** - Post-quantum signature, see <<post-quantum-cryptography>>
 
 === Signing with Any Key
 
@@ -579,7 +583,7 @@ This library supports multiple signature algorithms:
 [source,java]
 .Using `CryptoUtil` (recommended for simple use cases)
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair(); // or an RSA or EC key
+KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair(); // or an RSA, EC or post-quantum key
 
 byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
 boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
@@ -647,9 +651,57 @@ The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 
+== Post-Quantum Cryptography
+
+A large enough quantum computer could break RSA and ECC, including Ed25519. No such computer is known to exist, but encrypted data that is copied today can be stored and decrypted later. Encryption is therefore more urgent than signatures. AES-256, HMAC, digests and Shamir's Secret Sharing are not affected in the same way, and need no replacement.
+
+The post-quantum algorithms are new, so they are combined with a well-known one. Both have to be broken before the data or the signature is.
+
+[cols="1,2,3"]
+|===
+| |Algorithm |Size
+
+|Encryption
+|X-Wing (ML-KEM-768 and X25519), with `AES-256-GCM`
+|About 1.1 kB more than the data, or 1.5 kB as Base64 encoded text
+
+|Signature
+|ML-DSA-65 and Ed25519
+|3373 bytes, compared to 64 for Ed25519 alone
+|===
+
+Encryption and signatures need separate key pairs. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
+
+[source,java]
+.Post-quantum encryption using `CryptoUtil`
+----
+KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+
+// Encrypt
+CipherText cipherText = CryptoUtil.postQuantumEncrypt(new PlainText("Secret message"), keyPair.getPublic());
+
+// Decrypt
+PlainText plainText = CryptoUtil.postQuantumDecrypt(cipherText, keyPair.getPrivate());
+----
+
+The format is `v1.<data>`, where the data is the Base64 encoded encapsulated key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`. Use `PostQuantumCipher` for `byte[]` and associated data.
+
+[source,java]
+.Post-quantum signatures using `CryptoUtil`
+----
+KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+
+byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
+boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
+----
+
+`SignatureUtil.signPostQuantum()` and `verifyPostQuantum()` only accept these keys.
+
+NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. Few other tools support these algorithms yet.
+
 == Key Storage and Management
 
-`KeyStorageUtil` provides utilities for storing and loading cryptographic keys in standard formats. It supports RSA, EC (ECDSA/ECIES), Ed25519, and symmetric AES and HMAC keys.
+`KeyStorageUtil` provides utilities for storing and loading cryptographic keys in standard formats. It supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
 
 === Storing and Loading RSA Keys
 
@@ -667,7 +719,7 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"));
 PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"));
 ----
 
-NOTE: The keys say which algorithm they are for. The same methods work for EC and Ed25519 keys. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
+NOTE: The keys say which algorithm they are for. The same methods work for EC, Ed25519 and post-quantum keys. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
 
 NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
 
@@ -686,7 +738,7 @@ KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("
 PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_encrypted.pem"), password);
 ----
 
-The file is a standard encrypted PKCS#8 file (`BEGIN ENCRYPTED PRIVATE KEY`) with PBKDF2 (HMAC-SHA256, 600 000 iterations) and `AES-256-CBC`. It works for RSA, EC and Ed25519 keys, and can also be read by tools like OpenSSL. Files from other tools can be loaded if they use the same algorithms and at most 10 000 000 iterations.
+The file is a standard encrypted PKCS#8 file (`BEGIN ENCRYPTED PRIVATE KEY`) with PBKDF2 (HMAC-SHA256, 600 000 iterations) and `AES-256-CBC`. It works for RSA, EC, Ed25519 and post-quantum keys, and can also be read by tools like OpenSSL if they support the key type. Files from other tools can be loaded if they use the same algorithms and at most 10 000 000 iterations.
 
 [source,java]
 .Keys as text, for example from a secret manager
@@ -958,7 +1010,7 @@ byte[] fromHex = EncodingUtil.hexDecode(hex);
 
 === Working with Bytes
 
-In `CryptoUtil`, AES with a key, `sign()`, `verify()`, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
+In `CryptoUtil`, AES with a key, `sign()`, `verify()`, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `PostQuantumCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
 .Encrypt and sign binary data using `CryptoUtil`

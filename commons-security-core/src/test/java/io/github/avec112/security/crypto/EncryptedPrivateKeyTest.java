@@ -132,14 +132,13 @@ class EncryptedPrivateKeyTest {
     }
 
     private static KeyPair generate(KeyAlgorithm algorithm) throws Exception {
-        switch (algorithm) {
-            case RSA:
-                return KeyGeneratorUtil.generateRsaKeyPair2048();
-            case EC:
-                return KeyGeneratorUtil.generateSecp256r1KeyPair();
-            default:
-                return KeyGeneratorUtil.generateEd25519KeyPair();
-        }
+        return switch (algorithm) {
+            case RSA -> KeyGeneratorUtil.generateRsaKeyPair2048();
+            case EC -> KeyGeneratorUtil.generateSecp256r1KeyPair();
+            case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
+            case X_WING -> KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+            case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+        };
     }
 
     private Path write(String pem) throws IOException {

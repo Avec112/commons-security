@@ -10,6 +10,7 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
+import io.github.avec112.security.crypto.pq.PostQuantumCipher;
 import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.io.ByteArrayInputStream;
@@ -249,6 +250,38 @@ class CompatibilityTest {
                         .withAssociatedData(context)
                         .decrypt(hybrid, privateKey("rsa", KeyAlgorithm.RSA)))
                 .isEqualTo(PLAIN_TEXT);
+    }
+
+    @Test
+    void postQuantumEncryption() throws Exception {
+        PrivateKey privateKey = privateKey("pq", KeyAlgorithm.X_WING);
+
+        assertThat(CryptoUtil.postQuantumDecrypt(new CipherText(sample("pq.encrypted")), privateKey))
+                .isEqualTo(PLAIN_TEXT);
+        assertThat(PostQuantumCipher.withDefaults().decryptToBytes(bytes("pq.bytes"), privateKey))
+                .isEqualTo(BYTES);
+        assertThat(PostQuantumCipher.withDefaults()
+                        .withAssociatedData("context æøå".getBytes(StandardCharsets.UTF_8))
+                        .decrypt(new CipherText(sample("associatedData.pq")), privateKey))
+                .isEqualTo(PLAIN_TEXT);
+    }
+
+    @Test
+    void postQuantumSignature() throws Exception {
+        assertThat(CryptoUtil.verify(signature("pqSign"), TEXT, publicKey("pqSign", KeyAlgorithm.ML_DSA_65_ED25519)))
+                .isTrue();
+    }
+
+    /** The private key and public key files must still belong together. */
+    @Test
+    void postQuantumKeyFiles() throws Exception {
+        CipherText encrypted = CryptoUtil.postQuantumEncrypt(PLAIN_TEXT, publicKey("pq", KeyAlgorithm.X_WING));
+        byte[] signature = CryptoUtil.sign(TEXT, privateKey("pqSign", KeyAlgorithm.ML_DSA_65_ED25519));
+
+        assertThat(CryptoUtil.postQuantumDecrypt(encrypted, privateKey("pq", KeyAlgorithm.X_WING)))
+                .isEqualTo(PLAIN_TEXT);
+        assertThat(CryptoUtil.verify(signature, TEXT, publicKey("pqSign", KeyAlgorithm.ML_DSA_65_ED25519)))
+                .isTrue();
     }
 
     @Test

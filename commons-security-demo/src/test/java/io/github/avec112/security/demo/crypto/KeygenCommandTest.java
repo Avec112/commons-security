@@ -44,6 +44,12 @@ class KeygenCommandTest {
     }
 
     @Test
+    void printsTheSizeOnlyWhenItIsKnown() {
+        assertThat(TestKeys.keygen(directory, "ed25519").out()).isEqualTo("Generated: Ed25519, 256 bits");
+        assertThat(TestKeys.keygen(directory, "x_wing").out()).isEqualTo("Generated: X-WING");
+    }
+
+    @Test
     void warnsWhenThePrivateKeyIsNotEncrypted() throws Exception {
         CliResult result = keygen("--algorithm", "ed25519");
 

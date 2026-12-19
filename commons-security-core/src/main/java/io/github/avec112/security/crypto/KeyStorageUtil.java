@@ -32,7 +32,7 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * Utility class for managing cryptographic keys, including generation,
  * storage, loading, and format conversion.
  *
- * Supports RSA, EC (ECDSA/ECIES), Ed25519, and symmetric AES keys.
+ * Supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
  *
  * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
  * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
@@ -40,6 +40,10 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static final ASN1ObjectIdentifier ED25519_ID = new ASN1ObjectIdentifier("1.3.101.112"); // RFC 8410
+    private static final ASN1ObjectIdentifier X_WING_ID =
+            new ASN1ObjectIdentifier("1.3.6.1.4.1.62253.25722"); // draft-connolly-cfrg-xwing-kem
+    private static final ASN1ObjectIdentifier ML_DSA_65_ED25519_ID =
+            new ASN1ObjectIdentifier("1.3.6.1.5.5.7.6.48"); // RFC 10073
 
     private KeyStorageUtil() {}
 
@@ -456,7 +460,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * Gets metadata about a key pair.
      *
      * @param keyPair the key pair to inspect
-     * @return KeyMetadata with algorithm, size, and type info
+     * @return KeyMetadata with algorithm, size, and type info. The size is -1 for post-quantum keys, since a number of
+     *     bits does not describe their strength
      */
     public static KeyMetadata getKeyMetadata(KeyPair keyPair) {
         String algorithm = keyPair.getPrivate().getAlgorithm();
@@ -518,6 +523,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
         if (ED25519_ID.equals(id)) {
             return KeyAlgorithm.ED25519;
+        }
+        if (X_WING_ID.equals(id)) {
+            return KeyAlgorithm.X_WING;
+        }
+        if (ML_DSA_65_ED25519_ID.equals(id)) {
+            return KeyAlgorithm.ML_DSA_65_ED25519;
         }
         throw new InvalidKeySpecException("The key is for an unsupported algorithm: " + id);
     }

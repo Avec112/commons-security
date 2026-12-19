@@ -15,7 +15,10 @@ class SignatureCommandsTest {
     Path directory;
 
     @ParameterizedTest
-    @EnumSource(KeyAlgorithm.class)
+    @EnumSource(
+            value = KeyAlgorithm.class,
+            names = {"X_WING"}, // only for encryption
+            mode = EnumSource.Mode.EXCLUDE)
     void verifiesOnlyTheSignedText(KeyAlgorithm algorithm) {
         TestKeys keys = TestKeys.generate(directory, algorithm.name());
         CliResult signed = CliResult.run(

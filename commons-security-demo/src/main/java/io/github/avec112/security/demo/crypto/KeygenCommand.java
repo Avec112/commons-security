@@ -28,7 +28,7 @@ public class KeygenCommand implements Callable<Integer> {
             names = {"--algorithm", "-a"},
             required = true,
             description =
-                    "Valid values: ${COMPLETION-CANDIDATES}. RSA is used for rsa and hybrid encryption, EC for ecies, and all of them for signatures.")
+                    "Valid values: ${COMPLETION-CANDIDATES}. RSA is used for rsa and hybrid encryption, EC for ecies, X_WING for pq (post-quantum) encryption, and all of them except X_WING for signatures. ML_DSA_65_ED25519 is for post-quantum signatures.")
     private KeyAlgorithm algorithm;
 
     @Option(
@@ -79,7 +79,9 @@ public class KeygenCommand implements Callable<Integer> {
         KeyStorageUtil.savePublicKey(keyPair.getPublic(), publicKey);
 
         KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair);
-        spec.commandLine().getOut().printf("Generated: %s, %d bits%n", metadata.getAlgorithm(), metadata.getKeySize());
+        // The size of post-quantum keys is not given as a number of bits
+        String bits = metadata.getKeySize() > 0 ? ", " + metadata.getKeySize() + " bits" : "";
+        spec.commandLine().getOut().println("Generated: " + metadata.getAlgorithm() + bits);
         return 0;
     }
 
@@ -91,6 +93,8 @@ public class KeygenCommand implements Callable<Integer> {
                         : KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.getKeySize(size));
             case EC -> curve == null ? KeyGeneratorUtil.generateEcKeyPair() : KeyGeneratorUtil.generateEcKeyPair(curve);
             case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
+            case X_WING -> KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+            case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
         };
     }
 }

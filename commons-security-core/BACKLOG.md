@@ -118,6 +118,9 @@ Goal: complete modernization, testing, and documentation.
   - Added ECIES encryption/decryption (ECC-based hybrid encryption)
   - Updated CryptoUtils facade with ECC helpers
   - Comprehensive unit tests for all ECC functionality
+- ✅ **Add post-quantum encryption and signatures**
+  - X-Wing (ML-KEM-768 and X25519) for encryption, ML-DSA-65 with Ed25519 (RFC 10073) for signatures
+  - [ ] Check if X-Wing has become a standard, and if the final version differs from `v1`
 - [ ] Add BLAKE2b/BLAKE3 digests
 - ✅ Add deterministic JSON serialization
 - ✅ Add streaming AES-GCM for large files

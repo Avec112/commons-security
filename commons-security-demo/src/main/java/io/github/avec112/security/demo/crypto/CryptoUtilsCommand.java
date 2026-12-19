@@ -21,6 +21,8 @@ import picocli.CommandLine;
             ShamirCommand.class,
             EciesEncryptCommand.class,
             EciesDecryptCommand.class,
+            PqEncryptCommand.class,
+            PqDecryptCommand.class,
             RsaEncryptCommand.class,
             RsaDecryptCommand.class,
             DigestCommand.class

@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -372,6 +373,26 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         assertEquals("EC", metadata.getAlgorithm());
         assertTrue(metadata.getKeySize() > 0);
         assertEquals("PKCS#8", metadata.getFormat());
+    }
+
+    @Test
+    void sizeOfPostQuantumKeysIsUnknown() throws Exception {
+        KeyPair encryption = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+        KeyPair signing = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+
+        assertEquals(-1, KeyStorageUtil.getKeyMetadata(encryption).getKeySize());
+        assertEquals(-1, KeyStorageUtil.getKeyMetadata(signing).getKeySize());
+    }
+
+    @Test
+    void postQuantumKeyForAnotherAlgorithmIsRejected() throws Exception {
+        PublicKey key = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair().getPublic();
+        String base64 = KeyStorageUtil.exportPublicKeyAsBase64(key);
+
+        assertEquals(key, KeyStorageUtil.importPublicKeyFromBase64(base64, KeyAlgorithm.X_WING));
+        for (KeyAlgorithm other : new KeyAlgorithm[] {KeyAlgorithm.ED25519, KeyAlgorithm.ML_DSA_65_ED25519}) {
+            assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.importPublicKeyFromBase64(base64, other));
+        }
     }
 
     @Test
