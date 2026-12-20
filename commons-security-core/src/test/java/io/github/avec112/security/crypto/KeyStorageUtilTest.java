@@ -549,7 +549,13 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
     /** If the decoder skipped a character, the file would give another key. */
     @ParameterizedTest
     @ValueSource(
-            strings = {"!!!!", "AAAAAAAAAAAAAAAA!AAAAAA==", "AAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAA==AAAA"})
+            strings = {
+                "!!!!",
+                "AAAAAAAAAAAAAAAA!AAAAAA==",
+                "AAAAAAAAAAAAAAAAAAAAAA",
+                "AAAAAAAAAAAAAAAAAAAAAA==AAAA",
+                "AAAAAAAAAAAAAAAAAAAAAA==\0"
+            })
     void damagedSecretKeyFileGivesTheDocumentedException(String content) throws Exception {
         Path file = Files.writeString(tempDir.resolve("damaged"), content);
 

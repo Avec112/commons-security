@@ -352,12 +352,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     private static SecretKey loadSecretKey(Path filePath, String algorithm) throws IOException {
-        String encoded = Files.readString(filePath, StandardCharsets.UTF_8).trim();
+        String encoded = Files.readString(filePath, StandardCharsets.UTF_8);
         // Neither is valid Base64, but the message says what is wrong
         if (encoded.contains(".") || encoded.contains("-----BEGIN")) {
             throw new IOException("The file is encrypted or in PEM format, and not an unencrypted secret key");
         }
-        if (encoded.isEmpty()) {
+        if (encoded.isBlank()) {
             throw new IOException("The file does not contain a key");
         }
         try {

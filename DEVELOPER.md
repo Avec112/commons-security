@@ -35,6 +35,19 @@ mvn verify
 commons-security-demo/src/test/container/two-users.sh
 ```
 
+## Fuzz tests
+
+`DamagedDataTest` makes random changes to valid cipher texts, shares, keys and JSON, and checks that they give the documented exceptions and never other data. Each build tests new changes. A failure says which seed to use to repeat it:
+
+```bash
+mvn -pl commons-security-core test -Dtest=DamagedDataTest -Dfuzz.seed=<seed>
+
+# Search for longer, here with 20 times as many changes. Takes a few minutes
+mvn -pl commons-security-core test -Dtest=DamagedDataTest -Dfuzz.factor=20
+```
+
+Use the same `fuzz.factor` as in the run that failed. When an error is fixed, also add a normal test with the data that caused it.
+
 ## Generate PDF locally
 
 To generate a PDF version of the README locally, you can use your IDE's AsciiDoc plugin or install `asciidoctor-pdf`:
