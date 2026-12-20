@@ -17,7 +17,7 @@ Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 ## Rules
 
 - All code and documentation must be in English. This includes comments, Javadoc, test names, error messages, commit messages, issues and pull requests.
-- The code must compile with `release=17`. CI runs JDK 17, which is the lowest version the library supports.
+- The code must compile with `release=17`. CI runs JDK 17, which is the lowest version the library supports, on Linux, Windows and macOS.
 - `CryptoUtil` is the facade. The logic is in the subpackages (`aes`, `rsa`, `ecc`, `hybrid`, `sign` etc.).
 - Classes that need BouncyCastle extend `BouncyCastleProviderInitializer` and pass `PROVIDER` to `getInstance`. BC is registered last, so that the default providers of the host application are not changed. The exception is `Cipher`, `Signature` and `Mac` with keys from the user: there the provider is omitted, so that Java can choose one that supports the key (e.g. HSM), and all parameters must be set explicitly.
 - Do not change algorithms, default values or the format of encrypted data without clarifying it first. It can make existing data unreadable.

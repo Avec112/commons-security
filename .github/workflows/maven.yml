@@ -71,6 +71,28 @@ jobs:
           path: README.pdf
           if-no-files-found: error
 
+  # Key files depend on the operating system. The formatting is checked in the job above, and can fail here because of
+  # the line endings on Windows
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B clean verify "-Dspotless.check.skip=true"
+
   # The only job that can write to the repository. It does not build or test anything
   publish:
     needs: build
