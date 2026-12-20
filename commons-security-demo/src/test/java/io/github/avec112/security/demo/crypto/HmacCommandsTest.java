@@ -28,6 +28,17 @@ class HmacCommandsTest {
         assertThat(altered.out()).isEqualTo("The HMAC is NOT valid");
     }
 
+    @Test
+    void invalidBase64IsAUsageError() {
+        String keyFile = directory.resolve("hmac.key").toString();
+        CliResult.run("crypto", "secret-keygen", "--type", "hmac", "--out", keyFile);
+
+        CliResult result = verify("Text", "not Base64!", keyFile);
+
+        assertThat(result.exitCode()).isEqualTo(2);
+        assertThat(result.err()).startsWith("--hmac is not valid Base64");
+    }
+
     private static CliResult verify(String text, String hmac, String keyFile) {
         return CliResult.run("crypto", "hmac-verify", "--text", text, "--hmac", hmac, "--key-file", keyFile);
     }

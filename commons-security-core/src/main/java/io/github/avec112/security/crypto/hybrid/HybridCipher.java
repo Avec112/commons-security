@@ -11,6 +11,7 @@ import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaUtil;
+import io.github.avec112.security.crypto.validate.EncryptedText;
 import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
@@ -160,15 +161,15 @@ public final class HybridCipher {
         }
 
         SecretKey key = decryptKey(result, privateKey);
-        byte[] data = EncodingUtil.base64Decode(result.getCipherText().getValue());
+        byte[] data = EncryptedText.decode(result.getCipherText().getValue());
         return AesUtil.decrypt(data, key, header(result.getAesKeySize()));
     }
 
     private static SecretKey decryptKey(HybridEncryptionResult result, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
-        byte[] decrypted = RsaUtil.decrypt(EncodingUtil.base64Decode(result.getEncryptedKey()), privateKey);
+        byte[] decrypted = RsaUtil.decrypt(EncryptedText.decode(result.getEncryptedKey()), privateKey);
         String encoded = new String(decrypted, StandardCharsets.UTF_8);
-        byte[] key = StringUtils.isBlank(encoded) ? new byte[0] : EncodingUtil.base64Decode(encoded);
+        byte[] key = StringUtils.isBlank(encoded) ? new byte[0] : EncryptedText.decode(encoded);
         if (key.length * Byte.SIZE != result.getAesKeySize().getKeySize()) {
             throw new BadCipherTextException("The encrypted key does not match the key size");
         }

@@ -10,6 +10,7 @@ import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.crypto.error.PlainTextTooLongException;
+import io.github.avec112.security.crypto.validate.EncryptedText;
 import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
@@ -83,7 +84,7 @@ public final class RsaCipher {
         if (!value.startsWith(HEADER) || value.length() == HEADER.length()) {
             throw new BadCipherTextException("Unknown cipher text format");
         }
-        byte[] decrypted = RsaUtil.decrypt(EncodingUtil.base64Decode(value.substring(HEADER.length())), privateKey);
+        byte[] decrypted = RsaUtil.decrypt(EncryptedText.decode(value.substring(HEADER.length())), privateKey);
         return new PlainText(new String(decrypted, StandardCharsets.UTF_8));
     }
 }

@@ -10,6 +10,7 @@ import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
+import io.github.avec112.security.crypto.validate.EncryptedText;
 import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
@@ -131,7 +132,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
         if (!value.startsWith(TEXT_HEADER) || value.length() == TEXT_HEADER.length()) {
             throw new BadCipherTextException("Unknown cipher text format");
         }
-        byte[] data = EncodingUtil.base64Decode(value.substring(TEXT_HEADER.length()));
+        byte[] data = EncryptedText.decode(value.substring(TEXT_HEADER.length()));
         return new PlainText(new String(open(data, privateKey), StandardCharsets.UTF_8));
     }
 

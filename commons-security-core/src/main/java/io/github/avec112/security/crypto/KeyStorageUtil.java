@@ -71,6 +71,9 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     private static final ASN1ObjectIdentifier ML_DSA_65_ED25519_ID =
             new ASN1ObjectIdentifier("1.3.6.1.5.5.7.6.48"); // RFC 10073
 
+    private static final String PRIVATE_KEY = "PRIVATE KEY";
+    private static final String ENCRYPTED_PRIVATE_KEY = "ENCRYPTED PRIVATE KEY";
+    private static final String PUBLIC_KEY = "PUBLIC KEY";
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
     private static final int MAX_LINKS = 40; // the same as Linux
     private static final long MAX_WAIT_NANOS = TimeUnit.SECONDS.toNanos(1);
@@ -174,7 +177,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static PrivateKey loadPrivateKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
-        return toPrivateKey(decodePem(pem), algorithm);
+        return toPrivateKey(privateKeyBytes(pem), algorithm);
     }
 
     /**
@@ -195,7 +198,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password, KeyAlgorithm algorithm)
             throws IOException, BadCipherConfigurationException, BadCipherTextException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
-        return toPrivateKey(EncryptedPrivateKey.decrypt(decodePem(pem), password), algorithm);
+        return toPrivateKey(EncryptedPrivateKey.decrypt(encryptedPrivateKeyBytes(pem), password), algorithm);
     }
 
     private static PrivateKey toPrivateKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
@@ -213,7 +216,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static PublicKey loadPublicKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
         String pem = Files.readString(filePath, StandardCharsets.UTF_8);
-        return toPublicKey(decodePem(pem), algorithm);
+        return toPublicKey(publicKeyBytes(pem), algorithm);
     }
 
     // ========== Symmetric Key Storage ==========
@@ -349,15 +352,18 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static SecretKey loadSecretKey(Path filePath, String algorithm) throws IOException {
         String encoded = Files.readString(filePath, StandardCharsets.UTF_8).trim();
-        // The decoder skips characters that are not Base64, so the text of these files would become the key
+        // Neither is valid Base64, but the message says what is wrong
         if (encoded.contains(".") || encoded.contains("-----BEGIN")) {
             throw new IOException("The file is encrypted or in PEM format, and not an unencrypted secret key");
         }
-        byte[] key = encoded.isEmpty() ? new byte[0] : EncodingUtil.base64Decode(encoded);
-        if (key.length == 0) {
+        if (encoded.isEmpty()) {
             throw new IOException("The file does not contain a key");
         }
-        return new SecretKeySpec(key, algorithm);
+        try {
+            return new SecretKeySpec(EncodingUtil.base64Decode(encoded), algorithm);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("The file is damaged, or does not contain a secret key", e);
+        }
     }
 
     private static SecretKey loadSecretKeyEncrypted(Path filePath, Password password, String algorithm)
@@ -367,7 +373,11 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             throw new BadCipherTextException("The file does not contain a key");
         }
         PlainText decrypted = CryptoUtil.aesDecrypt(new CipherText(cipherText), password);
-        return new SecretKeySpec(EncodingUtil.base64Decode(decrypted.getValue()), algorithm);
+        try {
+            return new SecretKeySpec(EncodingUtil.base64Decode(decrypted.getValue()), algorithm);
+        } catch (IllegalArgumentException e) {
+            throw new BadCipherTextException("The encrypted data is not a secret key", e);
+        }
     }
 
     // ========== Key Format Conversion ==========
@@ -379,7 +389,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return the PEM text, which must be kept secret
      */
     public static String privateKeyToPem(PrivateKey privateKey) {
-        return toPemFormat(encode(privateKey), "PRIVATE KEY");
+        return toPemFormat(encode(privateKey), PRIVATE_KEY);
     }
 
     /**
@@ -393,7 +403,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static String privateKeyToPem(PrivateKey privateKey, Password password)
             throws BadCipherConfigurationException {
         byte[] encrypted = EncryptedPrivateKey.encrypt(encode(privateKey), password);
-        return toPemFormat(encrypted, "ENCRYPTED PRIVATE KEY");
+        return toPemFormat(encrypted, ENCRYPTED_PRIVATE_KEY);
     }
 
     /**
@@ -403,7 +413,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return the PEM text
      */
     public static String publicKeyToPem(PublicKey publicKey) {
-        return toPemFormat(publicKey.getEncoded(), "PUBLIC KEY");
+        return toPemFormat(publicKey.getEncoded(), PUBLIC_KEY);
     }
 
     /**
@@ -414,7 +424,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if the text is not a supported, unencrypted private key
      */
     public static PrivateKey privateKeyFromPem(String pem) throws GeneralSecurityException {
-        return toPrivateKey(decodePem(pem));
+        return toPrivateKey(privateKeyBytes(pem));
     }
 
     /**
@@ -430,7 +440,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if the key is for an unsupported algorithm
      */
     public static PrivateKey privateKeyFromPem(String pem, Password password) throws GeneralSecurityException {
-        return toPrivateKey(EncryptedPrivateKey.decrypt(decodePem(pem), password));
+        return toPrivateKey(EncryptedPrivateKey.decrypt(encryptedPrivateKeyBytes(pem), password));
     }
 
     /**
@@ -441,7 +451,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if the text is not a supported public key
      */
     public static PublicKey publicKeyFromPem(String pem) throws GeneralSecurityException {
-        return toPublicKey(decodePem(pem));
+        return toPublicKey(publicKeyBytes(pem));
     }
 
     /**
@@ -467,25 +477,47 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Extracts DER-encoded bytes from PEM format.
+     * Extracts DER-encoded bytes from PEM format. The text must have exactly one block. Its label is not checked, and text
+     * before and after the block is ignored.
      *
      * @param pem PEM-formatted key string
      * @return DER-encoded key bytes
+     * @throws IllegalArgumentException if the text does not have exactly one complete block with valid Base64
      */
     public static byte[] fromPemFormat(String pem) {
-        return EncodingUtil.base64Decode(base64Of(pem));
+        return PemBlock.parse(pem).content();
     }
 
-    /** Empty text gives no bytes, which the callers reject with the same exception as other damaged keys. */
-    private static byte[] decodePem(String pem) {
-        String base64 = base64Of(pem);
-        return base64.isEmpty() ? new byte[0] : EncodingUtil.base64Decode(base64);
+    private static byte[] privateKeyBytes(String pem) throws InvalidKeySpecException {
+        try {
+            return PemBlock.parse(pem).content(PRIVATE_KEY);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidKeySpecException("Not an unencrypted private key in PEM format", e);
+        }
     }
 
-    private static String base64Of(String pem) {
-        return pem.replaceAll("-----BEGIN.*-----", "")
-                .replaceAll("-----END.*-----", "")
-                .replaceAll("\\s", "");
+    private static byte[] encryptedPrivateKeyBytes(String pem) throws BadCipherTextException {
+        try {
+            return PemBlock.parse(pem).content(ENCRYPTED_PRIVATE_KEY);
+        } catch (IllegalArgumentException e) {
+            throw new BadCipherTextException("Not an encrypted private key in PEM format", e);
+        }
+    }
+
+    private static byte[] publicKeyBytes(String pem) throws InvalidKeySpecException {
+        try {
+            return PemBlock.parse(pem).content(PUBLIC_KEY);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidKeySpecException("Not a public key in PEM format", e);
+        }
+    }
+
+    private static byte[] decodePublicKey(String base64Key) throws InvalidKeySpecException {
+        try {
+            return EncodingUtil.base64Decode(base64Key);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidKeySpecException("Not a public key in Base64", e);
+        }
     }
 
     /**
@@ -506,7 +538,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if the text is not a supported public key
      */
     public static PublicKey importPublicKeyFromBase64(String base64Key) throws GeneralSecurityException {
-        return toPublicKey(EncodingUtil.base64Decode(base64Key));
+        return toPublicKey(decodePublicKey(base64Key));
     }
 
     /**
@@ -518,7 +550,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static PublicKey importPublicKeyFromBase64(String base64Key, KeyAlgorithm algorithm)
             throws GeneralSecurityException {
-        return toPublicKey(EncodingUtil.base64Decode(base64Key), algorithm);
+        return toPublicKey(decodePublicKey(base64Key), algorithm);
     }
 
     // ========== Key Validation ==========

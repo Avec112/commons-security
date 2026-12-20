@@ -72,6 +72,13 @@ class ShareFormatTest {
     }
 
     @Test
+    void rejectsShareThatIsNotBase64() {
+        Share damaged = new Share(shares.get(1).getValue() + "!");
+
+        assertRejected("not valid Base64", shares.get(0), damaged, shares.get(2));
+    }
+
+    @Test
     void rejectsEmptySecret() {
         assertThatThrownBy(() -> Shamir.getShares(new Secret(""), 5, 3)).isInstanceOf(IllegalArgumentException.class);
     }

@@ -775,6 +775,8 @@ String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
 PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(publicPem);
 ----
 
+NOTE: PEM files and text must have exactly one block, with the label `PRIVATE KEY`, `ENCRYPTED PRIVATE KEY` or `PUBLIC KEY` for the type of key that is loaded. Text before and after the block is ignored. A file with both a key and a certificate is rejected. `fromPemFormat()` accepts any label.
+
 === Storing and Loading AES Keys
 
 [source,java]
@@ -791,7 +793,7 @@ SecretKey loadedKey = KeyStorageUtil.loadAesKey(Path.of("aes_key.txt"));
 
 WARNING: `saveAesKey()` stores the key in Base64 format without encryption. Use `saveAesKeyEncrypted()` unless the file is protected in another way.
 
-NOTE: `loadAesKey()` and `loadHmacKey()` throw an `IOException` for encrypted files and PEM files.
+NOTE: `loadAesKey()` and `loadHmacKey()` throw an `IOException` for encrypted files, PEM files and files that are not valid Base64.
 
 [source,java]
 .Save and load AES key (encrypted with password)
@@ -1058,6 +1060,8 @@ byte[] fromBase64 = EncodingUtil.base64Decode(base64);
 String hex = EncodingUtil.hexEncode(bytes);
 byte[] fromHex = EncodingUtil.hexDecode(hex);
 ----
+
+NOTE: Base64 must use the standard alphabet with padding, everywhere in the library. Spaces, tabs and line breaks are ignored. `base64Decode()` throws an `IllegalArgumentException` for other text, such as the URL-safe alphabet. Encrypted text that is not valid Base64 gives `BadCipherTextException`.
 
 === Working with Bytes
 

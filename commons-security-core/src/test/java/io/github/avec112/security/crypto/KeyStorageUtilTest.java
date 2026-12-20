@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
@@ -14,6 +15,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.spec.InvalidKeySpecException;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
@@ -543,21 +545,36 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadHmacKeyEncrypted(file, password));
     }
 
-    /** The decoder skips all of it, which is the same as an empty file. */
-    @Test
-    void secretKeyFileWithoutBase64GivesTheDocumentedException() throws Exception {
-        Path file = Files.writeString(tempDir.resolve("damaged"), "!!!!");
+    /** If the decoder skipped a character, the file would give another key. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"!!!!", "AAAAAAAAAAAAAAAA!AAAAAA==", "AAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAA==AAAA"})
+    void damagedSecretKeyFileGivesTheDocumentedException(String content) throws Exception {
+        Path file = Files.writeString(tempDir.resolve("damaged"), content);
 
         assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
         assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
     }
 
-    @Test
-    void importPublicKeyFromInvalidBase64ThrowsException() {
-        // Arrange
-        String invalidBase64 = "this-is-not-valid-base64!!!";
+    @ParameterizedTest
+    @ValueSource(strings = {"not a key", "AAAAAAAAAAAAAAAA!AAAAAA=="})
+    void encryptedTextThatIsNotASecretKeyGivesTheDocumentedException(String text) throws Exception {
+        Password password = new Password("password");
+        String encrypted = CryptoUtil.aesEncrypt(new PlainText(text), password).getValue();
+        Path file = Files.writeString(tempDir.resolve("text"), encrypted);
 
-        // Act & Assert
-        assertThrows(Exception.class, () -> KeyStorageUtil.importPublicKeyFromBase64(invalidBase64, KeyAlgorithm.RSA));
+        assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadAesKeyEncrypted(file, password));
+        assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadHmacKeyEncrypted(file, password));
+    }
+
+    @Test
+    void importPublicKeyFromInvalidBase64ThrowsException() throws Exception {
+        PublicKey key = KeyGeneratorUtil.generateEcKeyPair().getPublic();
+        String damaged = "!" + KeyStorageUtil.exportPublicKeyAsBase64(key);
+
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.importPublicKeyFromBase64(damaged));
+        assertThrows(
+                InvalidKeySpecException.class,
+                () -> KeyStorageUtil.importPublicKeyFromBase64(damaged, KeyAlgorithm.EC));
     }
 }

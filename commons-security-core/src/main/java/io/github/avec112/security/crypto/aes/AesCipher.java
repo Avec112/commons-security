@@ -9,6 +9,7 @@ import io.github.avec112.security.crypto.error.BlankCipherTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingKeyException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
+import io.github.avec112.security.crypto.validate.EncryptedText;
 import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.IOException;
@@ -150,7 +151,7 @@ public final class AesCipher {
         for (AesKeySize keySize : AesKeySize.values()) {
             String header = textHeader(keySize);
             if (value.startsWith(header) && value.length() > header.length()) {
-                byte[] data = EncodingUtil.base64Decode(value.substring(header.length()));
+                byte[] data = EncryptedText.decode(value.substring(header.length()));
                 return new PlainText(new String(open(data, password, keySize), StandardCharsets.UTF_8));
             }
         }
@@ -239,7 +240,7 @@ public final class AesCipher {
         if (!value.startsWith(KEY_TEXT_HEADER) || value.length() == KEY_TEXT_HEADER.length()) {
             throw new BadCipherTextException("Unknown cipher text format");
         }
-        byte[] data = EncodingUtil.base64Decode(value.substring(KEY_TEXT_HEADER.length()));
+        byte[] data = EncryptedText.decode(value.substring(KEY_TEXT_HEADER.length()));
         return new PlainText(
                 new String(AesUtil.decrypt(data, key, authenticated(KEY_TEXT_HEADER)), StandardCharsets.UTF_8));
     }
@@ -430,7 +431,7 @@ public final class AesCipher {
         if (value.length() == header.length()) {
             throw new BadCipherTextException("Unknown cipher text format");
         }
-        byte[] data = EncodingUtil.base64Decode(value.substring(header.length()));
+        byte[] data = EncryptedText.decode(value.substring(header.length()));
         return new PlainText(new String(open(data, keys, id), StandardCharsets.UTF_8));
     }
 

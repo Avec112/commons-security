@@ -60,7 +60,8 @@ class StandardVectorsTest {
     /** Encrypted without BouncyCastle, so this covers the whole format: X-Wing, HPKE, AES-256-GCM, info and version. */
     @Test
     void decryptsDataFromAnIndependentImplementation() throws Exception {
-        PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(VECTORS.getProperty("independent.privateKey"));
+        PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(
+                KeyStorageUtil.toPemFormat(base64("independent.privateKey"), "PRIVATE KEY"));
         PostQuantumCipher cipher = PostQuantumCipher.withDefaults();
         CipherText withoutContext = new CipherText(VECTORS.getProperty("independent.cipherText"));
         CipherText withContext = new CipherText(VECTORS.getProperty("independent.associatedData.cipherText"));
