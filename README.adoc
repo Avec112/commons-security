@@ -84,6 +84,20 @@ The library is published to Maven Central. The latest release is `0.10.1`:
 
 NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `Java 17` or higher is required.
 
+=== Supported Systems
+
+The library is written in Java only, and is tested with Java 17 on Linux, Windows and macOS for every change. The known differences between the systems are in how key files are stored:
+
+[%unbreakable,cols="2,1,1,1",options="header"]
+|===
+| Key files | Linux | macOS | Windows
+| Secret keys are only accessible to the owner | Yes | Yes | Inherited from the directory
+| A file that another program has open can be replaced | Yes | Yes | No, saving waits for up to a second
+| A read-only file is replaced when a key is saved | Yes | Yes | No
+|===
+
+On Windows, store secret keys in a directory that only the user of the application has access to. See <<key-storage-and-management>>.
+
 [IMPORTANT]
 .Data from 0.9.0
 ====
