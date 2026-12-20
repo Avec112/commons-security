@@ -21,7 +21,7 @@ mvn clean package -pl commons-security-demo -am
 This produces a self-contained **runnable JAR** under:
 
 ```
-commons-security-demo/target/commons-security-demo-0.10.1.jar
+commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar
 ```
 
 The JAR already includes all dependencies (via Maven Shade).
@@ -33,7 +33,7 @@ The JAR already includes all dependencies (via Maven Shade).
 Run the demo application directly from the command line:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar [COMMAND] [OPTIONS]
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar [COMMAND] [OPTIONS]
 ```
 
 ### Examples
@@ -41,7 +41,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar [COMMAND
 Encrypt a simple text using AES-GCM:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto aes-encrypt --text "A message" --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-encrypt --text "A message" --password
 ```
 
 The demo asks for the password, so it does not end up in the shell history. For scripts, the value can be given directly: `--password "Password123"`.
@@ -55,55 +55,55 @@ Encrypted: v1.256.Q4F1mtD/tDnd88K0NpocRV+nLE3a6Ipz2bnounaTtXty4KFgCq2ENyyA3SJFSD
 Encrypt for the owner of an RSA key. The private key is encrypted with a password:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto keygen --algorithm rsa --private-key rsa.pem --public-key rsa.pub.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto hybrid-encrypt --text "A message" --public-key rsa.pub.pem > message.json
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto hybrid-decrypt --in message.json --private-key rsa.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto keygen --algorithm rsa --private-key rsa.pem --public-key rsa.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto hybrid-encrypt --text "A message" --public-key rsa.pub.pem > message.json
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto hybrid-decrypt --in message.json --private-key rsa.pem --password
 ```
 
 Sign and verify with Ed25519:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto keygen --algorithm ed25519 --private-key ed.pem --public-key ed.pub.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto sign --text "A message" --private-key ed.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto verify --text "A message" --signature "<signature>" --public-key ed.pub.pem
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto keygen --algorithm ed25519 --private-key ed.pem --public-key ed.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto sign --text "A message" --private-key ed.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto verify --text "A message" --signature "<signature>" --public-key ed.pub.pem
 ```
 
 Encrypt so that the text is also protected against quantum computers. Use `ml_dsa_65_ed25519` for post-quantum signatures:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto keygen --algorithm x_wing --private-key pq.pem --public-key pq.pub.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto pq-encrypt --text "A message" --public-key pq.pub.pem
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto pq-decrypt --cipher "<encrypted>" --private-key pq.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto keygen --algorithm x_wing --private-key pq.pem --public-key pq.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto pq-encrypt --text "A message" --public-key pq.pub.pem
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto pq-decrypt --cipher "<encrypted>" --private-key pq.pem --password
 ```
 
 Split a secret into five shares, where any three recreate it:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto shamir split --secret --shares 5 --threshold 3
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto shamir combine "<share 1>" "<share 2>" "<share 3>"
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto shamir split --secret --shares 5 --threshold 3
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto shamir combine "<share 1>" "<share 2>" "<share 3>"
 ```
 
 Encrypt a file:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto aes-encrypt --in report.pdf --out report.pdf.enc --password
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto aes-decrypt --in report.pdf.enc --out report2.pdf --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-encrypt --in report.pdf --out report.pdf.enc --password
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-decrypt --in report.pdf.enc --out report2.pdf --password
 ```
 
 Encrypt with an AES key instead of a password. The text is also bound to a user id, so it cannot be used for another user:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto secret-keygen --out aes.key
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto aes-encrypt --text "A message" --key-file aes.key --associated-data "user:42"
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto secret-keygen --out aes.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-encrypt --text "A message" --key-file aes.key --associated-data "user:42"
 ```
 
 Replace an AES key. The first `--key` encrypts, and the others are only used for what they have encrypted before:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto secret-keygen --out 2026.key
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto aes-encrypt --text "A message" --key 2026=2026.key
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto secret-keygen --out 2027.key
-java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto aes-decrypt --cipher "<encrypted>" --key 2027=2027.key --key 2026=2026.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto secret-keygen --out 2026.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-encrypt --text "A message" --key 2026=2026.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto secret-keygen --out 2027.key
+java -jar commons-security-demo/target/commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-decrypt --cipher "<encrypted>" --key 2027=2027.key --key 2026=2026.key
 ```
 
 ---
@@ -138,13 +138,13 @@ java -jar commons-security-demo/target/commons-security-demo-0.10.1.jar crypto a
 To view all commands:
 
 ```bash
-java -jar commons-security-demo-0.10.1.jar --help
+java -jar commons-security-demo-0.10.2-SNAPSHOT.jar --help
 ```
 
 Or help for a specific command:
 
 ```bash
-java -jar commons-security-demo-0.10.1.jar crypto aes-encrypt --help
+java -jar commons-security-demo-0.10.2-SNAPSHOT.jar crypto aes-encrypt --help
 ```
 
 ---

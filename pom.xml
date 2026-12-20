@@ -6,7 +6,7 @@
 
     <groupId>io.github.avec112</groupId>
     <artifactId>commons-security</artifactId>
-    <version>0.10.1</version>
+    <version>0.10.2-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>commons-security</name>
