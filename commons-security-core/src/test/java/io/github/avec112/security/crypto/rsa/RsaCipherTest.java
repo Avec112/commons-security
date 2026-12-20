@@ -2,12 +2,12 @@ package io.github.avec112.security.crypto.rsa;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;

@@ -1,11 +1,9 @@
-package io.github.avec112.security.crypto.rsa;
+package io.github.avec112.security.internal;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.PlainTextTooLongException;
 import io.github.avec112.security.crypto.random.RandomUtil;
-import io.github.avec112.security.crypto.validate.Validate;
 import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.PrivateKey;
@@ -21,7 +19,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.bouncycastle.crypto.DataLengthException;
 
 /**
- * RSA-OAEP of bytes, without any format around it. Internal helper for {@link RsaCipher} and hybrid encryption.
+ * RSA-OAEP of bytes, without any format around it. Internal helper for {@code RsaCipher} and hybrid encryption.
  *
  * <p>Java chooses a security provider that supports the key, so the padding parameters are always set explicitly. They
  * are part of the data formats. Changing them requires a new format version.</p>

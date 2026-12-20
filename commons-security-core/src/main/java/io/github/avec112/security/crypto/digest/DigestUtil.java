@@ -1,7 +1,7 @@
 package io.github.avec112.security.crypto.digest;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;

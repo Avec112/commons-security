@@ -1,4 +1,4 @@
-package io.github.avec112.security.crypto;
+package io.github.avec112.security.internal;
 
 import java.security.Provider;
 import java.security.Security;

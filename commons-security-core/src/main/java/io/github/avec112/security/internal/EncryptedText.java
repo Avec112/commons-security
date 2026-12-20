@@ -1,9 +1,9 @@
-package io.github.avec112.security.crypto.validate;
+package io.github.avec112.security.internal;
 
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 
-/** Decodes the Base64 part of encrypted text. Only for internal use. */
+/** Decodes the Base64 part of encrypted text. */
 public final class EncryptedText {
 
     private EncryptedText() {}

@@ -4,6 +4,7 @@ import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;

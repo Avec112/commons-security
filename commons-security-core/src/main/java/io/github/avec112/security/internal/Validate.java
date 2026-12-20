@@ -1,4 +1,4 @@
-package io.github.avec112.security.crypto.validate;
+package io.github.avec112.security.internal;
 
 import java.security.InvalidKeyException;
 import java.security.Key;

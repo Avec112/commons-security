@@ -1,6 +1,5 @@
-package io.github.avec112.security.crypto.aes;
+package io.github.avec112.security.internal;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;

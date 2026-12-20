@@ -8,6 +8,7 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

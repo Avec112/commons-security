@@ -1,6 +1,5 @@
 package io.github.avec112.security.crypto.pq;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
@@ -10,9 +9,10 @@ import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
-import io.github.avec112.security.crypto.validate.EncryptedText;
-import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

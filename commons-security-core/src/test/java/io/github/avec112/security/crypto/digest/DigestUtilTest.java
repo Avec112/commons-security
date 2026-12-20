@@ -3,7 +3,7 @@ package io.github.avec112.security.crypto.digest;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.junit.jupiter.api.Test;

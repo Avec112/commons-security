@@ -1,6 +1,6 @@
 package io.github.avec112.security.crypto.mac;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;

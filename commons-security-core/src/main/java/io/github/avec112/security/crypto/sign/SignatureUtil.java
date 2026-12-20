@@ -1,7 +1,7 @@
 package io.github.avec112.security.crypto.sign;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.KeyAlgorithm;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
@@ -443,7 +443,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     private static byte[] signWith(Signature signature, byte[] data, PrivateKey privateKey)
             throws GeneralSecurityException {
-        io.github.avec112.security.crypto.validate.Validate.strongKey(privateKey);
+        io.github.avec112.security.internal.Validate.strongKey(privateKey);
         signature.initSign(privateKey);
         signature.update(data);
         return signature.sign();

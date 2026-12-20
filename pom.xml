@@ -102,6 +102,8 @@
                 </executions>
                 <configuration>
                     <skip>false</skip>
+                    <!-- Not part of the API -->
+                    <excludePackageNames>io.github.avec112.security.internal</excludePackageNames>
                 </configuration>
             </plugin>
 

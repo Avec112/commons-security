@@ -1,4 +1,4 @@
-package io.github.avec112.security.crypto.aes;
+package io.github.avec112.security.internal;
 
 import static org.junit.jupiter.api.Assertions.*;
 

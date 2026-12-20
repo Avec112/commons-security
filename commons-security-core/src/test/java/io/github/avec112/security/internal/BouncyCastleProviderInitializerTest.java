@@ -1,7 +1,8 @@
-package io.github.avec112.security.crypto;
+package io.github.avec112.security.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.sign.SignatureUtil;

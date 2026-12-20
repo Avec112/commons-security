@@ -1,8 +1,8 @@
 package io.github.avec112.security.crypto.aes;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;

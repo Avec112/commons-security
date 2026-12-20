@@ -4,7 +4,7 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.MissingCipherTextException;
 import io.github.avec112.security.crypto.error.MissingKeyException;
-import io.github.avec112.security.crypto.validate.Validate;
+import io.github.avec112.security.internal.Validate;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;

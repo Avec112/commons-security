@@ -1034,7 +1034,7 @@ The first three are all `GeneralSecurityException`, so it is enough to catch tha
 
 NOTE: Empty and blank text can be encrypted, but is rejected with an exception by digests, HMAC, signatures and password encoding. Shamir's Secret Sharing only rejects empty secrets. Blank passwords are always rejected when encrypting.
 
-NOTE: Other public classes, such as `AesUtil`, `RsaUtil` and `Validate`, are internal helpers. They may change without notice.
+NOTE: The classes in the package `io.github.avec112.security.internal` are not part of the API. They may change without notice.
 
 == Utilities
 

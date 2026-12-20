@@ -1,7 +1,6 @@
 package io.github.avec112.security.crypto.hybrid;
 
 import io.github.avec112.security.crypto.aes.AesKeySize;
-import io.github.avec112.security.crypto.aes.AesUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
@@ -10,10 +9,11 @@ import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
 import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.crypto.random.RandomUtil;
-import io.github.avec112.security.crypto.rsa.RsaUtil;
-import io.github.avec112.security.crypto.validate.EncryptedText;
-import io.github.avec112.security.crypto.validate.Validate;
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.AesUtil;
+import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.RsaUtil;
+import io.github.avec112.security.internal.Validate;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.PublicKey;

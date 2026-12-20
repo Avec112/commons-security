@@ -2,10 +2,10 @@ package io.github.avec112.security.crypto.sign;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.github.avec112.security.crypto.BouncyCastleProviderInitializer;
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
+import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
