@@ -27,6 +27,7 @@ Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 - Prefer immutable data types (`final`, `@Value`).
 - Update `README.adoc` when the public API changes.
 - New features in the API must also get a command in `commons-security-demo`, with a test and a row in the command table in the `README.md` of the demo.
+- Version numbers: before 1.0, changes that can break existing code and new features give a new `y` in `x.y.z`, and only fixes give a new `z`. See `DEVELOPER.md`.
 
 ## Tests
 

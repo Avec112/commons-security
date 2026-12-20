@@ -47,6 +47,22 @@ gem install asciidoctor-pdf
 asciidoctor-pdf README.adoc -o README.pdf
 ```
 
+## Version numbers
+
+The README describes what `x.y.z` means for those who use the library. What decides the number is whether something can stop working, not how large the change is:
+
+| Change | Before 1.0 | From 1.0 |
+|---|---|---|
+| Existing code or accepted input can stop working | `y` | `x` |
+| New feature or method, or a method is deprecated | `y` | `y` |
+| Fix without new API | `z` | `z` |
+
+* After a release, `master` gets the next `z`, such as `0.11.1-SNAPSHOT`. Change it to the next `y` with the first commit that requires it.
+* Changes are collected for a release. Only urgent fixes are released at once.
+* If `master` already has changes for a new `y`, make an urgent fix on a branch from the tag of the latest release, and also add it to `master`.
+* From 1.0, a method is deprecated in a `y` version before it is removed in the next `x`.
+* Data formats from 0.10.0 or later can always be read, regardless of the version number.
+
 ## Release how to!
 
 ### Files needed

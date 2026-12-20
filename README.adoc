@@ -5,7 +5,7 @@
 :toc: macro
 :toclevels: 2
 :experimental:
-:project-version: 0.10.2-SNAPSHOT
+:project-version: 0.11.0-SNAPSHOT
 //ifdef::env-idea[:status:]
 //:status:
 //:toc: preamble
@@ -38,7 +38,7 @@ endif::[]
 = Commons Security: Cryptography made simple
 
 ifdef::status[]
-image:https://img.shields.io/badge/version-0.10.2--SNAPSHOT-blue[Version]
+image:https://img.shields.io/badge/version-0.11.0--SNAPSHOT-blue[Version]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/maven.yml?logo=github[Build status]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/codeql.yml?label=CodeQL&logo=github[CodeQL]
 image:https://coveralls.io/repos/github/Avec112/commons-security/badge.svg?branch=master[Coverage, link=https://coveralls.io/github/Avec112/commons-security?branch=master]
@@ -115,6 +115,32 @@ These methods from `0.9.0` still work, but will be removed in a later version:
 * `CryptoUtil.signEd25519()`, `verifyEd25519()`, `signEcdsa()` and `verifyEcdsa()` are replaced by `sign()` and `verify()`. Use `SignatureUtil` to only accept one algorithm.
 * `RandomUtil.randomString()` is renamed to `randomHex()`.
 ====
+
+=== Versions and Compatibility
+
+The version `x.y.z` says what to expect from an upgrade. It follows https://semver.org[Semantic Versioning]:
+
+[cols="1,3",options="header"]
+|===
+|Part |Changes when
+
+|`x`
+|Something can stop working, such as a method that is removed
+
+|`y`
+|There is something new, and existing code still works
+
+|`z`
+|Errors are fixed
+|===
+
+Before `1.0.0`, a new `y` can also have changes that break existing code. A new `z` only has fixes.
+
+Encrypted data, signatures, Shamir shares and key files have a stronger promise: everything created by `0.10.0` or later remains readable and verifiable in all later versions, also when `x` changes.
+
+NOTE: If a security problem cannot be fixed in another way, any version can reject something that was accepted before. The release notes will say so.
+
+The package `io.github.avec112.security.internal` is not part of the API, and can change in any version.
 
 == Quick Start
 
