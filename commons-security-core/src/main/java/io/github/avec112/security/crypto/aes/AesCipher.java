@@ -12,12 +12,17 @@ import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.AesUtil;
 import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.TemporaryFile;
 import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.util.Arrays;
@@ -57,6 +62,7 @@ import org.bouncycastle.crypto.params.HKDFParameters;
  */
 public final class AesCipher {
 
+    private static final String TEMPORARY_PREFIX = ".aes";
     private static final byte VERSION = 1;
     private static final int BYTES_HEADER_LENGTH = 2; // version and key size
     private static final int SALT_LENGTH_BYTE = 16;
@@ -314,7 +320,7 @@ public final class AesCipher {
      * Decrypts a stream created by {@link #encrypt(InputStream, OutputStream, Password)}. The streams are not closed.
      *
      * <p>The data is written as it is decrypted. What is written is always genuine, but it may be incomplete. If an
-     * exception is thrown, discard what has been written.</p>
+     * exception is thrown, discard what has been written. The {@code decryptFile} methods do this for files.</p>
      *
      * @param in       the encrypted data
      * @param out      receives the decrypted data
@@ -370,7 +376,7 @@ public final class AesCipher {
      * Decrypts a stream created by {@link #encrypt(InputStream, OutputStream, SecretKey)}. The streams are not closed.
      *
      * <p>The data is written as it is decrypted. What is written is always genuine, but it may be incomplete. If an
-     * exception is thrown, discard what has been written.</p>
+     * exception is thrown, discard what has been written. The {@code decryptFile} methods do this for files.</p>
      *
      * @param in       the encrypted data
      * @param out      receives the decrypted data
@@ -501,7 +507,7 @@ public final class AesCipher {
      * with the key.
      *
      * <p>The data is written as it is decrypted. What is written is always genuine, but it may be incomplete. If an
-     * exception is thrown, discard what has been written.</p>
+     * exception is thrown, discard what has been written. The {@code decryptFile} methods do this for files.</p>
      *
      * @param in   the encrypted data
      * @param out  receives the decrypted data
@@ -528,6 +534,167 @@ public final class AesCipher {
         }
         byte[] header = ArrayUtils.addAll(idHeader, salt);
         AesStream.decrypt(in, out, deriveStreamKey(keys.key(id), salt), ArrayUtils.addAll(header, associatedData));
+    }
+
+    /**
+     * Encrypts a file of any length with a password.
+     *
+     * <p>The result has the same format as a stream. It is first written to a temporary file in the same directory, so the target is either complete or
+     * not there at all.</p>
+     *
+     * @param source the file to encrypt
+     * @param target the encrypted file, which cannot exist
+     * @param password the password the key is derived from, cannot be blank
+     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public void encryptFile(Path source, Path target, Password password)
+            throws IOException, BadCipherConfigurationException {
+        requireNewTarget(source, target);
+        try (InputStream in = Files.newInputStream(source);
+                TemporaryFile file = TemporaryFile.withDefaultPermissions(target, TEMPORARY_PREFIX)) {
+            encrypt(in, file.out(), password);
+            file.moveToNewTarget();
+        }
+    }
+
+    /**
+     * Encrypts a file of any length with an AES key.
+     *
+     * <p>The result has the same format as a stream. It is first written to a temporary file in the same directory, so the target is either complete or
+     * not there at all.</p>
+     *
+     * @param source the file to encrypt
+     * @param target the encrypted file, which cannot exist
+     * @param key the AES key. Its value must be available, so it cannot be stored in hardware
+     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key
+     */
+    public void encryptFile(Path source, Path target, SecretKey key)
+            throws IOException, BadCipherConfigurationException {
+        requireNewTarget(source, target);
+        try (InputStream in = Files.newInputStream(source);
+                TemporaryFile file = TemporaryFile.withDefaultPermissions(target, TEMPORARY_PREFIX)) {
+            encrypt(in, file.out(), key);
+            file.moveToNewTarget();
+        }
+    }
+
+    /**
+     * Encrypts a file of any length with the current key of the key ring.
+     *
+     * <p>The result has the same format as a stream. It is first written to a temporary file in the same directory, so the target is either complete or
+     * not there at all.</p>
+     *
+     * @param source the file to encrypt
+     * @param target the encrypted file, which cannot exist
+     * @param keys the key ring
+     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key
+     */
+    public void encryptFile(Path source, Path target, KeyRing keys)
+            throws IOException, BadCipherConfigurationException {
+        requireNewTarget(source, target);
+        try (InputStream in = Files.newInputStream(source);
+                TemporaryFile file = TemporaryFile.withDefaultPermissions(target, TEMPORARY_PREFIX)) {
+            encrypt(in, file.out(), keys);
+            file.moveToNewTarget();
+        }
+    }
+
+    /**
+     * Decrypts a file of any length with a password.
+     *
+     * <p>Files and streams have the same format. The result is first written to a temporary file in the same directory, so the target is either complete or
+     * not there at all.</p>
+     *
+     * <p>Only the owner has access to the decrypted file. Without POSIX permissions, such as on Windows, the permissions are
+     * inherited from the directory. If the process is stopped, the temporary file can be left, with a part of the decrypted
+     * data.</p>
+     *
+     * @param source the encrypted file
+     * @param target the decrypted file, which cannot exist
+     * @param password the password used for encryption
+     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherTextException if the data is corrupt, altered or incomplete, or the password is wrong
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public void decryptFile(Path source, Path target, Password password)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        requireNewTarget(source, target);
+        try (InputStream in = Files.newInputStream(source);
+                TemporaryFile file = TemporaryFile.forOwner(target, TEMPORARY_PREFIX)) {
+            decrypt(in, file.out(), password);
+            file.moveToNewTarget();
+        }
+    }
+
+    /**
+     * Decrypts a file of any length with an AES key.
+     *
+     * <p>Files and streams have the same format. The result is first written to a temporary file in the same directory, so the target is either complete or
+     * not there at all.</p>
+     *
+     * <p>Only the owner has access to the decrypted file. Without POSIX permissions, such as on Windows, the permissions are
+     * inherited from the directory. If the process is stopped, the temporary file can be left, with a part of the decrypted
+     * data.</p>
+     *
+     * @param source the encrypted file
+     * @param target the decrypted file, which cannot exist
+     * @param key the AES key used for encryption
+     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherTextException if the data is corrupt, altered or incomplete, or the key is wrong
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public void decryptFile(Path source, Path target, SecretKey key)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        requireNewTarget(source, target);
+        try (InputStream in = Files.newInputStream(source);
+                TemporaryFile file = TemporaryFile.forOwner(target, TEMPORARY_PREFIX)) {
+            decrypt(in, file.out(), key);
+            file.moveToNewTarget();
+        }
+    }
+
+    /**
+     * Decrypts a file of any length with the key it was encrypted with.
+     *
+     * <p>Files and streams have the same format. The result is first written to a temporary file in the same directory, so the target is either complete or
+     * not there at all.</p>
+     *
+     * <p>Only the owner has access to the decrypted file. Without POSIX permissions, such as on Windows, the permissions are
+     * inherited from the directory. If the process is stopped, the temporary file can be left, with a part of the decrypted
+     * data.</p>
+     *
+     * @param source the encrypted file
+     * @param target the decrypted file, which cannot exist
+     * @param keys the key ring
+     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws IOException if reading or writing fails
+     * @throws BadCipherTextException if the data is corrupt, altered or incomplete, or the key ring does not have the key
+     * @throws BadCipherConfigurationException if the cipher cannot be set up
+     */
+    public void decryptFile(Path source, Path target, KeyRing keys)
+            throws IOException, BadCipherConfigurationException, BadCipherTextException {
+        requireNewTarget(source, target);
+        try (InputStream in = Files.newInputStream(source);
+                TemporaryFile file = TemporaryFile.forOwner(target, TEMPORARY_PREFIX)) {
+            decrypt(in, file.out(), keys);
+            file.moveToNewTarget();
+        }
+    }
+
+    private static void requireNewTarget(Path source, Path target) throws FileAlreadyExistsException {
+        Validate.nonNull(source, "source");
+        Validate.nonNull(target, "target");
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+            throw new FileAlreadyExistsException(target.toString(), null, "The target already exists");
+        }
     }
 
     /** Returns the key id, or null if the text is encrypted with a key without id. */

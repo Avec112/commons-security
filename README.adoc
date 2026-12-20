@@ -283,14 +283,25 @@ A wrong password or altered data gives `BadCipherTextException`.
 
 === Large Files and Streams
 
-`AesCipher` can encrypt streams of any length without keeping the data in memory, with a password or an AES key.
+`AesCipher` can encrypt files and streams of any length without keeping the data in memory, with a password, an AES key or a key ring.
 
 [source,java]
-.Encrypt and decrypt a file as a stream
+.Encrypt and decrypt a file
 ----
 SecretKey key = KeyGeneratorUtil.generateAesKey();
 AesCipher cipher = AesCipher.withDefaults();
 
+cipher.encryptFile(Path.of("backup.zip"), Path.of("backup.zip.enc"), key);
+cipher.decryptFile(Path.of("backup.zip.enc"), Path.of("restored.zip"), key);
+----
+
+The new file is either complete or not there at all. It is written to a temporary file in the same directory, which is moved when all the data is verified, and deleted if something fails. The user must therefore be able to create files in the directory. An existing file gives `FileAlreadyExistsException` and is kept. Only a file that another program creates just as the new one is moved can be replaced.
+
+NOTE: Decrypted files are only accessible to the owner. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory. If the process is stopped, the temporary file (`.aes*.tmp`) can be left, with a part of the decrypted data.
+
+[source,java]
+.Encrypt and decrypt a stream
+----
 try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
         OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
     cipher.encrypt(in, out, key);
@@ -302,9 +313,9 @@ try (InputStream in = Files.newInputStream(Path.of("backup.zip.enc"));
 }
 ----
 
-WARNING: The data is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded.
+WARNING: A stream is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded.
 
-The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Streams have their own format, which the methods for `byte[]` cannot read, and the other way around.
+The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Files and streams have the same format, which the methods for `byte[]` cannot read, and the other way around.
 
 To encrypt a large file for the owner of a public key, encrypt the file with a new AES key, and the key with the public key:
 
@@ -312,10 +323,7 @@ To encrypt a large file for the owner of a public key, encrypt the file with a n
 .Encrypt a large file for the owner of a public key
 ----
 SecretKey fileKey = KeyGeneratorUtil.generateAesKey();
-try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
-        OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
-    AesCipher.withDefaults().encrypt(in, out, fileKey);
-}
+AesCipher.withDefaults().encryptFile(Path.of("backup.zip"), Path.of("backup.zip.enc"), fileKey);
 byte[] encryptedKey = EciesCipher.withDefaults().encrypt(fileKey.getEncoded(), publicKey);
 
 // The recipient gets the key back, and decrypts the file with it

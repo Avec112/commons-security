@@ -62,15 +62,14 @@ public class AesDecryptCommand implements Callable<Integer> {
         AesCipher aesCipher =
                 AesCipher.withDefaults().withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
-            OutputFile.create(out, input.file, (source, target) -> {
-                if (secret.isKeyRing()) {
-                    aesCipher.decrypt(source, target, secret.loadKeyRing());
-                } else if (secret.isKey()) {
-                    aesCipher.decrypt(source, target, secret.loadKey());
-                } else {
-                    aesCipher.decrypt(source, target, secret.toPassword());
-                }
-            });
+            OutputFile.requireNew(out);
+            if (secret.isKeyRing()) {
+                aesCipher.decryptFile(input.file, out, secret.loadKeyRing());
+            } else if (secret.isKey()) {
+                aesCipher.decryptFile(input.file, out, secret.loadKey());
+            } else {
+                aesCipher.decryptFile(input.file, out, secret.toPassword());
+            }
             spec.commandLine().getOut().println("Decrypted file: " + out);
             return 0;
         }

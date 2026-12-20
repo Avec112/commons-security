@@ -69,15 +69,14 @@ public class AesEncryptCommand implements Callable<Integer> {
                 .withKeySize(AesKeySize.getKeySize(keySize))
                 .withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
-            OutputFile.create(out, input.file, (source, target) -> {
-                if (secret.isKeyRing()) {
-                    aesCipher.encrypt(source, target, secret.loadKeyRing());
-                } else if (secret.isKey()) {
-                    aesCipher.encrypt(source, target, secret.loadKey());
-                } else {
-                    aesCipher.encrypt(source, target, secret.toPassword());
-                }
-            });
+            OutputFile.requireNew(out);
+            if (secret.isKeyRing()) {
+                aesCipher.encryptFile(input.file, out, secret.loadKeyRing());
+            } else if (secret.isKey()) {
+                aesCipher.encryptFile(input.file, out, secret.loadKey());
+            } else {
+                aesCipher.encryptFile(input.file, out, secret.toPassword());
+            }
             spec.commandLine().getOut().println("Encrypted file: " + out);
             return 0;
         }

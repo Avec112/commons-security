@@ -6,37 +6,22 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.TemporaryFile;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileAttribute;
-import java.nio.file.attribute.PosixFileAttributeView;
-import java.nio.file.attribute.PosixFileAttributes;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.*;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.Value;
@@ -75,9 +60,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     private static final String PRIVATE_KEY = "PRIVATE KEY";
     private static final String ENCRYPTED_PRIVATE_KEY = "ENCRYPTED PRIVATE KEY";
     private static final String PUBLIC_KEY = "PUBLIC KEY";
-    private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
+    private static final String TEMPORARY_PREFIX = ".key";
     private static final int MAX_LINKS = 40; // the same as Linux
-    private static final long MAX_WAIT_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     private KeyStorageUtil() {}
 
@@ -607,36 +591,19 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
     }
 
-    /**
-     * Writes to a new file that replaces any existing one. The content is then never in a file that others can read, as
-     * it would be if the permissions were changed afterwards.
-     */
     private static void writeSecret(Path filePath, String content) throws IOException {
-        Path target = targetOf(filePath);
-        Path temporary = temporaryFileFor(target);
-        FileAttribute<?>[] attributes = supportsPosix(target)
-                ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(OWNER_ONLY)}
-                : new FileAttribute<?>[0];
-        try {
-            writeNewFile(temporary, content, attributes);
-            replace(temporary, target);
-        } finally {
-            Files.deleteIfExists(temporary);
+        try (TemporaryFile file = TemporaryFile.forOwner(targetOf(filePath), TEMPORARY_PREFIX)) {
+            file.out().write(content.getBytes(StandardCharsets.UTF_8));
+            file.replaceTarget();
         }
     }
 
     /** Like {@link #writeSecret}, but with the permissions and group of the existing file, or the default ones for a new file. */
     private static void writePublic(Path filePath, String content) throws IOException {
-        Path target = targetOf(filePath);
-        Path temporary = temporaryFileFor(target);
-        try {
-            writeNewFile(temporary, content);
-            if (supportsPosix(target) && Files.exists(target)) {
-                copyPermissions(target, temporary);
-            }
-            replace(temporary, target);
-        } finally {
-            Files.deleteIfExists(temporary);
+        try (TemporaryFile file = TemporaryFile.withDefaultPermissions(targetOf(filePath), TEMPORARY_PREFIX)) {
+            file.out().write(content.getBytes(StandardCharsets.UTF_8));
+            file.copyPermissionsOfTarget();
+            file.replaceTarget();
         }
     }
 
@@ -661,76 +628,6 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             target = target.resolveSibling(Files.readSymbolicLink(target));
         }
         return target;
-    }
-
-    private static Path temporaryFileFor(Path target) {
-        return target.resolveSibling(".key" + RandomUtil.randomHex(16) + ".tmp");
-    }
-
-    /**
-     * Writes through the channel that creates the file. If the file was opened again by name, another user with access
-     * to the directory could have replaced it with one that they can read.
-     */
-    private static void writeNewFile(Path file, String content, FileAttribute<?>... attributes) throws IOException {
-        Set<OpenOption> options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-        try (SeekableByteChannel channel = Files.newByteChannel(file, options, attributes)) {
-            ByteBuffer buffer = StandardCharsets.UTF_8.encode(content);
-            while (buffer.hasRemaining()) {
-                channel.write(buffer);
-            }
-        }
-    }
-
-    private static void copyPermissions(Path from, Path to) throws IOException {
-        PosixFileAttributes existing = Files.readAttributes(from, PosixFileAttributes.class);
-        // Links are not followed, so that the permissions of another file cannot be changed
-        PosixFileAttributeView view =
-                Files.getFileAttributeView(to, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
-        // The group first, so that the permissions are never given to another group
-        if (!existing.group().equals(view.readAttributes().group())) {
-            view.setGroup(existing.group());
-        }
-        if (!existing.permissions().equals(view.readAttributes().permissions())) {
-            view.setPermissions(existing.permissions());
-        }
-    }
-
-    private static boolean supportsPosix(Path path) {
-        return path.getFileSystem().supportedFileAttributeViews().contains("posix");
-    }
-
-    /**
-     * There is always a complete file at the target, also if the process stops, when the file system supports it.
-     *
-     * <p>Windows denies access while another program has the file open, which is normally only for a moment. With POSIX
-     * permissions, the access is denied for other reasons, and it does not help to wait.</p>
-     */
-    private static void replace(Path source, Path target) throws IOException {
-        long start = System.nanoTime();
-        while (true) {
-            try {
-                move(source, target);
-                return;
-            } catch (AccessDeniedException e) {
-                if (supportsPosix(target) || System.nanoTime() - start > MAX_WAIT_NANOS) {
-                    throw e;
-                }
-                try {
-                    Thread.sleep(10);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    throw e;
-                }
-            }
-        }
-    }
-
-    private static void move(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
-        }
     }
 
     private static PublicKey toPublicKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
