@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.PublicKey;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -29,13 +30,13 @@ class KeyFileReplacementTest {
     void replacesExistingFiles() throws Exception {
         Path secretFile = directory.resolve("aes.key");
         Path publicFile = directory.resolve("public.pem");
-        KeyStorageUtil.saveAesKey(KeyGeneratorUtil.generateAesKey(), secretFile);
-        KeyStorageUtil.savePublicKey(publicKey(), publicFile);
+        KeyStorageUtil.saveAesKey(KeyGeneratorUtil.generateAesKey(), secretFile, StandardCopyOption.REPLACE_EXISTING);
+        KeyStorageUtil.savePublicKey(publicKey(), publicFile, StandardCopyOption.REPLACE_EXISTING);
         SecretKey secretKey = KeyGeneratorUtil.generateAesKey();
         PublicKey publicKey = publicKey();
 
-        KeyStorageUtil.saveAesKey(secretKey, secretFile);
-        KeyStorageUtil.savePublicKey(publicKey, publicFile);
+        KeyStorageUtil.saveAesKey(secretKey, secretFile, StandardCopyOption.REPLACE_EXISTING);
+        KeyStorageUtil.savePublicKey(publicKey, publicFile, StandardCopyOption.REPLACE_EXISTING);
 
         assertThat(KeyStorageUtil.loadAesKey(secretFile)).isEqualTo(secretKey);
         assertThat(KeyStorageUtil.loadPublicKey(publicFile)).isEqualTo(publicKey);
@@ -46,7 +47,7 @@ class KeyFileReplacementTest {
     @Test
     void replacesAFileThatIsOpenForAShortTime() throws Exception {
         Path file = directory.resolve("public.pem");
-        KeyStorageUtil.savePublicKey(publicKey(), file);
+        KeyStorageUtil.savePublicKey(publicKey(), file, StandardCopyOption.REPLACE_EXISTING);
         PublicKey key = publicKey();
 
         CompletableFuture<Void> saving;
@@ -54,7 +55,7 @@ class KeyFileReplacementTest {
             assertThat(open.read()).isPositive();
             saving = CompletableFuture.runAsync(() -> {
                 try {
-                    KeyStorageUtil.savePublicKey(key, file);
+                    KeyStorageUtil.savePublicKey(key, file, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
@@ -72,12 +73,13 @@ class KeyFileReplacementTest {
     void keepsTheOldKeyIfTheFileIsStillOpen() throws Exception {
         Path file = directory.resolve("aes.key");
         SecretKey key = KeyGeneratorUtil.generateAesKey();
-        KeyStorageUtil.saveAesKey(key, file);
+        KeyStorageUtil.saveAesKey(key, file, StandardCopyOption.REPLACE_EXISTING);
         SecretKey other = KeyGeneratorUtil.generateAesKey();
 
         try (InputStream open = new FileInputStream(file.toFile())) {
             assertThat(open.read()).isPositive();
-            assertThatThrownBy(() -> KeyStorageUtil.saveAesKey(other, file)).isInstanceOf(IOException.class);
+            assertThatThrownBy(() -> KeyStorageUtil.saveAesKey(other, file, StandardCopyOption.REPLACE_EXISTING))
+                    .isInstanceOf(IOException.class);
         }
 
         assertThat(KeyStorageUtil.loadAesKey(file)).isEqualTo(key);
@@ -89,12 +91,13 @@ class KeyFileReplacementTest {
     void keepsAReadOnlyFileOnWindows() throws Exception {
         Path file = directory.resolve("public.pem");
         PublicKey key = publicKey();
-        KeyStorageUtil.savePublicKey(key, file);
+        KeyStorageUtil.savePublicKey(key, file, StandardCopyOption.REPLACE_EXISTING);
         assertThat(file.toFile().setReadOnly()).isTrue();
         PublicKey other = publicKey();
 
         try {
-            assertThatThrownBy(() -> KeyStorageUtil.savePublicKey(other, file)).isInstanceOf(IOException.class);
+            assertThatThrownBy(() -> KeyStorageUtil.savePublicKey(other, file, StandardCopyOption.REPLACE_EXISTING))
+                    .isInstanceOf(IOException.class);
             assertThat(KeyStorageUtil.loadPublicKey(file)).isEqualTo(key);
             assertOnlyFiles(file);
         } finally {

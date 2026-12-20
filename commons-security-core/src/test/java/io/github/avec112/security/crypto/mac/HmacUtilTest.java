@@ -86,4 +86,19 @@ class HmacUtilTest {
         assertThatThrownBy(() -> KeyStorageUtil.loadHmacKeyEncrypted(encrypted, new Password("wrong")))
                 .isInstanceOf(BadCipherTextException.class);
     }
+
+    /** 0.10.0 accepted AES keys, so their HMACs must still be verified, but no new ones are made. */
+    @Test
+    void aesKeysOnlyVerify() throws Exception {
+        SecretKey aesKey = KeyGeneratorUtil.generateAesKey();
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(aesKey.getEncoded(), "HmacSHA256"));
+        byte[] old = mac.doFinal(DATA.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> HmacUtil.hmac(DATA, aesKey)).isInstanceOf(InvalidKeyException.class);
+        assertThatThrownBy(() -> CryptoUtil.hmac(DATA.getBytes(java.nio.charset.StandardCharsets.UTF_8), aesKey))
+                .isInstanceOf(InvalidKeyException.class);
+        assertThat(HmacUtil.verify(old, DATA, aesKey)).isTrue();
+        assertThat(CryptoUtil.verifyHmac(old, DATA, aesKey)).isTrue();
+    }
 }

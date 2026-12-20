@@ -78,10 +78,13 @@ public class KeygenCommand implements Callable<Integer> {
         }
         KeyStorageUtil.savePublicKey(keyPair.getPublic(), publicKey);
 
-        KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair);
+        KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair.getPublic());
         // The size of post-quantum keys is not given as a number of bits
-        String bits = metadata.getKeySize() > 0 ? ", " + metadata.getKeySize() + " bits" : "";
-        spec.commandLine().getOut().println("Generated: " + metadata.getAlgorithm() + bits);
+        String bits =
+                metadata.getKeySize().isPresent() ? ", " + metadata.getKeySize().getAsInt() + " bits" : "";
+        spec.commandLine()
+                .getOut()
+                .println("Generated: " + metadata.getAlgorithm().getAlgorithmName() + bits);
         return 0;
     }
 

@@ -1,0 +1,166 @@
+package io.github.avec112.security.crypto;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.avec112.security.crypto.domain.Password;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.KeyPair;
+import java.security.spec.InvalidKeySpecException;
+import java.util.List;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** A lost key cannot be recreated, so mistakes must give an exception before anything is written. */
+class KeyFileSafetyTest {
+
+    private static final Password PASSWORD = new Password("StrongPassword123!");
+
+    @TempDir
+    Path dir;
+
+    interface Save {
+        void to(Path file, java.nio.file.CopyOption... options) throws Exception;
+    }
+
+    private static List<Save> allSaveMethods() throws Exception {
+        KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
+        SecretKey aes = KeyGeneratorUtil.generateAesKey();
+        SecretKey hmac = KeyGeneratorUtil.generateHmacKey();
+        return List.of(
+                (file, options) -> KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), file, options),
+                (file, options) ->
+                        KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), PASSWORD, file, options),
+                (file, options) -> KeyStorageUtil.savePublicKey(keyPair.getPublic(), file, options),
+                (file, options) -> KeyStorageUtil.saveAesKey(aes, file, options),
+                (file, options) -> KeyStorageUtil.saveAesKeyEncrypted(aes, PASSWORD, file, options),
+                (file, options) -> KeyStorageUtil.saveHmacKey(hmac, file, options),
+                (file, options) -> KeyStorageUtil.saveHmacKeyEncrypted(hmac, PASSWORD, file, options));
+    }
+
+    @Test
+    void anExistingFileIsNotReplaced() throws Exception {
+        int i = 0;
+        for (Save save : allSaveMethods()) {
+            Path file = dir.resolve("key" + i++);
+            Files.writeString(file, "old key");
+
+            assertThatThrownBy(() -> save.to(file)).isInstanceOf(FileAlreadyExistsException.class);
+            assertThat(file).hasContent("old key");
+            try (var files = Files.list(dir)) {
+                assertThat(files).as("no temporary file is left").hasSize(i);
+            }
+        }
+    }
+
+    @Test
+    void anExistingFileIsReplacedWhenAskedFor() throws Exception {
+        int i = 0;
+        for (Save save : allSaveMethods()) {
+            Path file = dir.resolve("key" + i++);
+            Files.writeString(file, "old key");
+
+            save.to(file, StandardCopyOption.REPLACE_EXISTING);
+
+            assertThat(Files.readString(file)).isNotEqualTo("old key");
+        }
+    }
+
+    @Test
+    void aNewFileIsCreatedWithoutOptions() throws Exception {
+        int i = 0;
+        for (Save save : allSaveMethods()) {
+            Path file = dir.resolve("key" + i++);
+            save.to(file);
+            assertThat(file).exists();
+        }
+    }
+
+    @Test
+    void otherOptionsAreRejected() throws Exception {
+        for (Save save : allSaveMethods()) {
+            Path file = dir.resolve("key");
+            assertThatThrownBy(() -> save.to(file, StandardCopyOption.ATOMIC_MOVE))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> save.to(file, LinkOption.NOFOLLOW_LINKS))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(file).doesNotExist();
+        }
+    }
+
+    /** Catching IOException to mean "no key yet" must not also catch "this is another kind of key file". */
+    @Test
+    void wrongContentIsNotAnIoException() throws Exception {
+        Path encrypted = dir.resolve("encrypted");
+        KeyStorageUtil.saveAesKeyEncrypted(KeyGeneratorUtil.generateAesKey(), PASSWORD, encrypted);
+        Path pem = dir.resolve("pem");
+        KeyStorageUtil.savePublicKey(KeyGeneratorUtil.generateEd25519KeyPair().getPublic(), pem);
+        Path damaged = dir.resolve("damaged");
+        Files.writeString(damaged, "not Base64!");
+        Path empty = dir.resolve("empty");
+        Files.writeString(empty, "");
+        Path notText = dir.resolve("not-text");
+        Files.write(notText, new byte[] {(byte) 0xff, 'A', 'A', '='});
+
+        for (Path file : List.of(encrypted, pem, damaged, empty, notText)) {
+            assertThatThrownBy(() -> KeyStorageUtil.loadAesKey(file)).isInstanceOf(InvalidKeySpecException.class);
+            assertThatThrownBy(() -> KeyStorageUtil.loadHmacKey(file)).isInstanceOf(InvalidKeySpecException.class);
+        }
+    }
+
+    @Test
+    void aMissingFileIsAnIoException() {
+        Path missing = dir.resolve("missing");
+
+        assertThatThrownBy(() -> KeyStorageUtil.loadAesKey(missing))
+                .isInstanceOf(java.nio.file.NoSuchFileException.class);
+    }
+
+    @Test
+    void secretKeysMustHaveTheRightType() throws Exception {
+        SecretKey aes = KeyGeneratorUtil.generateAesKey();
+        SecretKey hmac = KeyGeneratorUtil.generateHmacKey();
+        Path file = dir.resolve("key");
+
+        assertThatThrownBy(() -> KeyStorageUtil.saveAesKey(hmac, file)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> KeyStorageUtil.saveAesKeyEncrypted(hmac, PASSWORD, file))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> KeyStorageUtil.saveHmacKey(aes, file)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> KeyStorageUtil.saveHmacKeyEncrypted(aes, PASSWORD, file))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(file).doesNotExist();
+    }
+
+    @Test
+    void hmacKeysMustHaveAtLeast128Bits() throws Exception {
+        Path file = dir.resolve("key");
+
+        assertThatThrownBy(() -> KeyStorageUtil.saveHmacKey(new SecretKeySpec(new byte[15], "HmacSHA256"), file))
+                .isInstanceOf(IllegalArgumentException.class);
+        KeyStorageUtil.saveHmacKey(new SecretKeySpec(new byte[16], "HmacSHA512"), file);
+        assertThat(KeyStorageUtil.loadHmacKey(file).getEncoded()).hasSize(16);
+    }
+
+    /** Such as a key in an HSM. */
+    @Test
+    void keysWithoutAValueAreRejected() throws Exception {
+        Path file = dir.resolve("key");
+        SecretKey hidden = new SecretKeySpec(new byte[32], "AES") {
+            @Override
+            public byte[] getEncoded() {
+                return null;
+            }
+        };
+
+        assertThatThrownBy(() -> KeyStorageUtil.saveAesKey(hidden, file))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exported");
+        assertThat(file).doesNotExist();
+    }
+}

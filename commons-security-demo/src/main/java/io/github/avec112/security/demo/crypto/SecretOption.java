@@ -5,6 +5,7 @@ import io.github.avec112.security.crypto.aes.KeyRing;
 import io.github.avec112.security.crypto.domain.Password;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.crypto.SecretKey;
@@ -49,11 +50,11 @@ class SecretOption {
         return new Password(password);
     }
 
-    SecretKey loadKey() throws IOException {
+    SecretKey loadKey() throws IOException, GeneralSecurityException {
         return KeyStorageUtil.loadAesKey(keyFile);
     }
 
-    KeyRing loadKeyRing() throws IOException {
+    KeyRing loadKeyRing() throws IOException, GeneralSecurityException {
         KeyRing keys = null;
         for (Map.Entry<String, Path> entry : keyFiles.entrySet()) {
             SecretKey key = KeyStorageUtil.loadAesKey(entry.getValue());

@@ -3,27 +3,36 @@ package io.github.avec112.security.crypto;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import io.github.avec112.security.internal.TemporaryFile;
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.CopyOption;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.*;
-import java.security.interfaces.ECPrivateKey;
-import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.ECKey;
+import java.security.interfaces.RSAKey;
 import java.security.spec.InvalidKeySpecException;
+import java.security.spec.NamedParameterSpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
@@ -40,6 +49,10 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  *
  * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
  * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
+ *
+ * An existing file is never replaced, unless {@link StandardCopyOption#REPLACE_EXISTING} is given. Without it, saving
+ * throws {@link FileAlreadyExistsException}, since a lost key cannot be recreated. With POSIX, a file that another program
+ * creates at the same moment can still be replaced, since the check and the move are two operations.
  *
  * All files, also those with public keys, are written to a temporary file in the same directory, so the user must be able
  * to create files there. An existing file is then replaced atomically, so that the old or the new key is always in place.
@@ -62,6 +75,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     private static final String PUBLIC_KEY = "PUBLIC KEY";
     private static final String TEMPORARY_PREFIX = ".key";
     private static final int MAX_LINKS = 40; // the same as Linux
+    private static final int MINIMUM_HMAC_KEY_BYTES = 16;
+    private static final int ED25519_BITS = 256;
 
     private KeyStorageUtil() {}
 
@@ -74,9 +89,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param privateKey the private key to save
      * @param filePath path where to save the key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
+     * @throws IOException if the file cannot be written
+     * @throws IllegalArgumentException if the key cannot be exported, such as one in an HSM
      */
-    public static void savePrivateKey(PrivateKey privateKey, Path filePath) throws IOException {
-        writeSecret(filePath, privateKeyToPem(privateKey));
+    public static void savePrivateKey(PrivateKey privateKey, Path filePath, CopyOption... options) throws IOException {
+        writeSecret(filePath, privateKeyToPem(privateKey), options);
     }
 
     /**
@@ -85,26 +104,33 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the private key to save
      * @param password password for encryption, cannot be blank
      * @param filePath path where to save the key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
      * @throws BadCipherConfigurationException if encryption fails
+     * @throws IllegalArgumentException if the key cannot be exported, such as one in an HSM
      */
-    public static void savePrivateKeyEncrypted(PrivateKey privateKey, Password password, Path filePath)
+    public static void savePrivateKeyEncrypted(
+            PrivateKey privateKey, Password password, Path filePath, CopyOption... options)
             throws IOException, BadCipherConfigurationException {
-        writeSecret(filePath, privateKeyToPem(privateKey, password));
+        writeSecret(filePath, privateKeyToPem(privateKey, password), options);
     }
 
     /**
      * Saves a public key to disk in X.509 PEM format.
      *
-     * <p>An existing file is replaced, also if it is read-only (except on Windows). The new file gets the same POSIX permissions and group. If
-     * that is not allowed, saving fails and the existing file is kept. The owner is the user who saves the key.</p>
+     * <p>With {@code REPLACE_EXISTING}, an existing file is replaced, also if it is read-only (except on Windows). The new
+     * file gets the same POSIX permissions and group. If that is not allowed, saving fails and the existing file is kept.
+     * The owner is the user who saves the key.</p>
      *
      * @param publicKey the public key to save
      * @param filePath path where to save the key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written, or the group cannot be kept
      */
-    public static void savePublicKey(PublicKey publicKey, Path filePath) throws IOException {
-        writePublic(filePath, publicKeyToPem(publicKey));
+    public static void savePublicKey(PublicKey publicKey, Path filePath, CopyOption... options) throws IOException {
+        writePublic(filePath, publicKeyToPem(publicKey), options);
     }
 
     // ========== Asymmetric Key Loading ==========
@@ -213,12 +239,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param secretKey the AES key to save
      * @param filePath path where to save the key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
-     * @throws IllegalArgumentException if the key is not 128, 192 or 256 bits
+     * @throws IllegalArgumentException if the key is not an AES key of 128, 192 or 256 bits, or cannot be exported
      */
-    public static void saveAesKey(SecretKey secretKey, Path filePath) throws IOException {
-        requireAesKeyLength(secretKey);
-        saveSecretKey(secretKey, filePath);
+    public static void saveAesKey(SecretKey secretKey, Path filePath, CopyOption... options) throws IOException {
+        saveSecretKey(requireAesKey(secretKey), filePath, options);
     }
 
     /**
@@ -227,14 +254,15 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param secretKey the AES key to save
      * @param password password for encryption
      * @param filePath path where to save the encrypted key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
      * @throws BadCipherConfigurationException if encryption fails
-     * @throws IllegalArgumentException if the key is not 128, 192 or 256 bits
+     * @throws IllegalArgumentException if the key is not an AES key of 128, 192 or 256 bits, or cannot be exported
      */
-    public static void saveAesKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
+    public static void saveAesKeyEncrypted(SecretKey secretKey, Password password, Path filePath, CopyOption... options)
             throws IOException, BadCipherConfigurationException {
-        requireAesKeyLength(secretKey);
-        saveSecretKeyEncrypted(secretKey, password, filePath);
+        saveSecretKeyEncrypted(requireAesKey(secretKey), password, filePath, options);
     }
 
     /**
@@ -242,9 +270,10 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param filePath path to the key file
      * @return loaded SecretKey
-     * @throws IOException if the file cannot be read, is empty, is encrypted or is in PEM format
+     * @throws IOException if the file cannot be read
+     * @throws InvalidKeySpecException if the file is empty, encrypted, in PEM format or not valid Base64
      */
-    public static SecretKey loadAesKey(Path filePath) throws IOException {
+    public static SecretKey loadAesKey(Path filePath) throws IOException, InvalidKeySpecException {
         return loadSecretKey(filePath, "AES");
     }
 
@@ -270,10 +299,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param secretKey the HMAC key to save
      * @param filePath path where to save the key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
+     * @throws IllegalArgumentException if the key is not an HMAC key of at least 128 bits, or cannot be exported
      */
-    public static void saveHmacKey(SecretKey secretKey, Path filePath) throws IOException {
-        saveSecretKey(secretKey, filePath);
+    public static void saveHmacKey(SecretKey secretKey, Path filePath, CopyOption... options) throws IOException {
+        saveSecretKey(requireHmacKey(secretKey), filePath, options);
     }
 
     /**
@@ -282,12 +314,16 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param secretKey the HMAC key to save
      * @param password password for encryption
      * @param filePath path where to save the encrypted key
+     * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
+     * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
      * @throws BadCipherConfigurationException if encryption fails
+     * @throws IllegalArgumentException if the key is not an HMAC key of at least 128 bits, or cannot be exported
      */
-    public static void saveHmacKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
+    public static void saveHmacKeyEncrypted(
+            SecretKey secretKey, Password password, Path filePath, CopyOption... options)
             throws IOException, BadCipherConfigurationException {
-        saveSecretKeyEncrypted(secretKey, password, filePath);
+        saveSecretKeyEncrypted(requireHmacKey(secretKey), password, filePath, options);
     }
 
     /**
@@ -295,9 +331,10 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      *
      * @param filePath path to the key file
      * @return loaded SecretKey
-     * @throws IOException if the file cannot be read, is empty, is encrypted or is in PEM format
+     * @throws IOException if the file cannot be read
+     * @throws InvalidKeySpecException if the file is empty, encrypted, in PEM format or not valid Base64
      */
-    public static SecretKey loadHmacKey(Path filePath) throws IOException {
+    public static SecretKey loadHmacKey(Path filePath) throws IOException, InvalidKeySpecException {
         return loadSecretKey(filePath, "HmacSHA256");
     }
 
@@ -316,38 +353,72 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         return loadSecretKeyEncrypted(filePath, password, "HmacSHA256");
     }
 
-    /** Loading does not check this, since 0.10.0 could save other lengths and encrypt streams with them. */
-    private static void requireAesKeyLength(SecretKey secretKey) {
-        int length = secretKey.getEncoded().length;
+    /**
+     * The file does not say what the key is for, so this is the only place where a mix-up can be detected. Loading does
+     * not check the length, since 0.10.0 could save other lengths and encrypt streams with them.
+     */
+    private static byte[] requireAesKey(SecretKey secretKey) {
+        byte[] encoded = requireValue(secretKey, "AES".equalsIgnoreCase(secretKey.getAlgorithm()), "an AES key");
+        int length = encoded.length;
         if (length != 16 && length != 24 && length != 32) {
             throw new IllegalArgumentException("The AES key must be 128, 192 or 256 bits");
         }
+        return encoded;
     }
 
-    private static void saveSecretKey(SecretKey secretKey, Path filePath) throws IOException {
-        writeSecret(filePath, EncodingUtil.base64Encode(secretKey.getEncoded()));
+    private static byte[] requireHmacKey(SecretKey secretKey) {
+        String algorithm = secretKey.getAlgorithm();
+        byte[] encoded = requireValue(
+                secretKey, algorithm != null && algorithm.regionMatches(true, 0, "Hmac", 0, 4), "an HMAC key");
+        if (encoded.length < MINIMUM_HMAC_KEY_BYTES) {
+            throw new IllegalArgumentException(
+                    "The HMAC key must have at least " + MINIMUM_HMAC_KEY_BYTES * Byte.SIZE + " bits");
+        }
+        return encoded;
     }
 
-    private static void saveSecretKeyEncrypted(SecretKey secretKey, Password password, Path filePath)
+    private static byte[] requireValue(SecretKey secretKey, boolean rightType, String type) {
+        if (!rightType) {
+            throw new IllegalArgumentException("The key must be " + type + ", but was: " + secretKey.getAlgorithm());
+        }
+        byte[] encoded = secretKey.getEncoded();
+        if (encoded == null) {
+            throw new IllegalArgumentException("The key cannot be exported, such as one in an HSM");
+        }
+        return encoded;
+    }
+
+    private static void saveSecretKey(byte[] key, Path filePath, CopyOption... options) throws IOException {
+        writeSecret(filePath, EncodingUtil.base64Encode(key), options);
+    }
+
+    private static void saveSecretKeyEncrypted(byte[] key, Password password, Path filePath, CopyOption... options)
             throws IOException, BadCipherConfigurationException {
-        PlainText keyData = new PlainText(EncodingUtil.base64Encode(secretKey.getEncoded()));
+        PlainText keyData = new PlainText(EncodingUtil.base64Encode(key));
         CipherText encrypted = CryptoUtil.aesEncrypt(keyData, password);
-        writeSecret(filePath, encrypted.getValue());
+        writeSecret(filePath, encrypted.getValue(), options);
     }
 
-    private static SecretKey loadSecretKey(Path filePath, String algorithm) throws IOException {
-        String encoded = Files.readString(filePath, StandardCharsets.UTF_8);
+    private static SecretKey loadSecretKey(Path filePath, String algorithm)
+            throws IOException, InvalidKeySpecException {
+        String encoded;
+        try {
+            encoded = Files.readString(filePath, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException e) {
+            throw new InvalidKeySpecException("The file is damaged, or does not contain a secret key", e);
+        }
         // Neither is valid Base64, but the message says what is wrong
         if (encoded.contains(".") || encoded.contains("-----BEGIN")) {
-            throw new IOException("The file is encrypted or in PEM format, and not an unencrypted secret key");
+            throw new InvalidKeySpecException(
+                    "The file is encrypted or in PEM format, and not an unencrypted secret key");
         }
         if (encoded.isBlank()) {
-            throw new IOException("The file does not contain a key");
+            throw new InvalidKeySpecException("The file does not contain a key");
         }
         try {
             return new SecretKeySpec(EncodingUtil.base64Decode(encoded), algorithm);
         } catch (IllegalArgumentException e) {
-            throw new IOException("The file is damaged, or does not contain a secret key", e);
+            throw new InvalidKeySpecException("The file is damaged, or does not contain a secret key", e);
         }
     }
 
@@ -538,34 +609,68 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         return toPublicKey(decodePublicKey(base64Key), algorithm);
     }
 
-    // ========== Key Validation ==========
+    // ========== Key Information ==========
 
     /**
-     * Validates RSA key strength meets minimum requirements.
+     * Tells which algorithm a public or private key is for, and its size. Use it to check a key from someone else before it
+     * is trusted, since weak keys are accepted when decrypting and verifying.
      *
-     * @param keyPair the key pair to validate
-     * @param minimumBits minimum key size in bits (e.g., 2048)
-     * @return true if key meets requirements
+     * @param key a public or private key
+     * @return the algorithm and the size
+     * @throws IllegalArgumentException if the key is not for a supported algorithm
      */
-    public static boolean isRsaKeySufficient(KeyPair keyPair, int minimumBits) {
-        if (!(keyPair.getPrivate() instanceof RSAPrivateKey)) {
-            return false;
+    public static KeyMetadata getKeyMetadata(Key key) {
+        Objects.requireNonNull(key, "key cannot be null");
+        if (!(key instanceof PublicKey) && !(key instanceof PrivateKey)) {
+            throw new IllegalArgumentException("The key must be a public or private key");
         }
-        RSAPrivateKey privateKey = (RSAPrivateKey) keyPair.getPrivate();
-        return privateKey.getModulus().bitLength() >= minimumBits;
+        KeyAlgorithm algorithm = algorithmOf(key)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("The key is for an unsupported algorithm: " + key.getAlgorithm()));
+        return new KeyMetadata(algorithm, keySizeOf(key, algorithm));
     }
 
-    /**
-     * Gets metadata about a key pair.
-     *
-     * @param keyPair the key pair to inspect
-     * @return KeyMetadata with algorithm, size, and type info. The size is -1 for post-quantum keys, since a number of
-     *     bits does not describe their strength
-     */
-    public static KeyMetadata getKeyMetadata(KeyPair keyPair) {
-        String algorithm = keyPair.getPrivate().getAlgorithm();
-        int keySize = getKeySize(keyPair.getPrivate());
-        return new KeyMetadata(algorithm, keySize, keyPair.getPrivate().getFormat());
+    private static Optional<KeyAlgorithm> algorithmOf(Key key) {
+        String name = key.getAlgorithm();
+        if (name == null) {
+            return Optional.empty();
+        }
+        if (key instanceof RSAKey) {
+            return Optional.of(KeyAlgorithm.RSA);
+        }
+        if (key instanceof ECKey) {
+            return Optional.of(KeyAlgorithm.EC);
+        }
+        if (isEd25519(key)) {
+            return Optional.of(KeyAlgorithm.ED25519);
+        }
+        for (KeyAlgorithm algorithm : KeyAlgorithm.values()) {
+            if (algorithm.getAlgorithmName().equalsIgnoreCase(name)) {
+                return Optional.of(algorithm);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The JDK calls Ed25519 and Ed448 keys {@code EdDSA}, so the curve must be checked. */
+    private static boolean isEd25519(Key key) {
+        if ("Ed25519".equalsIgnoreCase(key.getAlgorithm())) {
+            return true;
+        }
+        return key instanceof java.security.interfaces.EdECKey edKey
+                && NamedParameterSpec.ED25519
+                        .getName()
+                        .equalsIgnoreCase(edKey.getParams().getName());
+    }
+
+    private static OptionalInt keySizeOf(Key key, KeyAlgorithm algorithm) {
+        return switch (algorithm) {
+            case RSA -> OptionalInt.of(((RSAKey) key).getModulus().bitLength());
+            case EC -> OptionalInt.of(((ECKey) key).getParams().getOrder().bitLength());
+            case ED25519 -> OptionalInt.of(ED25519_BITS);
+            // A number of bits does not describe the strength of post-quantum keys
+            case X_WING, ML_DSA_65_ED25519 -> OptionalInt.empty();
+        };
     }
 
     // ========== Helper Methods ==========
@@ -577,7 +682,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     private static byte[] encode(PrivateKey privateKey) {
         byte[] encoded = privateKey.getEncoded();
         if (encoded == null) {
-            return null; // the key cannot be exported, such as one in an HSM
+            throw new IllegalArgumentException("The private key cannot be exported, such as one in an HSM");
         }
         PrivateKeyInfo info = PrivateKeyInfo.getInstance(encoded);
         AlgorithmIdentifier algorithm = info.getPrivateKeyAlgorithm();
@@ -591,19 +696,42 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
     }
 
-    private static void writeSecret(Path filePath, String content) throws IOException {
+    private static void writeSecret(Path filePath, String content, CopyOption... options) throws IOException {
+        boolean replace = replaceExisting(options);
         try (TemporaryFile file = TemporaryFile.forOwner(targetOf(filePath), TEMPORARY_PREFIX)) {
             file.out().write(content.getBytes(StandardCharsets.UTF_8));
-            file.replaceTarget();
+            moveToTarget(file, replace);
         }
     }
 
     /** Like {@link #writeSecret}, but with the permissions and group of the existing file, or the default ones for a new file. */
-    private static void writePublic(Path filePath, String content) throws IOException {
+    private static void writePublic(Path filePath, String content, CopyOption... options) throws IOException {
+        boolean replace = replaceExisting(options);
         try (TemporaryFile file = TemporaryFile.withDefaultPermissions(targetOf(filePath), TEMPORARY_PREFIX)) {
             file.out().write(content.getBytes(StandardCharsets.UTF_8));
-            file.copyPermissionsOfTarget();
+            if (replace) {
+                file.copyPermissionsOfTarget();
+            }
+            moveToTarget(file, replace);
+        }
+    }
+
+    private static boolean replaceExisting(CopyOption... options) {
+        boolean replace = false;
+        for (CopyOption option : options) {
+            if (option != StandardCopyOption.REPLACE_EXISTING) {
+                throw new IllegalArgumentException("Only REPLACE_EXISTING is supported, but was: " + option);
+            }
+            replace = true;
+        }
+        return replace;
+    }
+
+    private static void moveToTarget(TemporaryFile file, boolean replace) throws IOException {
+        if (replace) {
             file.replaceTarget();
+        } else {
+            file.moveToNewTarget();
         }
     }
 
@@ -675,24 +803,14 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         throw new InvalidKeySpecException("The key is for an unsupported algorithm: " + id);
     }
 
-    private static int getKeySize(PrivateKey privateKey) {
-        if (privateKey instanceof RSAPrivateKey) {
-            return ((RSAPrivateKey) privateKey).getModulus().bitLength();
-        } else if (privateKey instanceof ECPrivateKey) {
-            return ((ECPrivateKey) privateKey).getParams().getOrder().bitLength();
-        } else if (KeyAlgorithm.ED25519.getAlgorithmName().equals(privateKey.getAlgorithm())) {
-            return EccCurve.ED25519.getKeySize();
-        }
-        return -1; // Unknown
-    }
-
-    /**
-     * Metadata about a cryptographic key.
-     */
+    /** The algorithm and size of a public or private key. */
     @Value
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     public static class KeyMetadata {
-        String algorithm;
-        int keySize;
-        String format;
+        /** The algorithm that the key is for. */
+        KeyAlgorithm algorithm;
+
+        /** The size in bits, which is empty for post-quantum keys. */
+        OptionalInt keySize;
     }
 }

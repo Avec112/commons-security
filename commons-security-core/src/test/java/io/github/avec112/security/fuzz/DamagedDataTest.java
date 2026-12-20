@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
+import java.security.spec.InvalidKeySpecException;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -270,14 +271,16 @@ class DamagedDataTest {
     void aesKeyFile() throws Exception {
         Path file = directory.resolve("aes.key");
 
+        // Bytes and not text, so that the file can also be invalid UTF-8
         forChangesTo(
-                sample("aesKey.plain"),
+                sample("aesKey.plain").getBytes(StandardCharsets.UTF_8),
                 SLOW_ROUNDS,
-                text -> {
-                    SecretKey key = KeyStorageUtil.loadAesKey(Files.writeString(file, text));
+                data -> {
+                    SecretKey key = KeyStorageUtil.loadAesKey(Files.write(file, data));
+                    String text = new String(data, StandardCharsets.UTF_8);
                     assertThat(EncodingUtil.base64Encode(key.getEncoded())).isEqualTo(text.replaceAll("\\s", ""));
                 },
-                IOException.class);
+                InvalidKeySpecException.class);
     }
 
     private static void decryptText(String name, int rounds, Decryption<String> decryption) throws Exception {

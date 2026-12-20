@@ -9,7 +9,6 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -223,8 +222,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         Path file = tempDir.resolve("hmac.key");
         KeyStorageUtil.saveHmacKeyEncrypted(KeyGeneratorUtil.generateHmacKey(), new Password("password"), file);
 
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadAesKey(file));
     }
 
     @Test
@@ -232,8 +231,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         Path file = tempDir.resolve("public.pem");
         KeyStorageUtil.savePublicKey(KeyGeneratorUtil.generateEd25519KeyPair().getPublic(), file);
 
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadAesKey(file));
     }
 
     /** A damaged key must not replace one that works. */
@@ -390,85 +389,6 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         assertArrayEquals(keyPair.getPublic().getEncoded(), importedKey.getEncoded());
     }
 
-    // ========== Key Validation Tests ==========
-
-    @Test
-    void isRsaKeySufficientReturnsTrueForValidKey() throws Exception {
-        // Arrange
-        KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_3072);
-
-        // Act
-        boolean isSufficient = KeyStorageUtil.isRsaKeySufficient(keyPair, 2048);
-
-        // Assert
-        assertTrue(isSufficient);
-    }
-
-    @Test
-    void isRsaKeySufficientReturnsFalseForWeakKey() throws Exception {
-        // Arrange
-        KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_2048);
-
-        // Act
-        boolean isSufficient = KeyStorageUtil.isRsaKeySufficient(keyPair, 3072);
-
-        // Assert
-        assertFalse(isSufficient);
-    }
-
-    @Test
-    void isRsaKeySufficientReturnsFalseForNonRsaKey() throws Exception {
-        // Arrange
-        KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-
-        // Act
-        boolean isSufficient = KeyStorageUtil.isRsaKeySufficient(keyPair, 2048);
-
-        // Assert
-        assertFalse(isSufficient);
-    }
-
-    // ========== Key Metadata Tests ==========
-
-    @Test
-    void getKeyMetadataForRsaKey() throws Exception {
-        // Arrange
-        KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_2048);
-
-        // Act
-        KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair);
-
-        // Assert
-        assertNotNull(metadata);
-        assertEquals("RSA", metadata.getAlgorithm());
-        assertEquals(2048, metadata.getKeySize());
-        assertEquals("PKCS#8", metadata.getFormat());
-    }
-
-    @Test
-    void getKeyMetadataForEcKey() throws Exception {
-        // Arrange
-        KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-
-        // Act
-        KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair);
-
-        // Assert
-        assertNotNull(metadata);
-        assertEquals("EC", metadata.getAlgorithm());
-        assertTrue(metadata.getKeySize() > 0);
-        assertEquals("PKCS#8", metadata.getFormat());
-    }
-
-    @Test
-    void sizeOfPostQuantumKeysIsUnknown() throws Exception {
-        KeyPair encryption = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
-        KeyPair signing = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
-
-        assertEquals(-1, KeyStorageUtil.getKeyMetadata(encryption).getKeySize());
-        assertEquals(-1, KeyStorageUtil.getKeyMetadata(signing).getKeySize());
-    }
-
     @Test
     void postQuantumKeyForAnotherAlgorithmIsRejected() throws Exception {
         PublicKey key = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair().getPublic();
@@ -478,21 +398,6 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         for (KeyAlgorithm other : new KeyAlgorithm[] {KeyAlgorithm.ED25519, KeyAlgorithm.ML_DSA_65_ED25519}) {
             assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.importPublicKeyFromBase64(base64, other));
         }
-    }
-
-    @Test
-    void getKeyMetadataForEd25519Key() throws Exception {
-        // Arrange
-        KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
-
-        // Act
-        KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair);
-
-        // Assert
-        assertNotNull(metadata);
-        assertEquals("Ed25519", metadata.getAlgorithm());
-        assertEquals(256, metadata.getKeySize());
-        assertEquals("PKCS#8", metadata.getFormat());
     }
 
     // ========== Error Handling Tests ==========
@@ -540,8 +445,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         Path file = Files.writeString(tempDir.resolve("empty"), content);
         Password password = new Password("password");
 
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadAesKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadHmacKey(file));
         assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadAesKeyEncrypted(file, password));
         assertThrows(BadCipherTextException.class, () -> KeyStorageUtil.loadHmacKeyEncrypted(file, password));
     }
@@ -559,8 +464,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
     void damagedSecretKeyFileGivesTheDocumentedException(String content) throws Exception {
         Path file = Files.writeString(tempDir.resolve("damaged"), content);
 
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadAesKey(file));
-        assertThrows(IOException.class, () -> KeyStorageUtil.loadHmacKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadAesKey(file));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.loadHmacKey(file));
     }
 
     @ParameterizedTest

@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
@@ -47,28 +48,30 @@ class KeyFilePermissionsTest {
 
     @Test
     void privateKey() throws Exception {
-        KeyStorageUtil.savePrivateKey(keyPair().getPrivate(), file);
+        KeyStorageUtil.savePrivateKey(keyPair().getPrivate(), file, StandardCopyOption.REPLACE_EXISTING);
 
         assertOnlyOwnerHasAccess();
     }
 
     @Test
     void encryptedPrivateKey() throws Exception {
-        KeyStorageUtil.savePrivateKeyEncrypted(keyPair().getPrivate(), PASSWORD, file);
+        KeyStorageUtil.savePrivateKeyEncrypted(
+                keyPair().getPrivate(), PASSWORD, file, StandardCopyOption.REPLACE_EXISTING);
 
         assertOnlyOwnerHasAccess();
     }
 
     @Test
     void aesKey() throws Exception {
-        KeyStorageUtil.saveAesKey(KeyGeneratorUtil.generateAesKey(), file);
+        KeyStorageUtil.saveAesKey(KeyGeneratorUtil.generateAesKey(), file, StandardCopyOption.REPLACE_EXISTING);
 
         assertOnlyOwnerHasAccess();
     }
 
     @Test
     void encryptedAesKey() throws Exception {
-        KeyStorageUtil.saveAesKeyEncrypted(KeyGeneratorUtil.generateAesKey(), PASSWORD, file);
+        KeyStorageUtil.saveAesKeyEncrypted(
+                KeyGeneratorUtil.generateAesKey(), PASSWORD, file, StandardCopyOption.REPLACE_EXISTING);
 
         assertOnlyOwnerHasAccess();
     }
@@ -79,7 +82,7 @@ class KeyFilePermissionsTest {
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
         SecretKey key = KeyGeneratorUtil.generateAesKey();
 
-        KeyStorageUtil.saveAesKey(key, file);
+        KeyStorageUtil.saveAesKey(key, file, StandardCopyOption.REPLACE_EXISTING);
 
         assertOnlyOwnerHasAccess();
         assertThat(KeyStorageUtil.loadAesKey(file)).isEqualTo(key);
@@ -92,12 +95,12 @@ class KeyFilePermissionsTest {
     @Test
     void theFileAlwaysExistsWhileItIsReplaced() throws Exception {
         SecretKey key = KeyGeneratorUtil.generateAesKey();
-        KeyStorageUtil.saveAesKey(key, file);
+        KeyStorageUtil.saveAesKey(key, file, StandardCopyOption.REPLACE_EXISTING);
 
         CompletableFuture<Void> replacements = CompletableFuture.runAsync(() -> {
             try {
                 for (int i = 0; i < 2000; i++) {
-                    KeyStorageUtil.saveAesKey(key, file);
+                    KeyStorageUtil.saveAesKey(key, file, StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -118,7 +121,7 @@ class KeyFilePermissionsTest {
         Path link = Files.createSymbolicLink(directory.resolve("link"), file);
         SecretKey key = KeyGeneratorUtil.generateAesKey();
 
-        KeyStorageUtil.saveAesKey(key, link);
+        KeyStorageUtil.saveAesKey(key, link, StandardCopyOption.REPLACE_EXISTING);
 
         assertThat(link).isSymbolicLink();
         assertThat(KeyStorageUtil.loadAesKey(file)).isEqualTo(key);
@@ -140,7 +143,7 @@ class KeyFilePermissionsTest {
         }
         SecretKey key = KeyGeneratorUtil.generateAesKey();
 
-        KeyStorageUtil.saveAesKey(key, link);
+        KeyStorageUtil.saveAesKey(key, link, StandardCopyOption.REPLACE_EXISTING);
 
         assertThat(link).isSymbolicLink();
         assertThat(target).isRegularFile();
@@ -154,7 +157,8 @@ class KeyFilePermissionsTest {
         Files.createSymbolicLink(first, second);
         SecretKey key = KeyGeneratorUtil.generateAesKey();
 
-        assertThatThrownBy(() -> KeyStorageUtil.saveAesKey(key, first)).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> KeyStorageUtil.saveAesKey(key, first, StandardCopyOption.REPLACE_EXISTING))
+                .isInstanceOf(IOException.class);
 
         assertThat(first).isSymbolicLink();
         assertThat(second).isSymbolicLink();
@@ -177,7 +181,7 @@ class KeyFilePermissionsTest {
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (!attack.isDone() && System.nanoTime() < end) {
             try {
-                KeyStorageUtil.saveAesKey(key, keys.resolve("aes.key"));
+                KeyStorageUtil.saveAesKey(key, keys.resolve("aes.key"), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 // The attacker can always prevent the key from being saved
             }
@@ -222,12 +226,13 @@ class KeyFilePermissionsTest {
     void publicKeyFileIsAlwaysCompleteWhileItIsReplaced() throws Exception {
         PublicKey first = keyPair().getPublic();
         PublicKey second = keyPair().getPublic();
-        KeyStorageUtil.savePublicKey(first, file);
+        KeyStorageUtil.savePublicKey(first, file, StandardCopyOption.REPLACE_EXISTING);
 
         CompletableFuture<Void> replacements = CompletableFuture.runAsync(() -> {
             try {
                 for (int i = 0; i < 2000; i++) {
-                    KeyStorageUtil.savePublicKey(i % 2 == 0 ? second : first, file);
+                    KeyStorageUtil.savePublicKey(
+                            i % 2 == 0 ? second : first, file, StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -252,7 +257,7 @@ class KeyFilePermissionsTest {
         Files.writeString(file, "old");
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(permissions));
 
-        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file);
+        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file, StandardCopyOption.REPLACE_EXISTING);
 
         assertThat(permissionsOf(file)).isEqualTo(permissions);
     }
@@ -276,7 +281,7 @@ class KeyFilePermissionsTest {
         assumeTrue(!group.equals(original));
         view.setGroup(group);
 
-        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file);
+        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file, StandardCopyOption.REPLACE_EXISTING);
 
         PosixFileAttributes attributes = Files.readAttributes(file, PosixFileAttributes.class);
         assertThat(attributes.group()).isEqualTo(group);
@@ -287,7 +292,7 @@ class KeyFilePermissionsTest {
     void newPublicKeyHasTheDefaultPermissions() throws Exception {
         Path other = Files.createFile(directory.resolve("other"));
 
-        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file);
+        KeyStorageUtil.savePublicKey(keyPair().getPublic(), file, StandardCopyOption.REPLACE_EXISTING);
 
         assertThat(permissionsOf(file)).isEqualTo(permissionsOf(other));
     }
@@ -297,8 +302,8 @@ class KeyFilePermissionsTest {
         Path link = Files.createSymbolicLink(directory.resolve("link"), file);
         PublicKey key = keyPair().getPublic();
 
-        KeyStorageUtil.savePublicKey(key, link); // creates the file
-        KeyStorageUtil.savePublicKey(key, link); // replaces it
+        KeyStorageUtil.savePublicKey(key, link, StandardCopyOption.REPLACE_EXISTING); // creates the file
+        KeyStorageUtil.savePublicKey(key, link, StandardCopyOption.REPLACE_EXISTING); // replaces it
 
         assertThat(link).isSymbolicLink();
         assertThat(KeyStorageUtil.loadPublicKey(file)).isEqualTo(key);

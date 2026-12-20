@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.util.Base64;
@@ -289,7 +290,7 @@ class CompatibilityTest {
         assertThat(CryptoUtil.verifyHmac(bytes("hmac"), TEXT, aesKey())).isTrue();
     }
 
-    private SecretKey aesKey() throws IOException {
+    private SecretKey aesKey() throws IOException, GeneralSecurityException {
         return KeyStorageUtil.loadAesKey(file("aesKey.plain"));
     }
 }
