@@ -35,18 +35,6 @@ public class RandomUtil {
     }
 
     /**
-     * Random bytes, hex encoded.
-     *
-     * @param size the number of random bytes, which is half the length of the text
-     * @return the hex encoded bytes
-     * @deprecated renamed to {@link #randomHex(int)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static String randomString(int size) {
-        return randomHex(size);
-    }
-
-    /**
      * Provides access to the singleton instance of SecureRandom used within the utility class.
      *
      * @return the shared SecureRandom instance for generating secure random values

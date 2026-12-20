@@ -326,32 +326,6 @@ public class CryptoUtil {
         return Shamir.getSecretAsBytes(shares);
     }
 
-    /**
-     * Splits a secret into multiple shares.
-     *
-     * @param secret the secret to be divided into shares
-     * @param totalShares the total number of shares to generate
-     * @param threshold the minimum number of shares required to reconstruct the secret
-     * @return a {@code Shares} object containing the generated shares
-     * @deprecated renamed to {@link #splitSecret(Secret, int, int)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static Shares getShamirShares(Secret secret, int totalShares, int threshold) {
-        return splitSecret(secret, totalShares, threshold);
-    }
-
-    /**
-     * Reconstructs a secret from the provided shares.
-     *
-     * @param shares the shares to be combined to reconstruct the secret
-     * @return the reconstructed secret
-     * @deprecated renamed to {@link #combineShares(Share...)}
-     */
-    @Deprecated(since = "0.10.0")
-    public static Secret getShamirSecret(Share... shares) {
-        return combineShares(shares);
-    }
-
     // ========== Digest Methods ==========
 
     /**
@@ -540,76 +514,6 @@ public class CryptoUtil {
      */
     public static boolean verify(byte[] signature, byte[] data, PublicKey publicKey) throws GeneralSecurityException {
         return SignatureUtil.verify(signature, data, publicKey);
-    }
-
-    // Ed25519 Signatures (ECC-based, modern and fast)
-
-    /**
-     * Signs the given data using Ed25519.
-     * Ed25519 provides fast, deterministic signatures with 128-bit security (equivalent to RSA-3072).
-     *
-     * @param data       the data to sign
-     * @param privateKey the Ed25519 private key to use for signing
-     * @return the signature as a byte array (64 bytes)
-     * @throws GeneralSecurityException if an error occurs during signing
-     * @deprecated use {@link #sign(String, PrivateKey)}, or {@link SignatureUtil#signEd25519(String, PrivateKey)} to only accept
-     *     Ed25519 keys
-     */
-    @Deprecated(since = "0.10.0")
-    public static byte[] signEd25519(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        return SignatureUtil.signEd25519(data, privateKey);
-    }
-
-    /**
-     * Verifies an Ed25519 signature for the given data.
-     *
-     * @param signature the signature to verify
-     * @param data      the original data
-     * @param publicKey the Ed25519 public key to use for verification
-     * @return true if the signature is valid, false otherwise
-     * @throws GeneralSecurityException if an error occurs during verification
-     * @deprecated use {@link #verify(byte[], String, PublicKey)}, or {@link SignatureUtil#verifyEd25519(byte[], String, PublicKey)} to only accept
-     *     Ed25519 keys
-     */
-    @Deprecated(since = "0.10.0")
-    public static boolean verifyEd25519(byte[] signature, String data, PublicKey publicKey)
-            throws GeneralSecurityException {
-        return SignatureUtil.verifyEd25519(signature, data, publicKey);
-    }
-
-    // ECDSA Signatures (ECC-based, standards-compliant)
-
-    /**
-     * Signs the given data using ECDSA (Elliptic Curve Digital Signature Algorithm).
-     * The hash follows the curve: SHA-256 for secp256r1, SHA-384 for secp384r1 and SHA-512 for secp521r1.
-     *
-     * @param data       the data to sign
-     * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
-     * @return the signature as a byte array
-     * @throws GeneralSecurityException if an error occurs during signing
-     * @deprecated use {@link #sign(String, PrivateKey)}, or {@link SignatureUtil#signEcdsa(String, PrivateKey)} to only accept
-     *     ECDSA keys
-     */
-    @Deprecated(since = "0.10.0")
-    public static byte[] signEcdsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        return SignatureUtil.signEcdsa(data, privateKey);
-    }
-
-    /**
-     * Verifies an ECDSA signature for the given data.
-     *
-     * @param signature the signature to verify
-     * @param data      the original data
-     * @param publicKey the ECDSA public key
-     * @return true if the signature is valid, false otherwise
-     * @throws GeneralSecurityException if an error occurs during verification
-     * @deprecated use {@link #verify(byte[], String, PublicKey)}, or {@link SignatureUtil#verifyEcdsa(byte[], String, PublicKey)} to only accept
-     *     ECDSA keys
-     */
-    @Deprecated(since = "0.10.0")
-    public static boolean verifyEcdsa(byte[] signature, String data, PublicKey publicKey)
-            throws GeneralSecurityException {
-        return SignatureUtil.verifyEcdsa(signature, data, publicKey);
     }
 
     // ========== Hybrid Encryption Methods ==========

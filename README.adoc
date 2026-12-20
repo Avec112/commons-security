@@ -110,13 +110,15 @@ The formats for AES, RSA, hybrid, ECIES, post-quantum encryption and Shamir shar
 ====
 
 [NOTE]
-.Deprecated methods
+.Removed methods
 ====
-These methods from `0.9.0` still work, but will be removed in a later version:
+These methods were deprecated in `0.10.0`, and are removed in `0.11.0`:
 
-* `CryptoUtil.getShamirShares()` and `getShamirSecret()` are renamed to `splitSecret()` and `combineShares()`.
-* `CryptoUtil.signEd25519()`, `verifyEd25519()`, `signEcdsa()` and `verifyEcdsa()` are replaced by `sign()` and `verify()`. Use `SignatureUtil` to only accept one algorithm.
-* `RandomUtil.randomString()` is renamed to `randomHex()`.
+* `CryptoUtil.getShamirShares()` and `getShamirSecret()`: use `splitSecret()` and `combineShares()`.
+* `CryptoUtil.signEd25519()`, `verifyEd25519()`, `signEcdsa()` and `verifyEcdsa()`: use `sign()` and `verify()`, which accept all supported key types. Use `SignatureUtil` to only accept one algorithm.
+* `RandomUtil.randomString()`: use `randomHex()`.
+
+Data made with them can still be read and verified.
 ====
 
 === Versions and Compatibility
