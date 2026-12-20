@@ -22,8 +22,11 @@ import org.springframework.security.crypto.scrypt.SCryptPasswordEncoder;
  * Supports common encoding types such as Argon2, BCrypt, SCrypt, and PBKDF2.
  * This class provides methods for encoding plaintext passwords and verifying encoded passwords.
  *
- * The encoded password can optionally include a prefix indicating the encoding type.
+ * The encoded password must start with a prefix in lower case that tells the encoding type.
  * For example, "{argon2}$argon2id$v=..." indicates the use of Argon2 encoding.
+ *
+ * BCrypt only uses the first 72 bytes of the password in UTF-8. A longer password cannot be encoded with BCrypt, but it
+ * matches a BCrypt hash of its first 72 bytes, since hashes from other systems can depend on that.
  *
  * This class relies on the DelegatingPasswordEncoder to delegate encoding and matching
  * operations to the appropriate password encoder based on the specified or implied encoding type.
@@ -31,6 +34,8 @@ import org.springframework.security.crypto.scrypt.SCryptPasswordEncoder;
 public class PasswordEncoderUtil {
 
     private static final Pattern PREFIX_PATTERN = Pattern.compile("^\\{([a-zA-Z0-9_-]+)}");
+    // The salt and the hash of Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8(), in hex
+    private static final Pattern PBKDF2_PATTERN = Pattern.compile("[0-9a-fA-F]{96}");
     // Minimum recommended by OWASP. The parameters are part of the encoded password, so they can be changed
     private static final int ARGON2_SALT_BYTES = 16;
     private static final int ARGON2_HASH_BYTES = 32;
@@ -115,14 +120,16 @@ public class PasswordEncoderUtil {
      *
      * @param password plaintext password to verify; a blank password never matches
      * @param encodedPassword encoded password with {id} prefix; must not be blank
-     * @return true if password match
+     * @return true if password match, and false if not, also if the encoded password is damaged
      * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
      */
     public static boolean matches(Password password, String encodedPassword) {
         Objects.requireNonNull(password, "password cannot be null");
 
-        PasswordEncoder encoder = delegating(getPasswordEncoderType(encodedPassword));
-        return StringUtils.isNotBlank(password.getValue()) && encoder.matches(password.getValue(), encodedPassword);
+        PasswordEncoderType type = getPasswordEncoderType(encodedPassword);
+        return StringUtils.isNotBlank(password.getValue())
+                && isWellFormed(type, encodedPassword)
+                && delegating(type).matches(password.getValue(), encodedPassword);
     }
 
     /**
@@ -138,9 +145,9 @@ public class PasswordEncoderUtil {
 
         Matcher matcher = PREFIX_PATTERN.matcher(encodedPassword);
         if (matcher.find()) {
-            String id = matcher.group(1).toLowerCase();
+            String id = matcher.group(1);
             for (PasswordEncoderType type : PasswordEncoderType.values()) {
-                if (type.id().equalsIgnoreCase(id)) {
+                if (type.id().equals(id)) { // the encoders only accept lower case
                     return type;
                 }
             }
@@ -151,21 +158,21 @@ public class PasswordEncoderUtil {
     }
 
     /**
-     * Checks if an encoded password needs to be upgraded to a stronger algorithm.
-     * Returns true if the current encoding type is different from the target type, or if it is the same type with weaker
-     * parameters than the ones used by {@link #encode(Password, PasswordEncoderType)}. The parameters cannot be checked
-     * for PBKDF2, since they are not part of the encoded password.
+     * Checks if an encoded password should be encoded again with the target type.
+     * Returns true if the current encoding type is any other than the target type, also a stronger one, or if it is the
+     * same type with weaker parameters than the ones used by {@link #encode(Password, PasswordEncoderType)}. The
+     * parameters cannot be checked for PBKDF2, since they are not part of the encoded password.
      *
      * @param encodedPassword the currently encoded password
      * @param targetType the desired password encoder type (typically ARGON2)
      * @return true if the password should be re-encoded with the target type
-     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix, since it cannot be matched or
-     *     upgraded
+     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix or is damaged, since it cannot
+     *     be matched or upgraded. The message does not include it
      */
     public static boolean needsUpgrade(String encodedPassword, PasswordEncoderType targetType) {
         Objects.requireNonNull(targetType);
 
-        PasswordEncoderType currentType = getPasswordEncoderType(encodedPassword);
+        PasswordEncoderType currentType = requireWellFormed(encodedPassword);
         return currentType != targetType || delegating(targetType).upgradeEncoding(encodedPassword);
     }
 
@@ -174,7 +181,7 @@ public class PasswordEncoderUtil {
      *
      * @param encodedPassword the currently encoded password
      * @return true if the password should be re-encoded with ARGON2
-     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
+     * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix or is damaged
      */
     public static boolean needsUpgrade(String encodedPassword) {
         return needsUpgrade(encodedPassword, DEFAULT_ENCODER);
@@ -189,12 +196,14 @@ public class PasswordEncoderUtil {
      * @param oldEncodedPassword the currently encoded password
      * @param targetType the desired password encoder type for the upgrade
      * @return the newly encoded password with the target encoder type
-     * @throws IllegalArgumentException if the raw password does not match the old encoded password
+     * @throws IllegalArgumentException if the raw password does not match the old encoded password, or the old encoded
+     *     password is damaged
      */
     public static String upgradePassword(
             Password rawPassword, String oldEncodedPassword, PasswordEncoderType targetType) {
         requirePassword(rawPassword);
         Objects.requireNonNull(targetType);
+        requireWellFormed(oldEncodedPassword);
 
         // Verify the raw password matches the old encoded password
         if (!matches(rawPassword, oldEncodedPassword)) {
@@ -217,6 +226,28 @@ public class PasswordEncoderUtil {
      */
     public static String upgradePassword(Password rawPassword, String oldEncodedPassword) {
         return upgradePassword(rawPassword, oldEncodedPassword, DEFAULT_ENCODER);
+    }
+
+    /** The encoders throw exceptions that include the encoded password, or log a warning, for a damaged one. */
+    private static PasswordEncoderType requireWellFormed(String encodedPassword) {
+        PasswordEncoderType type = getPasswordEncoderType(encodedPassword);
+        if (!isWellFormed(type, encodedPassword)) {
+            throw new IllegalArgumentException("The encoded password is damaged, or is not " + type.id());
+        }
+        return type;
+    }
+
+    private static boolean isWellFormed(PasswordEncoderType type, String encodedPassword) {
+        String hash = encodedPassword.substring(type.id().length() + 2);
+        if (type == PasswordEncoderType.PBKDF2) {
+            return PBKDF2_PATTERN.matcher(hash).matches();
+        }
+        try {
+            ENCODERS.get(type.id()).upgradeEncoding(hash); // reads the parameters, which are part of the hash
+            return true;
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+            return false;
+        }
     }
 
     private static void requirePassword(Password password) {

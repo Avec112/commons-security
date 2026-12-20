@@ -929,9 +929,11 @@ When a user is authenticated they must input their password. This plaintext pass
 final boolean isMatching = CryptoUtil.matchesPassword(rawPassword, encodedPassword);
 ----
 
-NOTE: A blank password never matches. It gives `false`, not an exception.
+NOTE: A blank password never matches, and neither does a damaged encoded password. Both give `false`, not an exception. Checking for upgrades and upgrading throw `IllegalArgumentException` for a damaged encoded password, and the message does not include it.
 
-IMPORTANT: The encoded password must start with an `+{id}+` prefix. Without it, matching, upgrading and checking for upgrades all throw `IllegalArgumentException`. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`).
+NOTE: BCrypt only uses the first 72 bytes of the password. Longer passwords cannot be encoded with BCrypt, but a password that starts with the same 72 bytes matches an existing BCrypt hash, since hashes from other systems can depend on that.
+
+IMPORTANT: The encoded password must start with an `+{id}+` prefix in lower case. Without it, matching, upgrading and checking for upgrades all throw `IllegalArgumentException`. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`).
 
 TIP: `matchesPassword()` automatically detects the encoder type from the `+{id}+` prefix (e.g., `+{argon2}+`, `+{bcrypt}+`), making it work seamlessly with passwords encoded using different algorithms.
 
