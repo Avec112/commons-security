@@ -725,7 +725,9 @@ NOTE: The keys say which algorithm they are for. The same methods work for EC, E
 
 NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
 
-NOTE: All key files are written to a temporary file in the same directory, which then replaces any existing file. The user must therefore be able to create files in the directory. An existing public key file keeps its POSIX permissions and group, but the owner is the user who saves the key. A read-only file is also replaced. A single file that is mounted into a container cannot be replaced, so mount the directory instead. If the path is a symbolic link that the system allows the user to follow, the file that it points to is written.
+NOTE: All key files are written to a temporary file in the same directory, which then replaces any existing file. The user must therefore be able to create files in the directory. An existing public key file keeps its POSIX permissions and group, but the owner is the user who saves the key. A read-only file is also replaced, except on Windows. A single file that is mounted into a container cannot be replaced, so mount the directory instead. If the path is a symbolic link that the system allows the user to follow, the file that it points to is written.
+
+NOTE: Windows does not replace a file that another program has open. Saving then waits for up to a second before it fails with an `IOException`, and the old key is kept.
 
 WARNING: `savePrivateKey()` stores the key unencrypted. Use `savePrivateKeyEncrypted()` unless the file is protected in another way.
 

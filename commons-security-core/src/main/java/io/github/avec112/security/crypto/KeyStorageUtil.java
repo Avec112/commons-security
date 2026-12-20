@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
@@ -34,6 +35,7 @@ import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.Value;
@@ -57,6 +59,9 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * to create files there. An existing file is then replaced atomically, so that the old or the new key is always in place.
  * If the file system does not support that, the key can be missing if the process stops while the file is replaced. If the
  * path is a symbolic link, the file that it points to is created or replaced.
+ *
+ * Windows does not replace a file that is read-only, or that another program has open. If it is open, saving waits for up
+ * to a second. It then fails, and the old key is kept.
  */
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
@@ -68,6 +73,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
     private static final int MAX_LINKS = 40; // the same as Linux
+    private static final long MAX_WAIT_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     private KeyStorageUtil() {}
 
@@ -102,7 +108,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     /**
      * Saves a public key to disk in X.509 PEM format.
      *
-     * <p>An existing file is replaced, also if it is read-only. The new file gets the same POSIX permissions and group. If
+     * <p>An existing file is replaced, also if it is read-only (except on Windows). The new file gets the same POSIX permissions and group. If
      * that is not allowed, saving fails and the existing file is kept. The owner is the user who saves the key.</p>
      *
      * @param publicKey the public key to save
@@ -660,8 +666,33 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         return path.getFileSystem().supportedFileAttributeViews().contains("posix");
     }
 
-    /** There is always a complete file at the target, also if the process stops, when the file system supports it. */
+    /**
+     * There is always a complete file at the target, also if the process stops, when the file system supports it.
+     *
+     * <p>Windows denies access while another program has the file open, which is normally only for a moment. With POSIX
+     * permissions, the access is denied for other reasons, and it does not help to wait.</p>
+     */
     private static void replace(Path source, Path target) throws IOException {
+        long start = System.nanoTime();
+        while (true) {
+            try {
+                move(source, target);
+                return;
+            } catch (AccessDeniedException e) {
+                if (supportsPosix(target) || System.nanoTime() - start > MAX_WAIT_NANOS) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private static void move(Path source, Path target) throws IOException {
         try {
             Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
