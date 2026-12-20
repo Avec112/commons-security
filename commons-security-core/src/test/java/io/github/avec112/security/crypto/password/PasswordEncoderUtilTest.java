@@ -9,7 +9,6 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 
@@ -234,7 +233,6 @@ class PasswordEncoderUtilTest {
 
     /** A login form with an empty field must give a failed login, not an error. */
     @ParameterizedTest
-    @NullSource
     @ValueSource(strings = {"", " "})
     void matches_shouldReturnFalseForBlankPassword(String blank) {
         String encoded = PasswordEncoderUtil.encode(new Password("Password"));

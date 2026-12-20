@@ -2,13 +2,12 @@ package io.github.avec112.security.crypto.digest;
 
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.Utf8;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
-import org.apache.commons.lang3.Validate;
 
 /**
  * This class might use algorithms from BouncyCastle so BouncyCastleProvider is added statically
@@ -23,9 +22,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * Create SHA-512/256 digest
      * @param data content to digest
      * @return SHA-512/256 digest as byte array
-     * @throws GeneralSecurityException if an error happens
      */
-    public static byte[] digest(String data) throws GeneralSecurityException {
+    public static byte[] digest(String data) {
         return digest(data, DigestAlgorithm.SHA_512_256);
     }
 
@@ -34,21 +32,19 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * @param data content to digest
      * @param digestAlgorithm the hashing to use
      * @return digest as byte array
-     * @throws GeneralSecurityException if an error happens
      */
-    public static byte[] digest(String data, DigestAlgorithm digestAlgorithm) throws GeneralSecurityException {
-        Validate.notBlank(data);
+    public static byte[] digest(String data, DigestAlgorithm digestAlgorithm) {
+        Objects.requireNonNull(data, "data cannot be null");
 
-        return digest(data.getBytes(StandardCharsets.UTF_8), digestAlgorithm);
+        return digest(Utf8.encode(data), digestAlgorithm);
     }
 
     /**
      * Create SHA-512/256 digest
      * @param data content to digest, can be empty
      * @return SHA-512/256 digest as byte array
-     * @throws GeneralSecurityException if an error happens
      */
-    public static byte[] digest(byte[] data) throws GeneralSecurityException {
+    public static byte[] digest(byte[] data) {
         return digest(data, DigestAlgorithm.SHA_512_256);
     }
 
@@ -57,9 +53,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * @param data content to digest, can be empty
      * @param digestAlgorithm the hashing to use
      * @return digest as byte array
-     * @throws GeneralSecurityException if an error happens
      */
-    public static byte[] digest(byte[] data, DigestAlgorithm digestAlgorithm) throws GeneralSecurityException {
+    public static byte[] digest(byte[] data, DigestAlgorithm digestAlgorithm) {
         Objects.requireNonNull(data);
 
         return messageDigest(digestAlgorithm).digest(data);
@@ -70,9 +65,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * @param data content to digest, can be empty
      * @return SHA-512/256 digest as byte array
      * @throws IOException if reading fails
-     * @throws GeneralSecurityException if an error happens
      */
-    public static byte[] digest(InputStream data) throws IOException, GeneralSecurityException {
+    public static byte[] digest(InputStream data) throws IOException {
         return digest(data, DigestAlgorithm.SHA_512_256);
     }
 
@@ -82,10 +76,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * @param digestAlgorithm the hashing to use
      * @return digest as byte array
      * @throws IOException if reading fails
-     * @throws GeneralSecurityException if an error happens
      */
-    public static byte[] digest(InputStream data, DigestAlgorithm digestAlgorithm)
-            throws IOException, GeneralSecurityException {
+    public static byte[] digest(InputStream data, DigestAlgorithm digestAlgorithm) throws IOException {
         Objects.requireNonNull(data);
 
         MessageDigest digest = messageDigest(digestAlgorithm);
@@ -101,9 +93,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * Create SHA-512/256 digest encoded with Base64
      * @param data content to digest
      * @return SHA-512/256 digest as byte array encoded with Base64
-     * @throws GeneralSecurityException if an error happens
      */
-    public static String base64Digest(String data) throws GeneralSecurityException {
+    public static String base64Digest(String data) {
         byte[] digest = digest(data);
         return EncodingUtil.base64Encode(digest);
     }
@@ -112,9 +103,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * Create SHA-512/256 digest encoded with Base64
      * @param data content to digest, can be empty
      * @return SHA-512/256 digest encoded with Base64
-     * @throws GeneralSecurityException if an error happens
      */
-    public static String base64Digest(byte[] data) throws GeneralSecurityException {
+    public static String base64Digest(byte[] data) {
         return EncodingUtil.base64Encode(digest(data));
     }
 
@@ -122,9 +112,8 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * Create SHA-512/256 digest encoded with Hex
      * @param data content to digest
      * @return SHA-512/256 digest as byte array encoded with Hex
-     * @throws GeneralSecurityException if an error happens
      */
-    public static String hexDigest(String data) throws GeneralSecurityException {
+    public static String hexDigest(String data) {
         byte[] digest = digest(data);
         return EncodingUtil.hexEncode(digest);
     }
@@ -133,14 +122,18 @@ public class DigestUtil extends BouncyCastleProviderInitializer {
      * Create SHA-512/256 digest encoded with Hex
      * @param data content to digest, can be empty
      * @return SHA-512/256 digest encoded with Hex
-     * @throws GeneralSecurityException if an error happens
      */
-    public static String hexDigest(byte[] data) throws GeneralSecurityException {
+    public static String hexDigest(byte[] data) {
         return EncodingUtil.hexEncode(digest(data));
     }
 
-    private static MessageDigest messageDigest(DigestAlgorithm digestAlgorithm) throws GeneralSecurityException {
+    /** The algorithm is fixed, and the provider is the one of the library, so it cannot fail. */
+    private static MessageDigest messageDigest(DigestAlgorithm digestAlgorithm) {
         Objects.requireNonNull(digestAlgorithm);
-        return MessageDigest.getInstance(digestAlgorithm.getAlgorithm(), PROVIDER);
+        try {
+            return MessageDigest.getInstance(digestAlgorithm.getAlgorithm(), PROVIDER);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("The digest cannot be created", e);
+        }
     }
 }

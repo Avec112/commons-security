@@ -1,7 +1,9 @@
 package io.github.avec112.security.crypto.shamir;
 
 import io.github.avec112.security.crypto.random.RandomUtil;
+import io.github.avec112.security.internal.Utf8;
 import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -53,7 +55,7 @@ public class Shamir {
      * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
      */
     public static Shares getShares(Secret secret, int n, int k) {
-        return getShares(secret.getValue().getBytes(StandardCharsets.UTF_8), n, k);
+        return getShares(Utf8.encode(secret.getValue()), n, k);
     }
 
     /**
@@ -96,7 +98,12 @@ public class Shamir {
      *                                  together, or a share is damaged or has an invalid format
      */
     public static Secret getSecret(Share... shares) {
-        return new Secret(new String(getSecretAsBytes(shares), StandardCharsets.UTF_8));
+        try {
+            return new Secret(Utf8.decode(getSecretAsBytes(shares)));
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException(
+                    "The secret is not text. Use the method that combines the shares to bytes");
+        }
     }
 
     /**

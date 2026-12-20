@@ -10,12 +10,8 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
-import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
-import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeAll;
@@ -60,11 +56,18 @@ class PostQuantumCipherTest {
     /** The encoded data is the same in both variants. Only the version is written differently. */
     @Test
     void textAndBytesShareTheSameFormat() throws Exception {
-        byte[] bytes = CIPHER.encrypt(BYTES, keys.getPublic());
-        String encoded = EncodingUtil.base64Encode(Arrays.copyOfRange(bytes, 1, bytes.length));
+        byte[] text = CIPHER.encrypt("text".getBytes(StandardCharsets.UTF_8), keys.getPublic());
+        byte[] notText = CIPHER.encrypt(BYTES, keys.getPublic());
 
-        assertThat(CIPHER.decrypt(new CipherText("v1." + encoded), keys.getPrivate()))
-                .isNotNull();
+        assertThat(CIPHER.decrypt(asText(text), keys.getPrivate())).isEqualTo(new PlainText("text"));
+        // Not replaced with other characters, which would change the data without warning
+        assertThatThrownBy(() -> CIPHER.decrypt(asText(notText), keys.getPrivate()))
+                .isInstanceOf(BadCipherTextException.class)
+                .hasMessageContaining("bytes");
+    }
+
+    private static CipherText asText(byte[] encrypted) {
+        return new CipherText("v1." + EncodingUtil.base64Encode(Arrays.copyOfRange(encrypted, 1, encrypted.length)));
     }
 
     @Test
@@ -158,13 +161,12 @@ class PostQuantumCipherTest {
         CipherText cipherText = new CipherText("abc");
 
         assertThatThrownBy(() -> CIPHER.encrypt((PlainText) null, keys.getPublic()))
-                .isInstanceOf(MissingPlainTextException.class);
-        assertThatThrownBy(() -> CIPHER.encrypt(PLAIN_TEXT, null)).isInstanceOf(MissingPublicKeyException.class);
-        assertThatThrownBy(() -> CIPHER.decrypt(null, keys.getPrivate()))
-                .isInstanceOf(MissingCipherTextException.class);
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CIPHER.encrypt(PLAIN_TEXT, null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CIPHER.decrypt(null, keys.getPrivate())).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> CIPHER.decrypt(new CipherText(" "), keys.getPrivate()))
-                .isInstanceOf(BlankCipherTextException.class);
-        assertThatThrownBy(() -> CIPHER.decrypt(cipherText, null)).isInstanceOf(MissingPrivateKeyException.class);
+                .isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CIPHER.decrypt(cipherText, null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> CIPHER.encrypt((byte[]) null, keys.getPublic()))
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> CIPHER.decryptToBytes(null, keys.getPrivate()))

@@ -5,10 +5,11 @@ import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
-import java.security.InvalidAlgorithmParameterException;
+import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
+import java.security.spec.AlgorithmParameterSpec;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.RSAKeyGenParameterSpec;
 import javax.crypto.KeyGenerator;
@@ -55,21 +56,23 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      *
      * @param keySize the AES key size as {@link AesKeySize} enum (BIT_128, BIT_192, or BIT_256)
      * @return generated SecretKey for AES encryption
-     * @throws NoSuchAlgorithmException if AES algorithm is not available
      */
-    public static SecretKey generateAesKey(AesKeySize keySize) throws NoSuchAlgorithmException {
-        KeyGenerator keyGen = KeyGenerator.getInstance("AES", PROVIDER);
-        keyGen.init(keySize.getKeySize());
-        return keyGen.generateKey();
+    public static SecretKey generateAesKey(AesKeySize keySize) {
+        try {
+            KeyGenerator keyGen = KeyGenerator.getInstance("AES", PROVIDER);
+            keyGen.init(keySize.getKeySize());
+            return keyGen.generateKey();
+        } catch (NoSuchAlgorithmException e) {
+            throw unavailable(e);
+        }
     }
 
     /**
      * Generates a 256-bit AES key (default and recommended).
      *
      * @return generated 256-bit SecretKey for AES encryption
-     * @throws NoSuchAlgorithmException if AES algorithm is not available
      */
-    public static SecretKey generateAesKey() throws NoSuchAlgorithmException {
+    public static SecretKey generateAesKey() {
         return generateAesKey(AesKeySize.BIT_256);
     }
 
@@ -90,36 +93,29 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * @param keySize the key size for the RSA key pair, represented as a {@link RsaKeySize} enum. It supports key sizes of
      *                2048, 3072, or 4096 bits.
      * @return a {@link KeyPair} containing the public and private RSA keys generated with the specified size.
-     * @throws NoSuchAlgorithmException if the cryptographic algorithm "RSA" is not available in the environment.
-     * @throws InvalidAlgorithmParameterException if the specified key size or parameters are invalid.
      */
-    public static KeyPair generateRsaKeyPair(RsaKeySize keySize)
-            throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA", PROVIDER);
-        keyPairGenerator.initialize(new RSAKeyGenParameterSpec(keySize.getKeySize(), RSAKeyGenParameterSpec.F4));
-        return keyPairGenerator.generateKeyPair();
+    public static KeyPair generateRsaKeyPair(RsaKeySize keySize) {
+        return generateKeyPair("RSA", new RSAKeyGenParameterSpec(keySize.getKeySize(), RSAKeyGenParameterSpec.F4));
     }
 
     /**
      * Generates an RSA key pair using the default key size 3072 bits.
      *
      * @return a {@link KeyPair} containing the public and private RSA keys generated using the default key size.
-     * @throws NoSuchAlgorithmException if the RSA algorithm is not available
-     * @throws InvalidAlgorithmParameterException if the key size is not supported
      */
-    public static KeyPair generateRsaKeyPair() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateRsaKeyPair() {
         return generateRsaKeyPair(DEFAULT_RSA_KEY_SIZE);
     }
 
-    public static KeyPair generateRsaKeyPair4096() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateRsaKeyPair4096() {
         return generateRsaKeyPair(RsaKeySize.BIT_4096);
     }
 
-    public static KeyPair generateRsaKeyPair3072() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateRsaKeyPair3072() {
         return generateRsaKeyPair(RsaKeySize.BIT_3072);
     }
 
-    public static KeyPair generateRsaKeyPair2048() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateRsaKeyPair2048() {
         return generateRsaKeyPair(RsaKeySize.BIT_2048);
     }
 
@@ -131,20 +127,14 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      *
      * @param curve the elliptic curve to use (secp256r1, secp384r1, or secp521r1)
      * @return a {@link KeyPair} containing the public and private ECC keys
-     * @throws NoSuchAlgorithmException if the EC algorithm is not available
-     * @throws InvalidAlgorithmParameterException if the curve is not supported
      * @throws IllegalArgumentException if Ed25519 curve is specified (use generateEd25519KeyPair instead)
      */
-    public static KeyPair generateEcKeyPair(EccCurve curve)
-            throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateEcKeyPair(EccCurve curve) {
         if (curve == EccCurve.ED25519) {
             throw new IllegalArgumentException("Use generateEd25519KeyPair() for Ed25519 curve");
         }
 
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("EC", PROVIDER);
-        ECGenParameterSpec ecSpec = new ECGenParameterSpec(curve.getCurveName());
-        keyPairGenerator.initialize(ecSpec);
-        return keyPairGenerator.generateKeyPair();
+        return generateKeyPair("EC", new ECGenParameterSpec(curve.getCurveName()));
     }
 
     /**
@@ -152,10 +142,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Provides 256-bit security, equivalent to RSA-3072.
      *
      * @return a {@link KeyPair} containing the public and private ECC keys
-     * @throws NoSuchAlgorithmException if the EC algorithm is not available
-     * @throws InvalidAlgorithmParameterException if the curve is not supported
      */
-    public static KeyPair generateEcKeyPair() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateEcKeyPair() {
         return generateEcKeyPair(DEFAULT_EC_CURVE);
     }
 
@@ -171,11 +159,9 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * </ul>
      *
      * @return a {@link KeyPair} containing the Ed25519 public and private keys
-     * @throws NoSuchAlgorithmException if the Ed25519 algorithm is not available
      */
-    public static KeyPair generateEd25519KeyPair() throws NoSuchAlgorithmException {
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("Ed25519", PROVIDER);
-        return keyPairGenerator.generateKeyPair();
+    public static KeyPair generateEd25519KeyPair() {
+        return generateKeyPair("Ed25519", null);
     }
 
     // ========== Post-Quantum Key Generation ==========
@@ -185,9 +171,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * which combine ML-KEM-768 and X25519. They cannot be used for signatures.
      *
      * @return the key pair
-     * @throws NoSuchAlgorithmException if the algorithm is not available
      */
-    public static KeyPair generatePostQuantumEncryptionKeyPair() throws NoSuchAlgorithmException {
+    public static KeyPair generatePostQuantumEncryptionKeyPair() {
         return generateKeyPair(KeyAlgorithm.X_WING);
     }
 
@@ -196,15 +181,30 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * be used for encryption.
      *
      * @return the key pair
-     * @throws NoSuchAlgorithmException if the algorithm is not available
      */
-    public static KeyPair generatePostQuantumSigningKeyPair() throws NoSuchAlgorithmException {
+    public static KeyPair generatePostQuantumSigningKeyPair() {
         return generateKeyPair(KeyAlgorithm.ML_DSA_65_ED25519);
     }
 
-    private static KeyPair generateKeyPair(KeyAlgorithm algorithm) throws NoSuchAlgorithmException {
-        return KeyPairGenerator.getInstance(algorithm.getAlgorithmName(), PROVIDER)
-                .generateKeyPair();
+    private static KeyPair generateKeyPair(KeyAlgorithm algorithm) {
+        return generateKeyPair(algorithm.getAlgorithmName(), null);
+    }
+
+    /** The algorithms and parameters are fixed, and the provider is the one of the library, so they cannot fail. */
+    private static KeyPair generateKeyPair(String algorithm, AlgorithmParameterSpec parameters) {
+        try {
+            KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance(algorithm, PROVIDER);
+            if (parameters != null) {
+                keyPairGenerator.initialize(parameters);
+            }
+            return keyPairGenerator.generateKeyPair();
+        } catch (GeneralSecurityException e) {
+            throw unavailable(e);
+        }
+    }
+
+    private static IllegalStateException unavailable(GeneralSecurityException e) {
+        return new IllegalStateException("The key cannot be generated", e);
     }
 
     /**
@@ -212,11 +212,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Equivalent to 3072-bit RSA security.
      *
      * @return a {@link KeyPair} for secp256r1 curve
-     * @throws NoSuchAlgorithmException if the EC algorithm is not available
-     * @throws InvalidAlgorithmParameterException if the curve is not supported
      */
-    public static KeyPair generateSecp256r1KeyPair()
-            throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateSecp256r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP256R1);
     }
 
@@ -225,11 +222,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Equivalent to 7680-bit RSA security.
      *
      * @return a {@link KeyPair} for secp384r1 curve
-     * @throws NoSuchAlgorithmException if the EC algorithm is not available
-     * @throws InvalidAlgorithmParameterException if the curve is not supported
      */
-    public static KeyPair generateSecp384r1KeyPair()
-            throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateSecp384r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP384R1);
     }
 
@@ -238,11 +232,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Equivalent to 15360-bit RSA security.
      *
      * @return a {@link KeyPair} for secp521r1 curve
-     * @throws NoSuchAlgorithmException if the EC algorithm is not available
-     * @throws InvalidAlgorithmParameterException if the curve is not supported
      */
-    public static KeyPair generateSecp521r1KeyPair()
-            throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+    public static KeyPair generateSecp521r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP521R1);
     }
 }

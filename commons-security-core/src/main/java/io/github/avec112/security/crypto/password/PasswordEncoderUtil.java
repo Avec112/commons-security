@@ -1,6 +1,7 @@
 package io.github.avec112.security.crypto.password;
 
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.internal.Utf8;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -229,5 +230,6 @@ public class PasswordEncoderUtil {
     private static void requirePassword(Password password) {
         Objects.requireNonNull(password, "password cannot be null");
         Validate.notBlank(password.getValue(), "password cannot be blank");
+        Utf8.requireValid(password.getValue());
     }
 }

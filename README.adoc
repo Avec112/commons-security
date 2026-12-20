@@ -1057,7 +1057,7 @@ Damaged and mixed shares are detected. Someone who can replace enough shares can
 |Exception |Meaning
 
 |`BadCipherTextException`
-|The data cannot be decrypted. It is corrupt, altered or in an unknown format, or the key or password is wrong.
+|The data cannot be decrypted. It is empty, corrupt, altered or in an unknown format, or the key or password is wrong. Also when bytes are decrypted with a method for text.
 
 |`BadCipherConfigurationException`
 |Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
@@ -1066,15 +1066,19 @@ Damaged and mixed shares are detected. Someone who can replace enough shares can
 |The key has the wrong type or is too weak for the signature or HMAC.
 
 |`IllegalArgumentException`
-|An argument is not valid, such as a blank password, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
+|An argument is not valid, such as a blank password, text that is not valid Unicode, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
 
 |`NullPointerException`
-|An argument is missing.
+|An argument is missing. `PlainText`, `CipherText`, `Password`, `Secret` and `Share` also reject `null`, but accept empty values.
 |===
 
 The first three are all `GeneralSecurityException`, so it is enough to catch that one.
 
-NOTE: Empty and blank text can be encrypted, but is rejected with an exception by digests, HMAC, signatures and password encoding. Shamir's Secret Sharing only rejects empty secrets. Blank passwords are always rejected when encrypting.
+NOTE: Empty and blank text can be encrypted, signed and digested, and gives the same result as its UTF-8 bytes. Shamir's Secret Sharing only rejects empty secrets. Blank passwords are always rejected when encrypting and encoding.
+
+NOTE: Text is converted to and from UTF-8 without replacing anything. Text that is not valid Unicode, such as one half of a surrogate pair, gives `IllegalArgumentException`. Bytes that are not text give `BadCipherTextException` when they are decrypted with a method for text, and `IllegalArgumentException` when shares are combined with `combineShares()`. Use the methods for bytes for such data.
+
+NOTE: Key generation and digests have no checked exceptions, since the algorithms are fixed.
 
 NOTE: The classes in the package `io.github.avec112.security.internal` are not part of the API. They may change without notice.
 

@@ -10,7 +10,6 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.MissingKeyException;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
@@ -92,6 +91,6 @@ class AesCipherKeyTest {
                 .isInstanceOf(BadCipherConfigurationException.class);
         assertThatThrownBy(() -> CIPHER.encrypt(PLAIN_TEXT, wrongLength))
                 .isInstanceOf(BadCipherConfigurationException.class);
-        assertThatThrownBy(() -> CIPHER.encrypt(PLAIN_TEXT, (SecretKey) null)).isInstanceOf(MissingKeyException.class);
+        assertThatThrownBy(() -> CIPHER.encrypt(PLAIN_TEXT, (SecretKey) null)).isInstanceOf(NullPointerException.class);
     }
 }

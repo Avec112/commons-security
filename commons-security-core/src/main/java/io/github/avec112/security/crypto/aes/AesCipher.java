@@ -5,14 +5,11 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingKeyException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.AesUtil;
 import io.github.avec112.security.internal.EncryptedText;
 import io.github.avec112.security.internal.TemporaryFile;
+import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
 import java.io.InputStream;
@@ -131,11 +128,10 @@ public final class AesCipher {
      * @throws BadCipherConfigurationException if the cipher cannot be set up
      */
     public CipherText encrypt(PlainText plainText, Password password) throws BadCipherConfigurationException {
-        Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
+        Validate.nonNull(plainText, "plainText");
         requirePassword(password);
 
-        byte[] data = seal(plainText.getValue().getBytes(StandardCharsets.UTF_8), password);
+        byte[] data = seal(Utf8.encode(plainText.getValue()), password);
         return new CipherText(textHeader(aesKeySize) + EncodingUtil.base64Encode(data));
     }
 
@@ -150,8 +146,8 @@ public final class AesCipher {
      */
     public PlainText decrypt(CipherText cipherText, Password password)
             throws BadCipherConfigurationException, BadCipherTextException {
-        Validate.nonNull(cipherText, MissingCipherTextException::new);
-        Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
+        Validate.nonNull(cipherText, "cipherText");
+        Validate.notBlankCipherText(cipherText.getValue());
         requirePassword(password);
 
         String value = cipherText.getValue().strip();
@@ -159,7 +155,7 @@ public final class AesCipher {
             String header = textHeader(keySize);
             if (value.startsWith(header) && value.length() > header.length()) {
                 byte[] data = EncryptedText.decode(value.substring(header.length()));
-                return new PlainText(new String(open(data, password, keySize), StandardCharsets.UTF_8));
+                return new PlainText(Utf8.decrypted(open(data, password, keySize)));
             }
         }
         throw new BadCipherTextException("Unknown cipher text format");
@@ -219,11 +215,10 @@ public final class AesCipher {
      * @throws BadCipherConfigurationException if the key is not a valid AES key
      */
     public CipherText encrypt(PlainText plainText, SecretKey key) throws BadCipherConfigurationException {
-        Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
+        Validate.nonNull(plainText, "plainText");
         requireAesKey(key);
 
-        byte[] data = plainText.getValue().getBytes(StandardCharsets.UTF_8);
+        byte[] data = Utf8.encode(plainText.getValue());
         return new CipherText(KEY_TEXT_HEADER
                 + EncodingUtil.base64Encode(AesUtil.encrypt(data, key, authenticated(KEY_TEXT_HEADER))));
     }
@@ -239,8 +234,8 @@ public final class AesCipher {
      */
     public PlainText decrypt(CipherText cipherText, SecretKey key)
             throws BadCipherConfigurationException, BadCipherTextException {
-        Validate.nonNull(cipherText, MissingCipherTextException::new);
-        Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
+        Validate.nonNull(cipherText, "cipherText");
+        Validate.notBlankCipherText(cipherText.getValue());
         requireAesKey(key);
 
         String value = cipherText.getValue().strip();
@@ -248,8 +243,7 @@ public final class AesCipher {
             throw new BadCipherTextException("Unknown cipher text format");
         }
         byte[] data = EncryptedText.decode(value.substring(KEY_TEXT_HEADER.length()));
-        return new PlainText(
-                new String(AesUtil.decrypt(data, key, authenticated(KEY_TEXT_HEADER)), StandardCharsets.UTF_8));
+        return new PlainText(Utf8.decrypted(AesUtil.decrypt(data, key, authenticated(KEY_TEXT_HEADER))));
     }
 
     /**
@@ -406,12 +400,11 @@ public final class AesCipher {
      * @throws BadCipherConfigurationException if the key cannot be used
      */
     public CipherText encrypt(PlainText plainText, KeyRing keys) throws BadCipherConfigurationException {
-        Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
+        Validate.nonNull(plainText, "plainText");
         Validate.nonNull(keys, "keys");
 
         String header = keyIdTextHeader(keys.currentId());
-        byte[] data = plainText.getValue().getBytes(StandardCharsets.UTF_8);
+        byte[] data = Utf8.encode(plainText.getValue());
         return new CipherText(
                 header + EncodingUtil.base64Encode(AesUtil.encrypt(data, keys.currentKey(), authenticated(header))));
     }
@@ -428,8 +421,8 @@ public final class AesCipher {
      */
     public PlainText decrypt(CipherText cipherText, KeyRing keys)
             throws BadCipherConfigurationException, BadCipherTextException {
-        Validate.nonNull(cipherText, MissingCipherTextException::new);
-        Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
+        Validate.nonNull(cipherText, "cipherText");
+        Validate.notBlankCipherText(cipherText.getValue());
         Validate.nonNull(keys, "keys");
 
         String value = cipherText.getValue().strip();
@@ -439,7 +432,7 @@ public final class AesCipher {
             throw new BadCipherTextException("Unknown cipher text format");
         }
         byte[] data = EncryptedText.decode(value.substring(header.length()));
-        return new PlainText(new String(open(data, keys, id), StandardCharsets.UTF_8));
+        return new PlainText(Utf8.decrypted(open(data, keys, id)));
     }
 
     /**
@@ -856,6 +849,7 @@ public final class AesCipher {
     private static void requirePassword(Password password) {
         Validate.nonNull(password, "password");
         Validate.nonBlank(password.getValue(), () -> new IllegalArgumentException("Password cannot be blank"));
+        Utf8.requireValid(password.getValue());
     }
 
     /** The length is unknown if the key is stored in hardware. The key is then accepted here. */
@@ -865,7 +859,7 @@ public final class AesCipher {
     }
 
     private static void requireAesKey(SecretKey key) throws BadCipherConfigurationException {
-        Validate.nonNull(key, MissingKeyException::new);
+        Validate.nonNull(key, "key");
         if (!"AES".equals(key.getAlgorithm())) {
             throw new BadCipherConfigurationException(
                     new InvalidKeyException("The key must be an AES key, but was: " + key.getAlgorithm()));

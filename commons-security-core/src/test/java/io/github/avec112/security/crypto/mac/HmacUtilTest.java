@@ -60,12 +60,12 @@ class HmacUtilTest {
     }
 
     @Test
-    void rejectsWeakKeysAndBlankText() throws Exception {
+    void rejectsWeakKeysButNotBlankText() throws Exception {
         SecretKey key = KeyGeneratorUtil.generateHmacKey();
 
         assertThatThrownBy(() -> HmacUtil.hmac(DATA, new SecretKeySpec(new byte[15], "HmacSHA256")))
                 .isInstanceOf(InvalidKeyException.class);
-        assertThatThrownBy(() -> HmacUtil.hmac(" ", key)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(HmacUtil.hmac(" ", key)).isEqualTo(HmacUtil.hmac(new byte[] {' '}, key));
         assertThatThrownBy(() -> HmacUtil.hmac(DATA, null)).isInstanceOf(NullPointerException.class);
     }
 

@@ -2,7 +2,7 @@ package io.github.avec112.security.crypto.sign;
 
 import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
-import java.nio.charset.StandardCharsets;
+import io.github.avec112.security.internal.Utf8;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.Key;
@@ -14,7 +14,6 @@ import java.security.interfaces.ECKey;
 import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.PSSParameterSpec;
 import java.util.Objects;
-import org.apache.commons.lang3.Validate;
 
 /**
  * Unified utility class for creating and verifying digital signatures.
@@ -70,12 +69,12 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the private key
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails, for example because the key cannot be used for signatures
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static byte[] sign(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
 
-        return sign(data.getBytes(StandardCharsets.UTF_8), privateKey);
+        return sign(Utf8.encode(data), privateKey);
     }
 
     /**
@@ -108,13 +107,13 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails, for example because the key cannot be used for signatures
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static boolean verify(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
 
-        return verify(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+        return verify(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -151,10 +150,10 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if signing fails
      */
     public static byte[] signRsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signRsa(data.getBytes(StandardCharsets.UTF_8), privateKey);
+        return signRsa(Utf8.encode(data), privateKey);
     }
 
     /**
@@ -184,10 +183,10 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     public static boolean verifyRsa(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        return verifyRsa(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+        return verifyRsa(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -218,13 +217,13 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the Ed25519 private key
      * @return the signature bytes (64 bytes)
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static byte[] signEd25519(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signEd25519(data.getBytes(StandardCharsets.UTF_8), privateKey);
+        return signEd25519(Utf8.encode(data), privateKey);
     }
 
     /**
@@ -250,15 +249,15 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the Ed25519 public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static boolean verifyEd25519(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        return verifyEd25519(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+        return verifyEd25519(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -289,13 +288,13 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static byte[] signEcdsa(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signEcdsa(data.getBytes(StandardCharsets.UTF_8), privateKey);
+        return signEcdsa(Utf8.encode(data), privateKey);
     }
 
     /**
@@ -321,15 +320,15 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the ECDSA public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static boolean verifyEcdsa(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
         Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        return verifyEcdsa(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+        return verifyEcdsa(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -360,12 +359,12 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param privateKey the post-quantum signing key
      * @return the signature bytes (3373 bytes)
      * @throws GeneralSecurityException if signing fails
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static byte[] signPostQuantum(String data, PrivateKey privateKey) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
 
-        return signPostQuantum(data.getBytes(StandardCharsets.UTF_8), privateKey);
+        return signPostQuantum(Utf8.encode(data), privateKey);
     }
 
     /**
@@ -391,13 +390,13 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @param publicKey      the post-quantum public key
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
-     * @throws IllegalArgumentException if data is blank
+     * @throws IllegalArgumentException if the text is not valid Unicode
      */
     public static boolean verifyPostQuantum(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
+        Objects.requireNonNull(data, "data cannot be null");
 
-        return verifyPostQuantum(signatureBytes, data.getBytes(StandardCharsets.UTF_8), publicKey);
+        return verifyPostQuantum(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**

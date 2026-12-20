@@ -1,5 +1,6 @@
 package io.github.avec112.security.internal;
 
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import java.security.InvalidKeyException;
 import java.security.Key;
 import java.security.interfaces.ECKey;
@@ -29,10 +30,15 @@ public class Validate {
         }
     }
 
-    public static void nonNull(Object argument, Supplier<? extends NullPointerException> exceptionSupplier) {
-        Objects.requireNonNull(exceptionSupplier, "Argument exceptionSupplier cannot be null");
-        if (argument == null) {
-            throw exceptionSupplier.get();
+    /**
+     * Encrypted data comes from outside the application, so an empty value is damaged data and not a programming error.
+     *
+     * @param cipherText the encrypted text
+     * @throws BadCipherTextException if it is null or blank
+     */
+    public static void notBlankCipherText(String cipherText) throws BadCipherTextException {
+        if (StringUtils.isBlank(cipherText)) {
+            throw new BadCipherTextException("The encrypted text is empty");
         }
     }
 

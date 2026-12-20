@@ -4,14 +4,10 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
-import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
-import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -106,10 +102,9 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
      * @throws BadCipherConfigurationException if encryption fails, for example because of the key type
      */
     public CipherText encrypt(PlainText plainText, PublicKey publicKey) throws BadCipherConfigurationException {
-        Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
+        Validate.nonNull(plainText, "plainText");
 
-        byte[] data = seal(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);
+        byte[] data = seal(Utf8.encode(plainText.getValue()), publicKey);
         return new CipherText(TEXT_HEADER + EncodingUtil.base64Encode(data));
     }
 
@@ -124,16 +119,16 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
      */
     public PlainText decrypt(CipherText cipherText, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
-        Validate.nonNull(cipherText, MissingCipherTextException::new);
-        Validate.nonBlank(cipherText.getValue(), BlankCipherTextException::new);
-        Validate.nonNull(privateKey, MissingPrivateKeyException::new);
+        Validate.nonNull(cipherText, "cipherText");
+        Validate.notBlankCipherText(cipherText.getValue());
+        Validate.nonNull(privateKey, "privateKey");
 
         String value = cipherText.getValue().strip();
         if (!value.startsWith(TEXT_HEADER) || value.length() == TEXT_HEADER.length()) {
             throw new BadCipherTextException("Unknown cipher text format");
         }
         byte[] data = EncryptedText.decode(value.substring(TEXT_HEADER.length()));
-        return new PlainText(new String(open(data, privateKey), StandardCharsets.UTF_8));
+        return new PlainText(Utf8.decrypted(open(data, privateKey)));
     }
 
     /**
@@ -163,7 +158,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
     public byte[] decryptToBytes(byte[] ciphertext, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         Validate.nonNull(ciphertext, "ciphertext");
-        Validate.nonNull(privateKey, MissingPrivateKeyException::new);
+        Validate.nonNull(privateKey, "privateKey");
 
         if (ciphertext.length == 0 || ciphertext[0] != VERSION) {
             throw new BadCipherTextException("Unknown cipher text format");
@@ -172,7 +167,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
     }
 
     private byte[] seal(byte[] plaintext, PublicKey publicKey) throws BadCipherConfigurationException {
-        Validate.nonNull(publicKey, MissingPublicKeyException::new);
+        Validate.nonNull(publicKey, "publicKey");
         try {
             AsymmetricKeyParameter parsed = PublicKeyFactory.createKey(publicKey.getEncoded());
             HPKE hpke = hpkeFor(parsed, publicKey);

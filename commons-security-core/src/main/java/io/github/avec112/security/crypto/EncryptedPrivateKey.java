@@ -5,6 +5,7 @@ import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -152,5 +153,6 @@ final class EncryptedPrivateKey extends BouncyCastleProviderInitializer {
     private static void requirePassword(Password password) {
         Validate.nonNull(password, "password");
         Validate.nonBlank(password.getValue(), () -> new IllegalArgumentException("Password cannot be blank"));
+        Utf8.requireValid(password.getValue());
     }
 }

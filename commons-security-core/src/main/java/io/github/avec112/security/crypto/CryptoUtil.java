@@ -333,9 +333,8 @@ public class CryptoUtil {
      *
      * @param data the data to digest, can be empty
      * @return the digest as a byte array
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static byte[] digest(byte[] data) throws GeneralSecurityException {
+    public static byte[] digest(byte[] data) {
         return DigestUtil.digest(data);
     }
 
@@ -345,9 +344,8 @@ public class CryptoUtil {
      * @param data the data to digest, can be empty
      * @return the digest as a byte array
      * @throws IOException if reading fails
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static byte[] digest(InputStream data) throws IOException, GeneralSecurityException {
+    public static byte[] digest(InputStream data) throws IOException {
         return DigestUtil.digest(data);
     }
 
@@ -356,9 +354,8 @@ public class CryptoUtil {
      *
      * @param data the data to digest, can be empty
      * @return the Base64-encoded digest
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static String base64Digest(byte[] data) throws GeneralSecurityException {
+    public static String base64Digest(byte[] data) {
         return DigestUtil.base64Digest(data);
     }
 
@@ -367,9 +364,8 @@ public class CryptoUtil {
      *
      * @param data the data to digest, can be empty
      * @return the hex-encoded digest
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static String hexDigest(byte[] data) throws GeneralSecurityException {
+    public static String hexDigest(byte[] data) {
         return DigestUtil.hexDigest(data);
     }
 
@@ -378,9 +374,8 @@ public class CryptoUtil {
      *
      * @param data the data to digest
      * @return the digest as a byte array
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static byte[] digest(String data) throws GeneralSecurityException {
+    public static byte[] digest(String data) {
         return DigestUtil.digest(data);
     }
 
@@ -389,9 +384,8 @@ public class CryptoUtil {
      *
      * @param data the data to digest
      * @return the Base64-encoded digest
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static String base64Digest(String data) throws GeneralSecurityException {
+    public static String base64Digest(String data) {
         return DigestUtil.base64Digest(data);
     }
 
@@ -400,9 +394,8 @@ public class CryptoUtil {
      *
      * @param data the data to digest
      * @return the hex-encoded digest
-     * @throws GeneralSecurityException if an error occurs during digesting
      */
-    public static String hexDigest(String data) throws GeneralSecurityException {
+    public static String hexDigest(String data) {
         return DigestUtil.hexDigest(data);
     }
 

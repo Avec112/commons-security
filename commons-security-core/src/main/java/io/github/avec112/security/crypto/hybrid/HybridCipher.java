@@ -5,14 +5,12 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
-import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
-import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.AesUtil;
 import io.github.avec112.security.internal.EncryptedText;
 import io.github.avec112.security.internal.RsaUtil;
+import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
@@ -93,10 +91,9 @@ public final class HybridCipher {
      */
     public HybridEncryptionResult encrypt(PlainText plainText, PublicKey publicKey)
             throws BadCipherConfigurationException {
-        Validate.nonNull(plainText, MissingPlainTextException::new);
-        Validate.nonNull(plainText.getValue(), MissingPlainTextException::new);
+        Validate.nonNull(plainText, "plainText");
 
-        return encrypt(plainText.getValue().getBytes(StandardCharsets.UTF_8), publicKey);
+        return encrypt(Utf8.encode(plainText.getValue()), publicKey);
     }
 
     /**
@@ -109,7 +106,7 @@ public final class HybridCipher {
      */
     public HybridEncryptionResult encrypt(byte[] data, PublicKey publicKey) throws BadCipherConfigurationException {
         Validate.nonNull(data, "data");
-        Validate.nonNull(publicKey, MissingPublicKeyException::new);
+        Validate.nonNull(publicKey, "publicKey");
 
         byte[] key = RandomUtil.randomBytes(aesKeySize.getKeySize() / Byte.SIZE);
         // The key is Base64 encoded also before it is encrypted. It is not necessary, but part of the format
@@ -138,7 +135,7 @@ public final class HybridCipher {
      */
     public PlainText decrypt(HybridEncryptionResult result, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
-        return new PlainText(new String(decryptToBytes(result, privateKey), StandardCharsets.UTF_8));
+        return new PlainText(Utf8.decrypted(decryptToBytes(result, privateKey)));
     }
 
     /**
@@ -154,7 +151,7 @@ public final class HybridCipher {
     public byte[] decryptToBytes(HybridEncryptionResult result, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         Validate.nonNull(result, "result");
-        Validate.nonNull(privateKey, MissingPrivateKeyException::new);
+        Validate.nonNull(privateKey, "privateKey");
         requireComplete(result);
         if (!HybridEncryptionResult.VERSION.equals(result.getVersion())) {
             throw new BadCipherTextException("Unknown version of the encrypted data: " + result.getVersion());

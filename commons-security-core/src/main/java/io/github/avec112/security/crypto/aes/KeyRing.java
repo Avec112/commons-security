@@ -2,8 +2,6 @@ package io.github.avec112.security.crypto.aes;
 
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingKeyException;
 import io.github.avec112.security.internal.Validate;
 import java.util.Collection;
 import java.util.Collections;
@@ -73,8 +71,7 @@ public final class KeyRing {
      * @throws BadCipherTextException if the data is in another format, for example because it belongs to a password
      */
     public boolean needsReencryption(CipherText cipherText) throws BadCipherTextException {
-        Validate.nonNull(cipherText, MissingCipherTextException::new);
-        Validate.nonNull(cipherText.getValue(), MissingCipherTextException::new);
+        Validate.nonNull(cipherText, "cipherText");
         return !currentId.equals(AesCipher.keyIdOf(cipherText.getValue().strip()));
     }
 
@@ -132,7 +129,7 @@ public final class KeyRing {
     }
 
     private static SecretKey requireAesKey(SecretKey key) {
-        Validate.nonNull(key, MissingKeyException::new);
+        Validate.nonNull(key, "key");
         if (!"AES".equals(key.getAlgorithm())) {
             throw new IllegalArgumentException("The key must be an AES key, but was: " + key.getAlgorithm());
         }

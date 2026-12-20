@@ -1,14 +1,13 @@
 package io.github.avec112.security.crypto.mac;
 
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
-import java.nio.charset.StandardCharsets;
+import io.github.avec112.security.internal.Utf8;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.util.Objects;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
-import org.apache.commons.lang3.Validate;
 
 /**
  * HMAC-SHA256, which shows that data has not been altered by anyone without the key. Unlike with a digital signature, the
@@ -30,14 +29,14 @@ public final class HmacUtil extends BouncyCastleProviderInitializer {
     /**
      * Creates an HMAC of the text.
      *
-     * @param data the text, cannot be blank
+     * @param data the text, can be empty
      * @param key  the secret key
      * @return the HMAC (32 bytes)
      * @throws GeneralSecurityException if the key cannot be used, for example because it has less than 128 bits
      */
     public static byte[] hmac(String data, SecretKey key) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
-        return hmac(data.getBytes(StandardCharsets.UTF_8), key);
+        Objects.requireNonNull(data, "data cannot be null");
+        return hmac(Utf8.encode(data), key);
     }
 
     /**
@@ -76,14 +75,14 @@ public final class HmacUtil extends BouncyCastleProviderInitializer {
      * value through the time it takes.
      *
      * @param hmac the HMAC to verify
-     * @param data the text, cannot be blank
+     * @param data the text, can be empty
      * @param key  the secret key
      * @return true if the HMAC is valid, false otherwise
      * @throws GeneralSecurityException if the key cannot be used
      */
     public static boolean verify(byte[] hmac, String data, SecretKey key) throws GeneralSecurityException {
-        Validate.notBlank(data, "data cannot be blank");
-        return verify(hmac, data.getBytes(StandardCharsets.UTF_8), key);
+        Objects.requireNonNull(data, "data cannot be null");
+        return verify(hmac, Utf8.encode(data), key);
     }
 
     /**

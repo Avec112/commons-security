@@ -9,7 +9,6 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.MissingKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -214,7 +213,7 @@ class KeyRingTest {
         SecretKey hmacKey = KeyGeneratorUtil.generateHmacKey();
         SecretKey wrongLength = new SecretKeySpec(new byte[5], "AES");
 
-        assertThatThrownBy(() -> KeyRing.of("2026", null)).isInstanceOf(MissingKeyException.class);
+        assertThatThrownBy(() -> KeyRing.of("2026", null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> KeyRing.of("2026", hmacKey)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> KeyRing.of("2026", wrongLength)).isInstanceOf(IllegalArgumentException.class);
     }

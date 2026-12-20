@@ -7,9 +7,6 @@ import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
-import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
-import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.RsaUtil;
 import java.nio.charset.StandardCharsets;
@@ -133,10 +130,10 @@ class HybridCipherTest {
         HybridCipher cipher = HybridCipher.withDefaults();
         HybridEncryptionResult result = cipher.encrypt(PLAIN_TEXT, keyPair.getPublic());
 
-        assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, keyPair.getPublic()));
-        assertThrows(MissingPublicKeyException.class, () -> cipher.encrypt(PLAIN_TEXT, null));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt((PlainText) null, keyPair.getPublic()));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt(PLAIN_TEXT, null));
         assertThrows(NullPointerException.class, () -> cipher.decrypt(null, keyPair.getPrivate()));
-        assertThrows(MissingPrivateKeyException.class, () -> cipher.decrypt(result, null));
+        assertThrows(NullPointerException.class, () -> cipher.decrypt(result, null));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));
     }
 
@@ -167,7 +164,7 @@ class HybridCipherTest {
         HybridCipher cipher = HybridCipher.withDefaults();
 
         assertThrows(NullPointerException.class, () -> cipher.encrypt((byte[]) null, keyPair.getPublic()));
-        assertThrows(MissingPublicKeyException.class, () -> cipher.encrypt(new byte[1], null));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt(new byte[1], null));
     }
 
     private static HybridEncryptionResult encryptAndAlter(String target, String replacement) throws Exception {

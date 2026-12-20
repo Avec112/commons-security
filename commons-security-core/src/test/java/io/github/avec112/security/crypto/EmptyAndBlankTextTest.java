@@ -3,10 +3,11 @@ package io.github.avec112.security.crypto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.avec112.security.crypto.aes.KeyRing;
+import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import java.security.KeyPair;
 import javax.crypto.SecretKey;
@@ -73,26 +74,60 @@ class EmptyAndBlankTextTest {
 
     @Test
     void missingTextIsStillRejected() throws Exception {
-        PlainText missing = new PlainText(null);
         SecretKey key = KeyGeneratorUtil.generateAesKey();
         KeyPair rsa = KeyGeneratorUtil.generateRsaKeyPair2048();
         KeyPair ec = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
-        assertThatThrownBy(() -> CryptoUtil.aesEncrypt(missing, PASSWORD))
-                .isInstanceOf(MissingPlainTextException.class);
-        assertThatThrownBy(() -> CryptoUtil.aesEncrypt(missing, key)).isInstanceOf(MissingPlainTextException.class);
-        assertThatThrownBy(() -> CryptoUtil.rsaEncrypt(missing, rsa.getPublic()))
-                .isInstanceOf(MissingPlainTextException.class);
-        assertThatThrownBy(() -> CryptoUtil.eciesEncrypt(missing, ec.getPublic()))
-                .isInstanceOf(MissingPlainTextException.class);
-        assertThatThrownBy(() -> CryptoUtil.hybridEncrypt(missing, rsa.getPublic()))
-                .isInstanceOf(MissingPlainTextException.class);
+        assertThatThrownBy(() -> new PlainText(null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new CipherText(null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CryptoUtil.aesEncrypt((PlainText) null, PASSWORD))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CryptoUtil.aesEncrypt((PlainText) null, key)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CryptoUtil.rsaEncrypt(null, rsa.getPublic())).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CryptoUtil.eciesEncrypt(null, ec.getPublic()))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> CryptoUtil.hybridEncrypt(null, rsa.getPublic()))
+                .isInstanceOf(NullPointerException.class);
     }
 
-    /** Blank plain text is accepted, and blank cipher text has its own exception. */
-    @Test
-    void missingTextIsNotDescribedAsBlank() {
-        assertThat(new MissingPlainTextException()).hasMessage("plainText cannot be null");
-        assertThat(new MissingCipherTextException()).hasMessage("cipherText cannot be null");
+    /** Encrypted data comes from outside, so empty data is damaged data, which can be caught with the other errors. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\n\t "})
+    void blankCipherTextIsDamagedData(String blank) throws Exception {
+        CipherText cipherText = new CipherText(blank);
+        SecretKey key = KeyGeneratorUtil.generateAesKey();
+        KeyPair rsa = KeyGeneratorUtil.generateRsaKeyPair2048();
+        KeyPair ec = KeyGeneratorUtil.generateSecp256r1KeyPair();
+        KeyPair pq = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+
+        assertThatThrownBy(() -> CryptoUtil.aesDecrypt(cipherText, PASSWORD))
+                .isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CryptoUtil.aesDecrypt(cipherText, key)).isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CryptoUtil.aesDecrypt(cipherText, KeyRing.of("id", key)))
+                .isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CryptoUtil.rsaDecrypt(cipherText, rsa.getPrivate()))
+                .isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CryptoUtil.eciesDecrypt(cipherText, ec.getPrivate()))
+                .isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CryptoUtil.postQuantumDecrypt(cipherText, pq.getPrivate()))
+                .isInstanceOf(BadCipherTextException.class);
+    }
+
+    /** The same text gives the same signature, HMAC and digest as its bytes. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\n\t "})
+    void blankTextCanBeSignedAndDigested(String text) throws Exception {
+        byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        KeyPair ed = KeyGeneratorUtil.generateEd25519KeyPair();
+        SecretKey key = KeyGeneratorUtil.generateHmacKey();
+
+        assertThat(CryptoUtil.verify(CryptoUtil.sign(text, ed.getPrivate()), bytes, ed.getPublic()))
+                .isTrue();
+        assertThat(CryptoUtil.verify(CryptoUtil.sign(bytes, ed.getPrivate()), text, ed.getPublic()))
+                .isTrue();
+        assertThat(CryptoUtil.hmac(text, key)).isEqualTo(CryptoUtil.hmac(bytes, key));
+        assertThat(CryptoUtil.verifyHmac(CryptoUtil.hmac(bytes, key), text, key))
+                .isTrue();
+        assertThat(CryptoUtil.digest(text)).isEqualTo(CryptoUtil.digest(bytes));
     }
 }

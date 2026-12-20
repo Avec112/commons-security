@@ -7,9 +7,6 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
@@ -63,11 +60,11 @@ class AesCipherTest {
         AesCipher cipher = AesCipher.withDefaults();
         CipherText cipherText = new CipherText("abc");
 
-        assertThrows(MissingPlainTextException.class, () -> cipher.encrypt((PlainText) null, PASSWORD));
+        assertThrows(NullPointerException.class, () -> cipher.encrypt((PlainText) null, PASSWORD));
         assertThrows(NullPointerException.class, () -> cipher.encrypt(PLAIN_TEXT, (Password) null));
         assertThrows(IllegalArgumentException.class, () -> cipher.encrypt(PLAIN_TEXT, new Password(" ")));
-        assertThrows(MissingCipherTextException.class, () -> cipher.decrypt(null, PASSWORD));
-        assertThrows(BlankCipherTextException.class, () -> cipher.decrypt(new CipherText(" "), PASSWORD));
+        assertThrows(NullPointerException.class, () -> cipher.decrypt(null, PASSWORD));
+        assertThrows(BadCipherTextException.class, () -> cipher.decrypt(new CipherText(" "), PASSWORD));
         assertThrows(NullPointerException.class, () -> cipher.decrypt(cipherText, (Password) null));
         assertThrows(IllegalArgumentException.class, () -> cipher.decrypt(cipherText, new Password(" ")));
         assertThrows(NullPointerException.class, () -> cipher.withKeySize(null));

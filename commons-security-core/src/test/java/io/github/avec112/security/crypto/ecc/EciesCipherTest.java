@@ -7,11 +7,6 @@ import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.error.BlankCipherTextException;
-import io.github.avec112.security.crypto.error.MissingCipherTextException;
-import io.github.avec112.security.crypto.error.MissingPlainTextException;
-import io.github.avec112.security.crypto.error.MissingPrivateKeyException;
-import io.github.avec112.security.crypto.error.MissingPublicKeyException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -200,15 +195,15 @@ class EciesCipherTest {
         PlainText plainText = new PlainText(testPlaintext);
         CipherText cipherText = new CipherText("abc");
 
-        assertThrows(MissingPlainTextException.class, () -> EciesCipher.withDefaults()
+        assertThrows(NullPointerException.class, () -> EciesCipher.withDefaults()
                 .encrypt((PlainText) null, keyPair256.getPublic()));
-        assertThrows(MissingPublicKeyException.class, () -> EciesCipher.withDefaults()
-                .encrypt(plainText, null));
-        assertThrows(MissingCipherTextException.class, () -> EciesCipher.withDefaults()
-                .decrypt(null, keyPair256.getPrivate()));
-        assertThrows(BlankCipherTextException.class, () -> EciesCipher.withDefaults()
+        assertThrows(
+                NullPointerException.class, () -> EciesCipher.withDefaults().encrypt(plainText, null));
+        assertThrows(
+                NullPointerException.class, () -> EciesCipher.withDefaults().decrypt(null, keyPair256.getPrivate()));
+        assertThrows(BadCipherTextException.class, () -> EciesCipher.withDefaults()
                 .decrypt(new CipherText(" "), keyPair256.getPrivate()));
-        assertThrows(MissingPrivateKeyException.class, () -> EciesCipher.withDefaults()
-                .decrypt(cipherText, null));
+        assertThrows(
+                NullPointerException.class, () -> EciesCipher.withDefaults().decrypt(cipherText, null));
     }
 }
