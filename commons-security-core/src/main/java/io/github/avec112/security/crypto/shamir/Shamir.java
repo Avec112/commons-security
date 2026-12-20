@@ -45,49 +45,49 @@ public class Shamir {
      * <p>
      * Each share has the format {@code v1.<data>}, where the data is Base64 encoded and includes the threshold, the
      * index of the share and an id that is common to the shares. The shares can later be recombined using
-     * {@link #getSecret(Share...)}.
+     * {@link #combineShares(Share...)}.
      * </p>
      *
      * @param secret the {@link Secret} to split; must not be {@code null}
-     * @param n total number of shares to generate
-     * @param k threshold number of shares required to recover the secret
+     * @param totalShares the total number of shares to generate
+     * @param threshold the number of shares required to recover the secret
      * @return a {@link Shares} collection containing the generated shares
-     * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
+     * @throws IllegalArgumentException if {@code threshold < 2}, {@code threshold > totalShares} or {@code totalShares > 255}, or the secret is empty
      */
-    public static Shares getShares(Secret secret, int n, int k) {
-        return getShares(Utf8.encode(secret.getValue()), n, k);
+    public static Shares splitSecret(Secret secret, int totalShares, int threshold) {
+        return splitSecret(Utf8.encode(secret.getValue()), totalShares, threshold);
     }
 
     /**
      * Splits a secret that is not text, such as a key. The shares have the same format as for text.
      *
      * @param value the secret to split; cannot be empty
-     * @param n total number of shares to generate
-     * @param k threshold number of shares required to recover the secret
+     * @param totalShares the total number of shares to generate
+     * @param threshold the number of shares required to recover the secret
      * @return a {@link Shares} collection containing the generated shares
-     * @throws IllegalArgumentException if {@code k < 2}, {@code k > n} or {@code n > 255}, or the secret is empty
+     * @throws IllegalArgumentException if {@code threshold < 2}, {@code threshold > totalShares} or {@code totalShares > 255}, or the secret is empty
      */
-    public static Shares getShares(byte[] value, int n, int k) {
+    public static Shares splitSecret(byte[] value, int totalShares, int threshold) {
         Validate.isTrue(value.length > 0, "The secret cannot be empty");
 
         byte[] splitId = RandomUtil.randomBytes(ShareContent.SPLIT_ID_LENGTH);
         byte[] key = RandomUtil.randomBytes(HMAC_LENGTH);
         byte[] protectedValue = ByteBuffer.allocate(2 * HMAC_LENGTH + value.length)
                 .put(key)
-                .put(hmac(key, k, splitId, value))
+                .put(hmac(key, threshold, splitId, value))
                 .put(value)
                 .array();
 
         List<Share> shares = new ArrayList<>();
-        SecretSharing.split(protectedValue, n, k)
-                .forEach((index, part) -> shares.add(new ShareContent(k, index, splitId, part).encode()));
+        SecretSharing.split(protectedValue, totalShares, threshold)
+                .forEach((index, part) -> shares.add(new ShareContent(threshold, index, splitId, part).encode()));
         return new Shares(shares);
     }
 
     /**
      * Reconstructs the original secret from the provided shares.
      * <p>
-     * All the shares must come from the same call to {@link #getShares(Secret, int, int)}. Damaged and mixed shares are
+     * All the shares must come from the same call to {@link #splitSecret(Secret, int, int)}. Damaged and mixed shares are
      * detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people
      * you trust.
      * </p>
@@ -97,9 +97,9 @@ public class Shamir {
      * @throws IllegalArgumentException if {@code shares} is {@code null}, there are too few shares, they do not belong
      *                                  together, or a share is damaged or has an invalid format
      */
-    public static Secret getSecret(Share... shares) {
+    public static Secret combineShares(Share... shares) {
         try {
-            return new Secret(Utf8.decode(getSecretAsBytes(shares)));
+            return new Secret(Utf8.decode(combineSharesToBytes(shares)));
         } catch (CharacterCodingException e) {
             throw new IllegalArgumentException(
                     "The secret is not text. Use the method that combines the shares to bytes");
@@ -107,14 +107,14 @@ public class Shamir {
     }
 
     /**
-     * Reconstructs a secret that is not text, such as a key. Otherwise the same as {@link #getSecret(Share...)}.
+     * Reconstructs a secret that is not text, such as a key. Otherwise the same as {@link #combineShares(Share...)}.
      *
      * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold
      * @return the reconstructed secret
      * @throws IllegalArgumentException if {@code shares} is {@code null}, there are too few shares, they do not belong
      *                                  together, or a share is damaged or has an invalid format
      */
-    public static byte[] getSecretAsBytes(Share... shares) {
+    public static byte[] combineSharesToBytes(Share... shares) {
         Validate.notNull(shares, "Shares cannot be null");
         if (shares.length < 2) {
             throw new IllegalArgumentException("Argument Share must have at least two shares");

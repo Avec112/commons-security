@@ -12,7 +12,7 @@ class ShareFormatTest {
     private static final String HEADER = "v1.";
     private static final Secret SECRET = new Secret("My secret æøå");
 
-    private final Shares shares = Shamir.getShares(SECRET, 5, 3);
+    private final Shares shares = Shamir.splitSecret(SECRET, 5, 3);
 
     @Test
     void hasAVersion() {
@@ -21,20 +21,20 @@ class ShareFormatTest {
 
     @Test
     void acceptsMoreSharesThanNeeded() {
-        assertThat(Shamir.getSecret(shares.get(4), shares.get(1), shares.get(0), shares.get(3)))
+        assertThat(Shamir.combineShares(shares.get(4), shares.get(1), shares.get(0), shares.get(3)))
                 .isEqualTo(SECRET);
     }
 
     @Test
     void countsTheSameShareOnce() {
         assertRejected("At least 3 different shares are needed", shares.get(0), shares.get(1), shares.get(1));
-        assertThat(Shamir.getSecret(shares.get(0), shares.get(1), shares.get(1), shares.get(2)))
+        assertThat(Shamir.combineShares(shares.get(0), shares.get(1), shares.get(1), shares.get(2)))
                 .isEqualTo(SECRET);
     }
 
     @Test
     void rejectsShareFromAnotherSplitOfTheSameSecret() {
-        Shares other = Shamir.getShares(SECRET, 5, 3);
+        Shares other = Shamir.splitSecret(SECRET, 5, 3);
 
         assertRejected("do not belong together", shares.get(0), shares.get(1), other.get(2));
     }
@@ -53,7 +53,7 @@ class ShareFormatTest {
 
         for (int i = 0; i < length; i++) {
             Share changed = change(shares.get(2), i, 1);
-            assertThatThrownBy(() -> Shamir.getSecret(shares.get(0), shares.get(1), changed))
+            assertThatThrownBy(() -> Shamir.combineShares(shares.get(0), shares.get(1), changed))
                     .as("byte %d", i)
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -80,11 +80,11 @@ class ShareFormatTest {
 
     @Test
     void rejectsEmptySecret() {
-        assertThatThrownBy(() -> Shamir.getShares(new Secret(""), 5, 3)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Shamir.splitSecret(new Secret(""), 5, 3)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static void assertRejected(String message, Share... shares) {
-        assertThatThrownBy(() -> Shamir.getSecret(shares))
+        assertThatThrownBy(() -> Shamir.combineShares(shares))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(message);
     }

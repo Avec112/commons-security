@@ -21,7 +21,6 @@
 
         <!-- Dependencies -->
         <bouncycastle.version>1.87</bouncycastle.version>
-        <commons-codec.version>1.23.0</commons-codec.version>
         <commons-lang.version>3.22.0</commons-lang.version>
         <commons-logging.version>1.4.0</commons-logging.version>
         <lombok.version>1.18.48</lombok.version>
@@ -30,6 +29,7 @@
         <equalsverifier.version>4.5.2</equalsverifier.version>
 
         <maven-failsafe-plugin.version>3.5.5</maven-failsafe-plugin.version>
+        <maven-jar-plugin.version>3.5.0</maven-jar-plugin.version>
     </properties>
 
     <dependencies>
@@ -47,11 +47,6 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
             <version>${commons-lang.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>commons-codec</groupId>
-            <artifactId>commons-codec</artifactId>
-            <version>${commons-codec.version}</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -109,6 +104,20 @@
                             <version>${lombok.version}</version>
                         </path>
                     </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>${maven-jar-plugin.version}</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <!-- A stable name for applications with module-info.java. Not derived from the file name -->
+                            <Automatic-Module-Name>io.github.avec112.security</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
                 </configuration>
             </plugin>
 

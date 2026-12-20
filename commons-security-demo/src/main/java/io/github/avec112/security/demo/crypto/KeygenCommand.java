@@ -93,7 +93,7 @@ public class KeygenCommand implements Callable<Integer> {
             case RSA ->
                 size == null
                         ? KeyGeneratorUtil.generateRsaKeyPair()
-                        : KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.getKeySize(size));
+                        : KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.ofBits(size));
             case EC -> curve == null ? KeyGeneratorUtil.generateEcKeyPair() : KeyGeneratorUtil.generateEcKeyPair(curve);
             case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
             case X_WING -> KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();

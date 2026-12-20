@@ -1,4 +1,4 @@
-package io.github.avec112.security;
+package io.github.avec112.security.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

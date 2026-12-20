@@ -3,6 +3,8 @@ package io.github.avec112.security.crypto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.github.avec112.security.crypto.aes.KeyRing;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
@@ -72,10 +74,15 @@ class InvalidBase64Test {
     void hybrid() throws Exception {
         KeyPair keys = KeyGeneratorUtil.generateRsaKeyPair2048();
         HybridEncryptionResult encrypted = CryptoUtil.hybridEncrypt(TEXT, keys.getPublic());
-        HybridEncryptionResult damagedText = new HybridEncryptionResult(
-                damage(encrypted.getCipherText()), encrypted.getEncryptedKey(), encrypted.getAesKeySize());
-        HybridEncryptionResult damagedKey = new HybridEncryptionResult(
-                encrypted.getCipherText(), encrypted.getEncryptedKey() + "!", encrypted.getAesKeySize());
+        JsonObject json = JsonParser.parseString(encrypted.toJson()).getAsJsonObject();
+        JsonObject text = json.deepCopy();
+        text.getAsJsonObject("cipherText")
+                .addProperty(
+                        "value", text.getAsJsonObject("cipherText").get("value").getAsString() + "!");
+        JsonObject key = json.deepCopy();
+        key.addProperty("encryptedKey", key.get("encryptedKey").getAsString() + "!");
+        HybridEncryptionResult damagedText = HybridEncryptionResult.fromJson(text.toString());
+        HybridEncryptionResult damagedKey = HybridEncryptionResult.fromJson(key.toString());
 
         assertRejected(() -> CryptoUtil.hybridDecrypt(damagedText, keys.getPrivate()));
         assertRejected(() -> CryptoUtil.hybridDecrypt(damagedKey, keys.getPrivate()));

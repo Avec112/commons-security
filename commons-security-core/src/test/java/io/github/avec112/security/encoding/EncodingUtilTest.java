@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.charset.StandardCharsets;
-import org.apache.commons.codec.DecoderException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,9 +24,8 @@ class EncodingUtilTest {
     void base64EncodeBadInput() {
         // null
         assertThrows(NullPointerException.class, () -> EncodingUtil.base64Encode(null));
-        // blank
-        byte[] bytes = "".getBytes(StandardCharsets.UTF_8);
-        assertThrows(IllegalArgumentException.class, () -> EncodingUtil.base64Encode(bytes));
+        // empty
+        assertEquals("", EncodingUtil.base64Encode(new byte[0]));
     }
 
     @ParameterizedTest
@@ -77,15 +75,28 @@ class EncodingUtilTest {
     void hexEncodeBadInput() {
         // null
         assertThrows(NullPointerException.class, () -> EncodingUtil.hexEncode(null));
-        // blank
-        byte[] bytes = "".getBytes(StandardCharsets.UTF_8);
-        assertThrows(IllegalArgumentException.class, () -> EncodingUtil.hexEncode(bytes));
+        // empty
+        assertEquals("", EncodingUtil.hexEncode(new byte[0]));
     }
 
     @ParameterizedTest
     @CsvSource({"Hello!, 48656c6c6f21", "æøåö, c3a6c3b8c3a5c3b6", "1234!#&, 31323334212326"})
-    void hexDecode(String expected, String input) throws DecoderException {
+    void hexDecode(String expected, String input) {
         final String actual = new String(EncodingUtil.hexDecode(input), StandardCharsets.UTF_8);
         assertEquals(expected, actual);
+    }
+
+    @Test
+    void hexDecodeAcceptsUpperCase() {
+        assertThat(EncodingUtil.hexDecode("48656C6C6F21")).asString().isEqualTo("Hello!");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"4", "zz", "48 65", "0x48", "4865g6"})
+    void hexDecodeRejectsOtherText(String input) {
+        assertThatThrownBy(() -> EncodingUtil.hexDecode(input))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The text is not valid hex") // must not include the text, which can be a secret
+                .hasNoCause();
     }
 }

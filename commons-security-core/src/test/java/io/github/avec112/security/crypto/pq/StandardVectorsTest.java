@@ -6,6 +6,7 @@ import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.PemBlock;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -39,7 +40,7 @@ class StandardVectorsTest {
     void signatureFromRfc10073() throws Exception {
         AlgorithmIdentifier algorithm = new AlgorithmIdentifier(new ASN1ObjectIdentifier("1.3.6.1.5.5.7.6.48"));
         byte[] encoded = new SubjectPublicKeyInfo(algorithm, base64("signature.publicKey")).getEncoded();
-        PublicKey publicKey = KeyStorageUtil.importPublicKeyFromBase64(EncodingUtil.base64Encode(encoded));
+        PublicKey publicKey = KeyStorageUtil.publicKeyFromBase64(EncodingUtil.base64Encode(encoded));
 
         assertThat(SignatureUtil.verifyPostQuantum(base64("signature"), base64("signature.message"), publicKey))
                 .isTrue();
@@ -60,8 +61,8 @@ class StandardVectorsTest {
     /** Encrypted without BouncyCastle, so this covers the whole format: X-Wing, HPKE, AES-256-GCM, info and version. */
     @Test
     void decryptsDataFromAnIndependentImplementation() throws Exception {
-        PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(
-                KeyStorageUtil.toPemFormat(base64("independent.privateKey"), "PRIVATE KEY"));
+        PrivateKey privateKey =
+                KeyStorageUtil.privateKeyFromPem(PemBlock.format(base64("independent.privateKey"), "PRIVATE KEY"));
         PostQuantumCipher cipher = PostQuantumCipher.withDefaults();
         CipherText withoutContext = new CipherText(VECTORS.getProperty("independent.cipherText"));
         CipherText withContext = new CipherText(VECTORS.getProperty("independent.associatedData.cipherText"));

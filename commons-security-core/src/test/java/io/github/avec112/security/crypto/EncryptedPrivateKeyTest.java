@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.internal.PemBlock;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -104,7 +105,7 @@ class EncryptedPrivateKeyTest {
         byte[] encoded = new EncryptedPrivateKeyInfo(
                         new AlgorithmIdentifier(PKCSObjectIdentifiers.id_PBES2, parameters), new byte[48])
                 .getEncoded();
-        Path file = write(KeyStorageUtil.toPemFormat(encoded, "ENCRYPTED PRIVATE KEY"));
+        Path file = write(PemBlock.format(encoded, "ENCRYPTED PRIVATE KEY"));
 
         assertThrows(
                 BadCipherConfigurationException.class,

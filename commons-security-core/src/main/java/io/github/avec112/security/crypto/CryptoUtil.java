@@ -1,6 +1,5 @@
 package io.github.avec112.security.crypto;
 
-import io.github.avec112.security.VersionProvider;
 import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.aes.KeyRing;
 import io.github.avec112.security.crypto.digest.DigestUtil;
@@ -21,6 +20,7 @@ import io.github.avec112.security.crypto.shamir.Shamir;
 import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.shamir.Shares;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
+import io.github.avec112.security.internal.VersionProvider;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.GeneralSecurityException;
@@ -291,7 +291,7 @@ public class CryptoUtil {
      * @return a {@code Shares} object containing the generated shares
      */
     public static Shares splitSecret(Secret secret, int totalShares, int threshold) {
-        return Shamir.getShares(secret, totalShares, threshold);
+        return Shamir.splitSecret(secret, totalShares, threshold);
     }
 
     /**
@@ -301,7 +301,7 @@ public class CryptoUtil {
      * @return the reconstructed secret
      */
     public static Secret combineShares(Share... shares) {
-        return Shamir.getSecret(shares);
+        return Shamir.combineShares(shares);
     }
 
     /**
@@ -313,7 +313,7 @@ public class CryptoUtil {
      * @return a {@code Shares} object containing the generated shares
      */
     public static Shares splitSecret(byte[] secret, int totalShares, int threshold) {
-        return Shamir.getShares(secret, totalShares, threshold);
+        return Shamir.splitSecret(secret, totalShares, threshold);
     }
 
     /**
@@ -323,7 +323,7 @@ public class CryptoUtil {
      * @return the reconstructed secret
      */
     public static byte[] combineSharesToBytes(Share... shares) {
-        return Shamir.getSecretAsBytes(shares);
+        return Shamir.combineSharesToBytes(shares);
     }
 
     // ========== Digest Methods ==========

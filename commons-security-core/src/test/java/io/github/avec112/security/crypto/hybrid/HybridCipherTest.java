@@ -35,7 +35,7 @@ class HybridCipherTest {
     void defaultsAreGcmWith256BitKey() throws Exception {
         HybridEncryptionResult result = HybridCipher.withDefaults().encrypt(PLAIN_TEXT, keyPair.getPublic());
 
-        assertThat(result.describe()).isEqualTo("GCM@256-bit");
+        assertThat(result.getAesKeySize()).isEqualTo(AesKeySize.BIT_256);
     }
 
     @ParameterizedTest
@@ -118,11 +118,8 @@ class HybridCipherTest {
     }
 
     @Test
-    void incompleteJsonIsReportedAsBadCipherText() throws Exception {
-        HybridEncryptionResult result = HybridEncryptionResult.fromJson("{}");
-
-        assertThrows(
-                BadCipherTextException.class, () -> HybridCipher.withDefaults().decrypt(result, keyPair.getPrivate()));
+    void incompleteJsonIsReportedAsBadCipherText() {
+        assertThrows(BadCipherTextException.class, () -> HybridEncryptionResult.fromJson("{}"));
     }
 
     @Test

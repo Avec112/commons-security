@@ -26,7 +26,7 @@ public enum AesKeySize {
      * @return the {@link AesKeySize} constant that matches the specified key size.
      * @throws IllegalArgumentException if the specified key size is not supported by AES.
      */
-    public static AesKeySize getKeySize(int keySize) {
+    public static AesKeySize ofBits(int keySize) {
         return Stream.of(AesKeySize.values())
                 .filter(k -> k.keySize == keySize)
                 .findFirst()

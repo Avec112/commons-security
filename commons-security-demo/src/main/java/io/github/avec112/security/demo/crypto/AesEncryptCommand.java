@@ -66,7 +66,7 @@ public class AesEncryptCommand implements Callable<Integer> {
             throw new ParameterException(spec.commandLine(), "--in and --out must be used together");
         }
         AesCipher aesCipher = AesCipher.withDefaults()
-                .withKeySize(AesKeySize.getKeySize(keySize))
+                .withKeySize(AesKeySize.ofBits(keySize))
                 .withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
         if (input.file != null) {
             OutputFile.requireNew(out);

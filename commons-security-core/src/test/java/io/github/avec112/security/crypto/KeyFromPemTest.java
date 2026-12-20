@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.internal.PemBlock;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -65,9 +66,9 @@ class KeyFromPemTest {
     void importsPublicKeyFromBase64WithoutTheAlgorithm() throws Exception {
         KeyPair keys = generate(KeyAlgorithm.ED25519);
 
-        String base64 = KeyStorageUtil.exportPublicKeyAsBase64(keys.getPublic());
+        String base64 = KeyStorageUtil.publicKeyToBase64(keys.getPublic());
 
-        assertThat(KeyStorageUtil.importPublicKeyFromBase64(base64)).isEqualTo(keys.getPublic());
+        assertThat(KeyStorageUtil.publicKeyFromBase64(base64)).isEqualTo(keys.getPublic());
     }
 
     @Test
@@ -109,9 +110,9 @@ class KeyFromPemTest {
         assertThat(PrivateKeyInfo.getInstance(key.getEncoded()).hasPublicKey()).isTrue();
 
         String pem = KeyStorageUtil.privateKeyToPem(key);
-        byte[] plain = KeyStorageUtil.fromPemFormat(pem);
+        byte[] plain = PemBlock.parse(pem).content();
         byte[] decrypted = EncryptedPrivateKey.decrypt(
-                KeyStorageUtil.fromPemFormat(KeyStorageUtil.privateKeyToPem(key, PASSWORD)), PASSWORD);
+                PemBlock.parse(KeyStorageUtil.privateKeyToPem(key, PASSWORD)).content(), PASSWORD);
 
         PrivateKeyInfo info = PrivateKeyInfo.getInstance(plain);
         assertThat(info.getVersion().intValueExact()).isZero();
@@ -124,9 +125,9 @@ class KeyFromPemTest {
     @Test
     void ed25519KeyStoredWithThePublicKeyCanBeLoaded() throws Exception {
         PrivateKey key = generate(KeyAlgorithm.ED25519).getPrivate();
-        String plain = KeyStorageUtil.toPemFormat(key.getEncoded(), "PRIVATE KEY");
-        String encrypted = KeyStorageUtil.toPemFormat(
-                EncryptedPrivateKey.encrypt(key.getEncoded(), PASSWORD), "ENCRYPTED PRIVATE KEY");
+        String plain = PemBlock.format(key.getEncoded(), "PRIVATE KEY");
+        String encrypted =
+                PemBlock.format(EncryptedPrivateKey.encrypt(key.getEncoded(), PASSWORD), "ENCRYPTED PRIVATE KEY");
 
         assertThat(KeyStorageUtil.privateKeyFromPem(plain)).isEqualTo(key);
         assertThat(KeyStorageUtil.privateKeyFromPem(encrypted, PASSWORD)).isEqualTo(key);

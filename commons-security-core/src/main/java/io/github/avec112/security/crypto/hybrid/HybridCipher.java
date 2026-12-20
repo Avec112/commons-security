@@ -180,10 +180,7 @@ public final class HybridCipher {
 
     /** A result read from JSON may lack any of the fields. */
     private static void requireComplete(HybridEncryptionResult result) throws BadCipherTextException {
-        if (result.getCipherText() == null
-                || StringUtils.isBlank(result.getCipherText().getValue())
-                || StringUtils.isBlank(result.getEncryptedKey())
-                || result.getAesKeySize() == null) {
+        if (!result.isComplete()) {
             throw new BadCipherTextException("The encrypted data is incomplete");
         }
     }

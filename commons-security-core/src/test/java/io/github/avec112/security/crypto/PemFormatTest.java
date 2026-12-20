@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.internal.PemBlock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -55,7 +56,7 @@ class PemFormatTest {
     void acceptsAnyLabelWhenOnlyTheBytesAreRead() {
         String certificate = publicPem.replace("PUBLIC KEY", "CERTIFICATE");
 
-        assertThat(KeyStorageUtil.fromPemFormat(certificate))
+        assertThat(PemBlock.parse(certificate).content())
                 .isEqualTo(keys.getPublic().getEncoded());
     }
 
@@ -76,7 +77,7 @@ class PemFormatTest {
 
     @Test
     void rejectsMoreThanOneBlock() {
-        String certificate = KeyStorageUtil.toPemFormat(new byte[] {1, 2, 3}, "CERTIFICATE");
+        String certificate = PemBlock.format(new byte[] {1, 2, 3}, "CERTIFICATE");
 
         assertMalformed(publicPem + publicPem);
         assertMalformed(publicPem + certificate);
@@ -85,7 +86,7 @@ class PemFormatTest {
 
     @Test
     void rejectsIncompleteBlock() {
-        assertMalformed(KeyStorageUtil.exportPublicKeyAsBase64(keys.getPublic()));
+        assertMalformed(KeyStorageUtil.publicKeyToBase64(keys.getPublic()));
         assertMalformed(publicPem.replace("-----BEGIN PUBLIC KEY-----\n", ""));
         assertMalformed(publicPem.replace("-----END PUBLIC KEY-----\n", ""));
         assertMalformed(publicPem.replace("END PUBLIC KEY", "END CERTIFICATE"));
@@ -126,7 +127,7 @@ class PemFormatTest {
 
     private static void assertMalformed(String pem) {
         assertThatThrownBy(() -> KeyStorageUtil.publicKeyFromPem(pem)).isInstanceOf(InvalidKeySpecException.class);
-        assertThatThrownBy(() -> KeyStorageUtil.fromPemFormat(pem)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> PemBlock.parse(pem).content()).isInstanceOf(IllegalArgumentException.class);
     }
 
     private Path write(String pem) throws Exception {

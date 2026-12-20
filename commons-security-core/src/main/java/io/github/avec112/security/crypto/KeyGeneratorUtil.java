@@ -130,10 +130,6 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * @throws IllegalArgumentException if Ed25519 curve is specified (use generateEd25519KeyPair instead)
      */
     public static KeyPair generateEcKeyPair(EccCurve curve) {
-        if (curve == EccCurve.ED25519) {
-            throw new IllegalArgumentException("Use generateEd25519KeyPair() for Ed25519 curve");
-        }
-
         return generateKeyPair("EC", new ECGenParameterSpec(curve.getCurveName()));
     }
 

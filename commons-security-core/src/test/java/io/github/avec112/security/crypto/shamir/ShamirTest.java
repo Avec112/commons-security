@@ -14,12 +14,12 @@ class ShamirTest {
 
     @BeforeEach
     void setUp() {
-        shares = Shamir.getShares(expectedSecret, 5, 3);
+        shares = Shamir.splitSecret(expectedSecret, 5, 3);
     }
 
     @Test
     void testShamir() {
-        final Secret actual = Shamir.getSecret(shares.get(0), shares.get(2), shares.get(4));
+        final Secret actual = Shamir.combineShares(shares.get(0), shares.get(2), shares.get(4));
 
         assertEquals(expectedSecret, actual);
     }
@@ -27,7 +27,7 @@ class ShamirTest {
     @Test
     void testShamirToFewShares() {
         IllegalArgumentException e =
-                assertThrows(IllegalArgumentException.class, () -> Shamir.getSecret(shares.get(0), shares.get(2)));
+                assertThrows(IllegalArgumentException.class, () -> Shamir.combineShares(shares.get(0), shares.get(2)));
 
         assertEquals("At least 3 different shares are needed, but only 2 were given", e.getMessage());
     }
@@ -40,7 +40,7 @@ class ShamirTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> Shamir.getSecret(shares.get(0), shares.get(2), new Share(encodeOnce)));
+                () -> Shamir.combineShares(shares.get(0), shares.get(2), new Share(encodeOnce)));
     }
 
     @Test
@@ -52,16 +52,16 @@ class ShamirTest {
         // when / then
         assertThrows(
                 IllegalArgumentException.class,
-                () -> Shamir.getSecret(shares.get(0), shares.get(2), invalidShare),
+                () -> Shamir.combineShares(shares.get(0), shares.get(2), invalidShare),
                 "Invalid share should trigger IllegalArgumentException");
     }
 
     @Test
     void testShamirLargeSecret() {
         expectedSecret = new Secret(longSecret());
-        shares = Shamir.getShares(expectedSecret, 4, 2);
+        shares = Shamir.splitSecret(expectedSecret, 4, 2);
 
-        final Secret actual = Shamir.getSecret(shares.get(1), shares.get(3));
+        final Secret actual = Shamir.combineShares(shares.get(1), shares.get(3));
 
         assertEquals(expectedSecret, actual);
     }
@@ -70,7 +70,7 @@ class ShamirTest {
     void testInvalidThresholdGreaterThanTotal() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> Shamir.getShares(expectedSecret, 3, 5),
+                () -> Shamir.splitSecret(expectedSecret, 3, 5),
                 "Should throw when threshold (k) is greater than total shares (n)");
     }
 
@@ -78,7 +78,7 @@ class ShamirTest {
     void testInvalidThresholdLessThanOne() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> Shamir.getShares(expectedSecret, 5, 0),
+                () -> Shamir.splitSecret(expectedSecret, 5, 0),
                 "Should throw when threshold (k) is less than 1");
     }
 
@@ -86,7 +86,7 @@ class ShamirTest {
     void testInvalidTotalSharesLessThanOne() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> Shamir.getShares(expectedSecret, 0, 0),
+                () -> Shamir.splitSecret(expectedSecret, 0, 0),
                 "Should throw when total shares (n) is less than 1");
     }
 
@@ -97,7 +97,7 @@ class ShamirTest {
         assertEquals(10, triples.size(), "Sanity check: C(5,3) must be 10");
 
         for (int[] idx : triples) {
-            Secret reconstructed = Shamir.getSecret(shares.get(idx[0]), shares.get(idx[1]), shares.get(idx[2]));
+            Secret reconstructed = Shamir.combineShares(shares.get(idx[0]), shares.get(idx[1]), shares.get(idx[2]));
             assertEquals(
                     expectedSecret,
                     reconstructed,
@@ -113,17 +113,17 @@ class ShamirTest {
         for (int[] idx : pairs) {
             assertThrows(
                     IllegalArgumentException.class,
-                    () -> Shamir.getSecret(shares.get(idx[0]), shares.get(idx[1])),
+                    () -> Shamir.combineShares(shares.get(idx[0]), shares.get(idx[1])),
                     "Unexpected success for indices: [" + idx[0] + "," + idx[1] + "]");
         }
     }
 
     @Test
     void testFourAndFiveOfFiveAlsoReconstruct() {
-        assertEquals(expectedSecret, Shamir.getSecret(shares.get(0), shares.get(1), shares.get(2), shares.get(3)));
+        assertEquals(expectedSecret, Shamir.combineShares(shares.get(0), shares.get(1), shares.get(2), shares.get(3)));
         assertEquals(
                 expectedSecret,
-                Shamir.getSecret(shares.get(0), shares.get(1), shares.get(2), shares.get(3), shares.get(4)));
+                Shamir.combineShares(shares.get(0), shares.get(1), shares.get(2), shares.get(3), shares.get(4)));
     }
 
     @Test
@@ -134,7 +134,7 @@ class ShamirTest {
         Secret secret = new Secret("My unique secret");
 
         // when
-        Shares shares = Shamir.getShares(secret, totalShares, threshold);
+        Shares shares = Shamir.splitSecret(secret, totalShares, threshold);
 
         // then
         // Ensure we have the expected count
@@ -155,7 +155,7 @@ class ShamirTest {
     void testShareEncodingIsNotIdempotent() {
         // given
         Secret secret = new Secret("Idempotence test secret");
-        Shares shares = Shamir.getShares(secret, 5, 3);
+        Shares shares = Shamir.splitSecret(secret, 5, 3);
         Share validShare = shares.get(0);
 
         // when - encode the share value a second time
@@ -167,7 +167,7 @@ class ShamirTest {
         // reconstruction using the double-encoded share must not succeed
         assertThrows(
                 IllegalArgumentException.class,
-                () -> Shamir.getSecret(shares.get(1), shares.get(2), invalidShare),
+                () -> Shamir.combineShares(shares.get(1), shares.get(2), invalidShare),
                 "Double-encoded share should not be considered valid");
     }
 
@@ -177,7 +177,7 @@ class ShamirTest {
         Share invalidShare = new Share(encode(shareData.getBytes(StandardCharsets.UTF_8)));
 
         IllegalArgumentException e = assertThrows(
-                IllegalArgumentException.class, () -> Shamir.getSecret(shares.get(0), shares.get(2), invalidShare));
+                IllegalArgumentException.class, () -> Shamir.combineShares(shares.get(0), shares.get(2), invalidShare));
 
         assertFalse(e.getMessage().contains(shareData), "Share data must not be exposed");
     }

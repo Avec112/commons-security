@@ -9,6 +9,7 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.PemBlock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -300,7 +301,7 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         byte[] keyBytes = keyPair.getPublic().getEncoded();
 
         // Act
-        String pem = KeyStorageUtil.toPemFormat(keyBytes, "PUBLIC KEY");
+        String pem = PemBlock.format(keyBytes, "PUBLIC KEY");
 
         // Assert
         assertTrue(pem.startsWith("-----BEGIN PUBLIC KEY-----\n"));
@@ -319,10 +320,10 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         // Arrange
         KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_2048);
         byte[] originalBytes = keyPair.getPublic().getEncoded();
-        String pem = KeyStorageUtil.toPemFormat(originalBytes, "PUBLIC KEY");
+        String pem = PemBlock.format(originalBytes, "PUBLIC KEY");
 
         // Act
-        byte[] extractedBytes = KeyStorageUtil.fromPemFormat(pem);
+        byte[] extractedBytes = PemBlock.parse(pem).content();
 
         // Assert
         assertArrayEquals(originalBytes, extractedBytes);
@@ -335,8 +336,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         byte[] originalBytes = keyPair.getPrivate().getEncoded();
 
         // Act
-        String pem = KeyStorageUtil.toPemFormat(originalBytes, "PRIVATE KEY");
-        byte[] extractedBytes = KeyStorageUtil.fromPemFormat(pem);
+        String pem = PemBlock.format(originalBytes, "PRIVATE KEY");
+        byte[] extractedBytes = PemBlock.parse(pem).content();
 
         // Assert
         assertArrayEquals(originalBytes, extractedBytes);
@@ -350,8 +351,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_2048);
 
         // Act
-        String base64Key = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
-        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, KeyAlgorithm.RSA);
+        String base64Key = KeyStorageUtil.publicKeyToBase64(keyPair.getPublic());
+        PublicKey importedKey = KeyStorageUtil.publicKeyFromBase64(base64Key, KeyAlgorithm.RSA);
 
         // Assert
         assertNotNull(importedKey);
@@ -365,8 +366,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 
         // Act
-        String base64Key = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
-        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, KeyAlgorithm.EC);
+        String base64Key = KeyStorageUtil.publicKeyToBase64(keyPair.getPublic());
+        PublicKey importedKey = KeyStorageUtil.publicKeyFromBase64(base64Key, KeyAlgorithm.EC);
 
         // Assert
         assertNotNull(importedKey);
@@ -380,8 +381,8 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
         KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
 
         // Act
-        String base64Key = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
-        PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64Key, KeyAlgorithm.ED25519);
+        String base64Key = KeyStorageUtil.publicKeyToBase64(keyPair.getPublic());
+        PublicKey importedKey = KeyStorageUtil.publicKeyFromBase64(base64Key, KeyAlgorithm.ED25519);
 
         // Assert
         assertNotNull(importedKey);
@@ -392,11 +393,11 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
     @Test
     void postQuantumKeyForAnotherAlgorithmIsRejected() throws Exception {
         PublicKey key = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair().getPublic();
-        String base64 = KeyStorageUtil.exportPublicKeyAsBase64(key);
+        String base64 = KeyStorageUtil.publicKeyToBase64(key);
 
-        assertEquals(key, KeyStorageUtil.importPublicKeyFromBase64(base64, KeyAlgorithm.X_WING));
+        assertEquals(key, KeyStorageUtil.publicKeyFromBase64(base64, KeyAlgorithm.X_WING));
         for (KeyAlgorithm other : new KeyAlgorithm[] {KeyAlgorithm.ED25519, KeyAlgorithm.ML_DSA_65_ED25519}) {
-            assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.importPublicKeyFromBase64(base64, other));
+            assertThrows(GeneralSecurityException.class, () -> KeyStorageUtil.publicKeyFromBase64(base64, other));
         }
     }
 
@@ -482,11 +483,9 @@ class KeyStorageUtilTest extends BouncyCastleProviderInitializer {
     @Test
     void importPublicKeyFromInvalidBase64ThrowsException() throws Exception {
         PublicKey key = KeyGeneratorUtil.generateEcKeyPair().getPublic();
-        String damaged = "!" + KeyStorageUtil.exportPublicKeyAsBase64(key);
+        String damaged = "!" + KeyStorageUtil.publicKeyToBase64(key);
 
-        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.importPublicKeyFromBase64(damaged));
-        assertThrows(
-                InvalidKeySpecException.class,
-                () -> KeyStorageUtil.importPublicKeyFromBase64(damaged, KeyAlgorithm.EC));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.publicKeyFromBase64(damaged));
+        assertThrows(InvalidKeySpecException.class, () -> KeyStorageUtil.publicKeyFromBase64(damaged, KeyAlgorithm.EC));
     }
 }

@@ -21,15 +21,16 @@ class ShamirBytesTest {
 
     @Test
     void hasTheSameFormatAsText() {
-        Shares shares = Shamir.getShares(new Secret("æøå"), 2, 2);
+        Shares shares = Shamir.splitSecret(new Secret("æøå"), 2, 2);
 
         assertThat(new String(
-                        Shamir.getSecretAsBytes(shares.get(0), shares.get(1)), java.nio.charset.StandardCharsets.UTF_8))
+                        Shamir.combineSharesToBytes(shares.get(0), shares.get(1)),
+                        java.nio.charset.StandardCharsets.UTF_8))
                 .isEqualTo("æøå");
     }
 
     @Test
     void emptySecretIsRejected() {
-        assertThatThrownBy(() -> Shamir.getShares(new byte[0], 3, 2)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Shamir.splitSecret(new byte[0], 3, 2)).isInstanceOf(IllegalArgumentException.class);
     }
 }

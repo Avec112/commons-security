@@ -2,7 +2,6 @@ package io.github.avec112.security.internal;
 
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import io.github.avec112.security.crypto.random.RandomUtil;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.NoSuchAlgorithmException;
@@ -98,7 +97,7 @@ public class AesUtil extends BouncyCastleProviderInitializer {
      */
     public static byte[] getRandomNonce(int numBytes) {
         byte[] nonce = new byte[numBytes];
-        RandomUtil.secureRandom().nextBytes(nonce);
+        RandomSource.get().nextBytes(nonce);
         return nonce;
     }
 

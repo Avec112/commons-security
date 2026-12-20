@@ -302,10 +302,7 @@ class CryptoUtilFacadeTest {
 
         final HybridEncryptionResult result = CryptoUtil.hybridEncrypt(plainText, keyPair.getPublic());
 
-        assertThat(result).isNotNull();
-        assertThat(result.getCipherText()).isNotNull();
-        assertThat(result.getEncryptedKey()).isNotNull().isNotEmpty();
-        assertThat(result.getAesKeySize()).isNotNull();
+        assertThat(result.toJson()).contains("\"version\": \"2.0\"", "\"encryptedKey\"", "\"aesKeySize\": \"BIT_256\"");
     }
 
     @Test

@@ -1,15 +1,12 @@
 package io.github.avec112.security.crypto.random;
 
 import io.github.avec112.security.encoding.EncodingUtil;
-import java.security.SecureRandom;
+import io.github.avec112.security.internal.RandomSource;
 
 /**
  * The RandomUtil class provides utility methods for generating random values.
  */
-public class RandomUtil {
-
-    // Secure enough for keys. getInstanceStrong() is not better for this, and can block
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+public final class RandomUtil {
 
     private RandomUtil() {}
 
@@ -19,8 +16,11 @@ public class RandomUtil {
      * @return random bytes
      */
     public static byte[] randomBytes(int size) {
+        if (size < 0) {
+            throw new IllegalArgumentException("The size cannot be negative");
+        }
         byte[] values = new byte[size];
-        SECURE_RANDOM.nextBytes(values);
+        RandomSource.get().nextBytes(values);
         return values;
     }
 
@@ -32,14 +32,5 @@ public class RandomUtil {
      */
     public static String randomHex(int numberOfBytes) {
         return EncodingUtil.hexEncode(randomBytes(numberOfBytes));
-    }
-
-    /**
-     * Provides access to the singleton instance of SecureRandom used within the utility class.
-     *
-     * @return the shared SecureRandom instance for generating secure random values
-     */
-    public static SecureRandom secureRandom() {
-        return SECURE_RANDOM;
     }
 }

@@ -28,7 +28,7 @@ public enum RsaKeySize {
      * @return the {@link RsaKeySize} constant that matches the specified key size.
      * @throws IllegalArgumentException if the specified key size is not supported.
      */
-    public static RsaKeySize getKeySize(int keySize) {
+    public static RsaKeySize ofBits(int keySize) {
         return Stream.of(RsaKeySize.values())
                 .filter(k -> k.keySize == keySize)
                 .findFirst()

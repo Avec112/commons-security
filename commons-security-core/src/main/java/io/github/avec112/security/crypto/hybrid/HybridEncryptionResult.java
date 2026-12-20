@@ -6,49 +6,47 @@ import com.google.gson.JsonParseException;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import java.util.Objects;
+import org.apache.commons.lang3.StringUtils;
 
 /**
- * This class represents the result of a Hybrid Encryption operation.
- *
- * <p>Supports JSON serialization and deserialization for storage and transmission.</p>
+ * The result of a hybrid encryption. Store it with {@link #toJson()}, and read it with {@link #fromJson(String)}. The
+ * parts are not available one by one, so that the format can change in a later version without breaking code.
  */
-@Getter
-@AllArgsConstructor
-public class HybridEncryptionResult {
+public final class HybridEncryptionResult {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Decides the algorithms and the layout of the data. 1.0 was used by version 0.9.0. */
     static final String VERSION = "2.0";
 
+    // The names of the fields and the constants of AesKeySize are part of the JSON, and can never be changed
     private final String version;
     private final CipherText cipherText;
     private final String encryptedKey;
     private final AesKeySize aesKeySize;
 
-    /**
-     * Creates a new HybridEncryptionResult with the current version.
-     */
-    public HybridEncryptionResult(CipherText cipherText, String encryptedKey, AesKeySize aesKeySize) {
-        this(VERSION, cipherText, encryptedKey, aesKeySize);
+    HybridEncryptionResult(CipherText cipherText, String encryptedKey, AesKeySize aesKeySize) {
+        this.version = VERSION;
+        this.cipherText = cipherText;
+        this.encryptedKey = encryptedKey;
+        this.aesKeySize = aesKeySize;
     }
 
     /**
-     * Serializes this object to JSON format.
+     * Writes the result as JSON, for storage and transmission.
      *
-     * @return JSON string representation
+     * @return the JSON text
      */
     public String toJson() {
         return GSON.toJson(this);
     }
 
     /**
-     * Deserializes a HybridEncryptionResult from JSON format.
+     * Reads a result from JSON. The data is only authenticated when it is decrypted.
      *
-     * @param json the JSON string to parse
-     * @return the deserialized HybridEncryptionResult
-     * @throws BadCipherTextException if the JSON is malformed or empty
+     * @param json the JSON text from {@link #toJson()}
+     * @return the result
+     * @throws BadCipherTextException if the JSON is malformed or empty, or a part is missing
      */
     public static HybridEncryptionResult fromJson(String json) throws BadCipherTextException {
         HybridEncryptionResult result;
@@ -60,15 +58,60 @@ public class HybridEncryptionResult {
         if (result == null) {
             throw new BadCipherTextException("The encrypted data is empty");
         }
+        if (!result.isComplete()) {
+            throw new BadCipherTextException("The encrypted data is incomplete");
+        }
         return result;
     }
 
-    /**
-     * Returns a human-readable description of the AES encryption configuration.
-     *
-     * @return a string in the format "MODE@KEY_SIZE-bit" (e.g., "GCM@256-bit")
-     */
-    public String describe() {
-        return String.format("GCM@%d-bit", aesKeySize.getKeySize());
+    /** A result read from JSON may lack any of the parts. */
+    boolean isComplete() {
+        return StringUtils.isNotBlank(version)
+                && cipherText != null
+                && StringUtils.isNotBlank(cipherText.getValue())
+                && StringUtils.isNotBlank(encryptedKey)
+                && aesKeySize != null;
+    }
+
+    String getVersion() {
+        return version;
+    }
+
+    CipherText getCipherText() {
+        return cipherText;
+    }
+
+    String getEncryptedKey() {
+        return encryptedKey;
+    }
+
+    AesKeySize getAesKeySize() {
+        return aesKeySize;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof HybridEncryptionResult)) {
+            return false;
+        }
+        HybridEncryptionResult other = (HybridEncryptionResult) o;
+        return Objects.equals(version, other.version)
+                && Objects.equals(cipherText, other.cipherText)
+                && Objects.equals(encryptedKey, other.encryptedKey)
+                && aesKeySize == other.aesKeySize;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(version, cipherText, encryptedKey, aesKeySize);
+    }
+
+    /** Without the data, which is long and of no use in a log. */
+    @Override
+    public String toString() {
+        return "HybridEncryptionResult(version=" + version + ", aesKeySize=" + aesKeySize + ")";
     }
 }

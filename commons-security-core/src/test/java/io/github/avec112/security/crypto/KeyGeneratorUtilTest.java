@@ -163,13 +163,4 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertNotNull(keyPair.getPrivate());
         assertEquals("EC", keyPair.getPublic().getAlgorithm());
     }
-
-    @Test
-    void testGenerateEcKeyPairThrowsExceptionForEd25519() {
-        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
-            KeyGeneratorUtil.generateEcKeyPair(EccCurve.ED25519);
-        });
-
-        assertTrue(exception.getMessage().contains("Ed25519"));
-    }
 }

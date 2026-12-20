@@ -57,8 +57,8 @@ public class ShamirSplitCommand implements Callable<Integer> {
     public Integer call() throws Exception {
         // Alternative CryptoUtil.splitSecret(secret, total, threshold);
         Shares shares = input.file == null
-                ? Shamir.getShares(new Secret(input.secret), total, threshold)
-                : Shamir.getShares(Files.readAllBytes(input.file), total, threshold);
+                ? Shamir.splitSecret(new Secret(input.secret), total, threshold)
+                : Shamir.splitSecret(Files.readAllBytes(input.file), total, threshold);
         shares.forEach(share -> spec.commandLine().getOut().println(share.getValue()));
         return 0;
     }

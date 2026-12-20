@@ -35,12 +35,12 @@ public class ShamirCombineCommand implements Callable<Integer> {
         Share[] parts = shares.stream().map(Share::new).toArray(Share[]::new);
         if (out != null) {
             OutputFile.requireNew(out);
-            Files.write(out, Shamir.getSecretAsBytes(parts));
+            Files.write(out, Shamir.combineSharesToBytes(parts));
             spec.commandLine().getOut().println("Secret written to: " + out);
             return 0;
         }
         // Alternative CryptoUtil.combineShares(shares);
-        Secret secret = Shamir.getSecret(parts);
+        Secret secret = Shamir.combineShares(parts);
         spec.commandLine().getOut().println("Secret: " + secret.getValue());
         return 0;
     }

@@ -1,11 +1,11 @@
-package io.github.avec112.security;
+package io.github.avec112.security.internal;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
 
 /**
- * Utility class to provide the version information of the application.
+ * The version of the library. Use {@code CryptoUtil.getVersion()}.
  *
  * The version is retrieved from the Maven-generated `pom.properties` file located
  * in the classpath under the directory `META-INF/maven` of the specified artifact.

@@ -1,6 +1,6 @@
 package io.github.avec112.security.crypto.shamir;
 
-import io.github.avec112.security.crypto.random.RandomUtil;
+import io.github.avec112.security.internal.RandomSource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
@@ -38,8 +38,7 @@ final class SecretSharing {
         }
         for (int start = 0; start < secret.length; start += MAX_BLOCK_LENGTH) {
             byte[] block = Arrays.copyOfRange(secret, start, Math.min(start + MAX_BLOCK_LENGTH, secret.length));
-            ShamirSplitSecretShare[] shares = ShamirSecretSplitter.getInstance(
-                            FIELD, block.length, RandomUtil.secureRandom())
+            ShamirSplitSecretShare[] shares = ShamirSecretSplitter.getInstance(FIELD, block.length, RandomSource.get())
                     .resplit(block, k, n)
                     .getSecretShares();
             for (int index = 1; index <= n; index++) {

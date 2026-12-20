@@ -151,14 +151,6 @@ public class PasswordEncoderUtil {
     }
 
     /**
-     * Convenience method returning the encoder type as string.
-     * @return the password encoder type as string
-     */
-    public static String getPasswordEncoderTypeAsString(String encodedPassword) {
-        return getPasswordEncoderType(encodedPassword).id();
-    }
-
-    /**
      * Checks if an encoded password needs to be upgraded to a stronger algorithm.
      * Returns true if the current encoding type is different from the target type, or if it is the same type with weaker
      * parameters than the ones used by {@link #encode(Password, PasswordEncoderType)}. The parameters cannot be checked

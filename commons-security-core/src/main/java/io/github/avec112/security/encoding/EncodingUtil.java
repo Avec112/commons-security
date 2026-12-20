@@ -1,17 +1,25 @@
 package io.github.avec112.security.encoding;
 
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Objects;
-import org.apache.commons.codec.DecoderException;
-import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.lang3.Validate;
 
-public class EncodingUtil {
+/** Base64 and hex. */
+public final class EncodingUtil {
 
+    private static final HexFormat HEX = HexFormat.of();
+
+    private EncodingUtil() {}
+
+    /**
+     * Encodes with the standard Base64 alphabet and padding (RFC 4648).
+     *
+     * @param src the bytes, can be empty
+     * @return the Base64 text
+     */
     public static String base64Encode(byte[] src) {
         Objects.requireNonNull(src, "Argument src cannot be null");
-        Validate.isTrue(src.length > 0);
-
         return Base64.getEncoder().encodeToString(src);
     }
 
@@ -43,15 +51,30 @@ public class EncodingUtil {
         }
     }
 
+    /**
+     * Encodes as hex with lower case letters.
+     *
+     * @param src the bytes, can be empty
+     * @return the hex text, with two characters for each byte
+     */
     public static String hexEncode(byte[] src) {
         Objects.requireNonNull(src, "Argument src cannot be null");
-        Validate.isTrue(src.length > 0);
-
-        return Hex.encodeHexString(src);
+        return HEX.formatHex(src);
     }
 
-    public static byte[] hexDecode(String src) throws DecoderException {
+    /**
+     * Decodes hex with upper or lower case letters, and without separators.
+     *
+     * @param src the hex text
+     * @return the decoded bytes
+     * @throws IllegalArgumentException if the text is blank, has an odd length or a character that is not hex
+     */
+    public static byte[] hexDecode(String src) {
         Validate.notBlank(src, "Argument src cannot be null or blank");
-        return Hex.decodeHex(src);
+        try {
+            return HEX.parseHex(src);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("The text is not valid hex"); // must not include the text
+        }
     }
 }

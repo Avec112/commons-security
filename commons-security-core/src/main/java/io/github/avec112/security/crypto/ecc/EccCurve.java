@@ -1,11 +1,10 @@
 package io.github.avec112.security.crypto.ecc;
 
 /**
- * Enumeration of supported Elliptic Curve Cryptography (ECC) curves.
+ * The curves for EC keys, which are used for ECDSA signatures and ECIES encryption. Ed25519 keys are not EC keys, and
+ * are generated with {@code KeyGeneratorUtil.generateEd25519KeyPair()}.
  *
- * <p>This enum provides standard ECC curves for various cryptographic operations:</p>
  * <ul>
- *   <li><b>Ed25519</b> - Modern EdDSA signature curve (approx. 128-bit security)</li>
  *   <li><b>secp256r1 (P-256)</b> - NIST curve for ECDSA signatures and ECIES encryption</li>
  *   <li><b>secp384r1 (P-384)</b> - NIST curve for higher security requirements</li>
  *   <li><b>secp521r1 (P-521)</b> - NIST curve for maximum security</li>
@@ -13,18 +12,12 @@ package io.github.avec112.security.crypto.ecc;
  *
  * <p><b>Recommended curves:</b></p>
  * <ul>
- *   <li>Ed25519 for signatures (fastest, most modern)</li>
+ *   <li>Ed25519 for signatures (fastest, most modern), which is not an EC curve</li>
  *   <li>secp256r1 for general-purpose ECDSA and ECIES</li>
  *   <li>secp384r1 or secp521r1 for higher security requirements</li>
  * </ul>
  */
 public enum EccCurve {
-    /**
-     * Ed25519 curve - Modern EdDSA signature curve providing 128-bit security.
-     * Equivalent security to RSA-3072 and AES-128.
-     * Fast, secure, and widely adopted in modern protocols.
-     */
-    ED25519("Ed25519", 256),
 
     /**
      * secp256r1 (also known as P-256 or prime256v1) - NIST standardized curve.
@@ -58,7 +51,7 @@ public enum EccCurve {
     /**
      * Returns the standard curve name used by Java Security API.
      *
-     * @return the curve name (e.g., "Ed25519", "secp256r1")
+     * @return the curve name (e.g., "secp256r1")
      */
     public String getCurveName() {
         return curveName;
@@ -71,14 +64,5 @@ public enum EccCurve {
      */
     public int getKeySize() {
         return keySize;
-    }
-
-    /**
-     * Returns a human-readable description of the curve and its security level.
-     *
-     * @return description string
-     */
-    public String describe() {
-        return String.format("%s (%d-bit)", curveName, keySize);
     }
 }

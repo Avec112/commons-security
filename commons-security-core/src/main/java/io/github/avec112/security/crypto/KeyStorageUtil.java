@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.PemBlock;
 import io.github.avec112.security.internal.TemporaryFile;
 import java.io.IOException;
 import java.nio.charset.CharacterCodingException;
@@ -445,7 +446,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return the PEM text, which must be kept secret
      */
     public static String privateKeyToPem(PrivateKey privateKey) {
-        return toPemFormat(encode(privateKey), PRIVATE_KEY);
+        return PemBlock.format(encode(privateKey), PRIVATE_KEY);
     }
 
     /**
@@ -459,7 +460,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     public static String privateKeyToPem(PrivateKey privateKey, Password password)
             throws BadCipherConfigurationException {
         byte[] encrypted = EncryptedPrivateKey.encrypt(encode(privateKey), password);
-        return toPemFormat(encrypted, ENCRYPTED_PRIVATE_KEY);
+        return PemBlock.format(encrypted, ENCRYPTED_PRIVATE_KEY);
     }
 
     /**
@@ -469,7 +470,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return the PEM text
      */
     public static String publicKeyToPem(PublicKey publicKey) {
-        return toPemFormat(publicKey.getEncoded(), PUBLIC_KEY);
+        return PemBlock.format(publicKey.getEncoded(), PUBLIC_KEY);
     }
 
     /**
@@ -510,40 +511,6 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         return toPublicKey(publicKeyBytes(pem));
     }
 
-    /**
-     * Converts a key to PEM format.
-     *
-     * @param keyBytes DER-encoded key bytes
-     * @param type key type label (e.g., "PRIVATE KEY", "PUBLIC KEY")
-     * @return PEM-formatted string
-     */
-    public static String toPemFormat(byte[] keyBytes, String type) {
-        String base64 = EncodingUtil.base64Encode(keyBytes);
-        StringBuilder pem = new StringBuilder();
-        pem.append("-----BEGIN ").append(type).append("-----\n");
-
-        // Split into 64-character lines
-        for (int i = 0; i < base64.length(); i += 64) {
-            int end = Math.min(i + 64, base64.length());
-            pem.append(base64, i, end).append("\n");
-        }
-
-        pem.append("-----END ").append(type).append("-----\n");
-        return pem.toString();
-    }
-
-    /**
-     * Extracts DER-encoded bytes from PEM format. The text must have exactly one block. Its label is not checked, and text
-     * before and after the block is ignored.
-     *
-     * @param pem PEM-formatted key string
-     * @return DER-encoded key bytes
-     * @throws IllegalArgumentException if the text does not have exactly one complete block with valid Base64
-     */
-    public static byte[] fromPemFormat(String pem) {
-        return PemBlock.parse(pem).content();
-    }
-
     private static byte[] privateKeyBytes(String pem) throws InvalidKeySpecException {
         try {
             return PemBlock.parse(pem).content(PRIVATE_KEY);
@@ -582,7 +549,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param publicKey the public key to export
      * @return Base64-encoded public key
      */
-    public static String exportPublicKeyAsBase64(PublicKey publicKey) {
+    public static String publicKeyToBase64(PublicKey publicKey) {
         return EncodingUtil.base64Encode(publicKey.getEncoded());
     }
 
@@ -593,7 +560,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return PublicKey
      * @throws GeneralSecurityException if the text is not a supported public key
      */
-    public static PublicKey importPublicKeyFromBase64(String base64Key) throws GeneralSecurityException {
+    public static PublicKey publicKeyFromBase64(String base64Key) throws GeneralSecurityException {
         return toPublicKey(decodePublicKey(base64Key));
     }
 
@@ -604,7 +571,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param algorithm the only algorithm to accept
      * @return PublicKey
      */
-    public static PublicKey importPublicKeyFromBase64(String base64Key, KeyAlgorithm algorithm)
+    public static PublicKey publicKeyFromBase64(String base64Key, KeyAlgorithm algorithm)
             throws GeneralSecurityException {
         return toPublicKey(decodePublicKey(base64Key), algorithm);
     }

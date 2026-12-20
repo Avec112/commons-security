@@ -35,7 +35,7 @@ class SecretValuesToStringTest {
 
     @Test
     void sharesDoNotRevealTheShares() {
-        Shares shares = Shamir.getShares(new Secret(VALUE), 3, 2);
+        Shares shares = Shamir.splitSecret(new Secret(VALUE), 3, 2);
 
         assertThat(shares.toString()).doesNotContain(shares.get(0).getValue());
     }

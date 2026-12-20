@@ -3,7 +3,6 @@ package io.github.avec112.security.internal;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.PlainTextTooLongException;
-import io.github.avec112.security.crypto.random.RandomUtil;
 import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.PrivateKey;
@@ -96,7 +95,7 @@ public final class RsaUtil extends BouncyCastleProviderInitializer {
 
     private static byte[] process(int mode, Key key, byte[] data) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-        cipher.init(mode, key, OAEP_PARAMETERS, RandomUtil.secureRandom());
+        cipher.init(mode, key, OAEP_PARAMETERS, RandomSource.get());
         return cipher.doFinal(data);
     }
 }

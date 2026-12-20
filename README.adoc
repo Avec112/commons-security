@@ -87,6 +87,8 @@ The library is published to Maven Central. The latest release is `0.10.1`:
 
 NOTE: This documentation describes version `{project-version}`. From `0.10.0`, `Java 17` or higher is required.
 
+The library has no `module-info.java`, but from `0.11.0` it has the module name `io.github.avec112.security`. Applications with modules use `requires io.github.avec112.security;`.
+
 === Supported Systems
 
 The library is written in Java only, and is tested with Java 17 on Linux, Windows and macOS for every change. The known differences between the systems are in how key files are stored:
@@ -484,11 +486,11 @@ HybridEncryptionResult result = cipher.encrypt(plainText, keyPair.getPublic());
 PlainText decrypted = cipher.decrypt(result, keyPair.getPrivate());
 ----
 
-NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted AES key (`encryptedKey`), the format version and the key size. The version and key size are authenticated, so altering them makes decryption fail.
+NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted AES key (`encryptedKey`), the format version and the key size. The version and key size are authenticated, so altering them makes decryption fail. The parts are only available as JSON, so that the format can change without breaking code.
 
 ==== JSON Serialization
 
-`HybridEncryptionResult` supports JSON serialization for easy storage and transmission:
+`HybridEncryptionResult` supports JSON serialization for easy storage and transmission. `fromJson()` gives `BadCipherTextException` if a part is missing:
 
 [source,java]
 .Serialize to JSON and deserialize back
@@ -822,7 +824,7 @@ String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
 PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(publicPem);
 ----
 
-NOTE: PEM files and text must have exactly one block, with the label `PRIVATE KEY`, `ENCRYPTED PRIVATE KEY` or `PUBLIC KEY` for the type of key that is loaded. Text before and after the block is ignored. A file with both a key and a certificate is rejected. `fromPemFormat()` accepts any label.
+NOTE: PEM files and text must have exactly one block, with the label `PRIVATE KEY`, `ENCRYPTED PRIVATE KEY` or `PUBLIC KEY` for the type of key that is loaded. Text before and after the block is ignored. A file with both a key and a certificate is rejected.
 
 === Storing and Loading AES Keys
 
@@ -867,10 +869,10 @@ NOTE: `saveAesKey()` and `saveAesKeyEncrypted()` throw an `IllegalArgumentExcept
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
 
 // Export as Base64 string (convenient for sharing)
-String base64PublicKey = KeyStorageUtil.exportPublicKeyAsBase64(keyPair.getPublic());
+String base64PublicKey = KeyStorageUtil.publicKeyToBase64(keyPair.getPublic());
 
 // Import from Base64 string
-PublicKey importedKey = KeyStorageUtil.importPublicKeyFromBase64(base64PublicKey);
+PublicKey importedKey = KeyStorageUtil.publicKeyFromBase64(base64PublicKey);
 ----
 
 TIP: Base64 export is useful for sharing public keys via APIs, configuration files, or databases.

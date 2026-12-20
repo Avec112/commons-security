@@ -17,6 +17,7 @@ import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.pq.PostQuantumCipher;
 import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.PemBlock;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -214,12 +215,12 @@ class DamagedDataTest {
         forChangesTo(privatePem, SLOW_ROUNDS, KeyStorageUtil::privateKeyFromPem, GeneralSecurityException.class);
         forChangesTo(publicPem, SLOW_ROUNDS, KeyStorageUtil::publicKeyFromPem, GeneralSecurityException.class);
         forChangesTo(
-                KeyStorageUtil.fromPemFormat(privatePem),
+                PemBlock.parse(privatePem).content(),
                 SLOW_ROUNDS,
                 data -> KeyStorageUtil.privateKeyFromPem(pem(data, "PRIVATE KEY")),
                 GeneralSecurityException.class);
         forChangesTo(
-                KeyStorageUtil.fromPemFormat(publicPem),
+                PemBlock.parse(publicPem).content(),
                 SLOW_ROUNDS,
                 data -> KeyStorageUtil.publicKeyFromPem(pem(data, "PUBLIC KEY")),
                 GeneralSecurityException.class);
@@ -239,14 +240,14 @@ class DamagedDataTest {
         Path file = directory.resolve("key.pem");
 
         forChangesTo(
-                KeyStorageUtil.fromPemFormat(sample(name + ".privateKey")),
+                PemBlock.parse(sample(name + ".privateKey")).content(),
                 SLOW_ROUNDS,
                 data -> KeyStorageUtil.loadPrivateKey(Files.writeString(file, pem(data, "PRIVATE KEY")), algorithm),
                 GeneralSecurityException.class);
         forChangesTo(
-                KeyStorageUtil.fromPemFormat(sample(name + ".publicKey")),
+                PemBlock.parse(sample(name + ".publicKey")).content(),
                 SLOW_ROUNDS,
-                data -> KeyStorageUtil.importPublicKeyFromBase64(base64(data), algorithm),
+                data -> KeyStorageUtil.publicKeyFromBase64(base64(data), algorithm),
                 GeneralSecurityException.class);
     }
 
@@ -260,7 +261,7 @@ class DamagedDataTest {
                 text -> KeyStorageUtil.privateKeyFromPem(text, PASSWORD),
                 GeneralSecurityException.class);
         forChangesTo(
-                KeyStorageUtil.fromPemFormat(pem),
+                PemBlock.parse(pem).content(),
                 PASSWORD_ROUNDS,
                 data -> KeyStorageUtil.privateKeyFromPem(pem(data, "ENCRYPTED PRIVATE KEY"), PASSWORD),
                 GeneralSecurityException.class);
