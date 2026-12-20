@@ -53,8 +53,8 @@ Use the same `fuzz.factor` as in the run that failed. When an error is fixed, al
 To generate a PDF version of the README locally, you can use your IDE's AsciiDoc plugin or install `asciidoctor-pdf`:
 
 ```bash
-# Install asciidoctor-pdf
-gem install asciidoctor-pdf
+# Install asciidoctor-pdf, and rouge for colors in the code examples
+gem install asciidoctor-pdf rouge
 
 # Generate PDF
 asciidoctor-pdf README.adoc -o README.pdf

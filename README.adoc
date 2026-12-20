@@ -29,6 +29,9 @@ endif::[]
 :revnumber: {project-version}
 :revdate: {docdate}
 
+// Colors in the code examples
+ifdef::backend-pdf[:source-highlighter: rouge]
+
 ifdef::env-idea[]
 //:toc-title: toc title
 :toc:
