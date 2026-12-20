@@ -26,6 +26,15 @@ For IntelliJ IDEA, the recommended setup is:
 
 This keeps the IDE aligned with the Maven configuration in `pom.xml`.
 
+## Test key files with two users
+
+Some of the protection of key files can only be tested with two users, which the JUnit tests cannot have. CI runs this after the build. To run it locally, you need Docker on Linux:
+
+```bash
+mvn verify
+commons-security-demo/src/test/container/two-users.sh
+```
+
 ## Generate PDF locally
 
 To generate a PDF version of the README locally, you can use your IDE's AsciiDoc plugin or install `asciidoctor-pdf`:

@@ -8,6 +8,7 @@ Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 ## Commands (run from the root directory)
 
 - Full check, same phases as CI: `mvn -B verify`
+- Key files with two users, after `verify`: `commons-security-demo/src/test/container/two-users.sh` (needs Docker on Linux, also run in CI). Run it when the writing of files in `KeyStorageUtil` changes.
 - One test class: `mvn -B -pl commons-security-core test -Dtest=AesUtilTest`
 - One test method: `-Dtest=AesUtilTest#methodName`
 - Formatting: `mvn spotless:apply` (`verify` fails if the formatting is wrong)
