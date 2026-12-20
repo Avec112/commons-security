@@ -145,6 +145,13 @@ Before `1.0.0`, a new `y` can also have changes that break existing code. A new 
 
 Encrypted data, signatures, Shamir shares and key files have a stronger promise: everything created by `0.10.0` or later remains readable and verifiable in all later versions, also when `x` changes.
 
+From `1.0.0`, code can depend on this within the same `x`:
+
+* Output without a version keeps its algorithm, since it does not say which algorithm made it: `digest()` uses SHA-512/256, `hmac()` uses HMAC-SHA256, and `sign()` uses RSASSA-PSS with SHA-256 for RSA keys. Other algorithms will come as new methods or key types.
+* Enums such as `KeyAlgorithm`, `DigestAlgorithm` and `PasswordEncoderType` can get new constants in a new `y`. Use a `default` branch in a `switch` on them.
+* The keys from `generateRsaKeyPair()` and `generatePostQuantumEncryptionKeyPair()` can change in a new `y`. Use the methods with a size or an algorithm in the name to get the same keys every time.
+* Passwords are not normalized. The letter `é` written as one or two code points gives two different passwords. Normalize them in the application if they can come from different systems, and always in the same way, since changing it later makes existing data unreadable.
+
 NOTE: If a security problem cannot be fixed in another way, any version can reject something that was accepted before. The release notes will say so.
 
 The package `io.github.avec112.security.internal` is not part of the API, and can change in any version.
@@ -381,7 +388,7 @@ if (keys.needsReencryption(stored)) {
 }
 ----
 
-When `needsReencryption()` gives `false` for all the data, the old key can be removed. Data that still needs a removed key gives `BadCipherTextException` with the id of the key.
+When all the data has been decrypted, and `needsReencryption()` gives `false` for all of it after it has been encrypted again where needed, the old key can be removed. `needsReencryption()` only reads the key id, and does not tell if the data is genuine or can be decrypted. Data that still needs a removed key gives `BadCipherTextException` with the id of the key.
 
 Data that was encrypted with an AES key without a key ring can also be read, as long as the key is in the key ring. This does not apply to streams, which must be decrypted with the key itself.
 

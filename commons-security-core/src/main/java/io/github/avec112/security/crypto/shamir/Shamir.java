@@ -94,7 +94,8 @@ public class Shamir {
      *
      * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold
      * @return the reconstructed {@link Secret}
-     * @throws IllegalArgumentException if {@code shares} is {@code null}, there are too few shares, they do not belong
+     * @throws NullPointerException if {@code shares} is {@code null}
+     * @throws IllegalArgumentException if there are too few shares, they do not belong
      *                                  together, or a share is damaged or has an invalid format
      */
     public static Secret combineShares(Share... shares) {
@@ -111,7 +112,8 @@ public class Shamir {
      *
      * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold
      * @return the reconstructed secret
-     * @throws IllegalArgumentException if {@code shares} is {@code null}, there are too few shares, they do not belong
+     * @throws NullPointerException if {@code shares} is {@code null}
+     * @throws IllegalArgumentException if there are too few shares, they do not belong
      *                                  together, or a share is damaged or has an invalid format
      */
     public static byte[] combineSharesToBytes(Share... shares) {

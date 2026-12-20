@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Getter
 public enum AesKeySize {
+    // The names are written in the JSON of hybrid encryption, so they can never be changed
     BIT_128(128),
     BIT_192(192),
     BIT_256(256);

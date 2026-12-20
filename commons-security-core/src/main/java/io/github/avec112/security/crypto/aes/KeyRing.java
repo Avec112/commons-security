@@ -64,7 +64,8 @@ public final class KeyRing {
 
     /**
      * Checks if the data is encrypted with another key than the current one, or has no key id. An old key can be removed
-     * when no data needs it. The data is not decrypted, so this does not tell whether it is genuine.
+     * when all the data has been decrypted, and no data needs it. Only the key id is read, so this does not tell whether
+     * the data is genuine, or can be decrypted.
      *
      * @param cipherText data encrypted with a key ring or an AES key
      * @return true if the data should be decrypted and encrypted again

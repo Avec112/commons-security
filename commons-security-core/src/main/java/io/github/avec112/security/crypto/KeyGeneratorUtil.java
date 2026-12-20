@@ -23,7 +23,7 @@ import javax.crypto.spec.SecretKeySpec;
  * <p>Supports key generation for:</p>
  * <ul>
  *   <li><b>RSA</b> - 2048, 3072 (default), and 4096 bit keys</li>
- *   <li><b>Ed25519</b> - Modern EdDSA signature curve (256-bit security)</li>
+ *   <li><b>Ed25519</b> - Modern EdDSA signature curve (about 128-bit security)</li>
  *   <li><b>ECC (Elliptic Curve)</b> - secp256r1, secp384r1, secp521r1 for ECDSA and ECIES</li>
  *   <li><b>Post-quantum</b> - X-Wing for encryption, and ML-DSA-65 with Ed25519 for signatures</li>
  * </ul>
@@ -135,7 +135,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Generates an ECC key pair using the default curve (secp256r1).
-     * Provides 256-bit security, equivalent to RSA-3072.
+     * Provides about 128-bit security, equivalent to RSA-3072.
      *
      * @return a {@link KeyPair} containing the public and private ECC keys
      */

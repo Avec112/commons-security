@@ -372,7 +372,7 @@ public class CryptoUtil {
     /**
      * Creates a SHA-512/256 digest of the given data.
      *
-     * @param data the data to digest
+     * @param data the text to digest, can be empty
      * @return the digest as a byte array
      */
     public static byte[] digest(String data) {
@@ -382,7 +382,7 @@ public class CryptoUtil {
     /**
      * Creates a SHA-512/256 digest of the given data, encoded as Base64.
      *
-     * @param data the data to digest
+     * @param data the text to digest, can be empty
      * @return the Base64-encoded digest
      */
     public static String base64Digest(String data) {
@@ -392,7 +392,7 @@ public class CryptoUtil {
     /**
      * Creates a SHA-512/256 digest of the given data, encoded as hexadecimal.
      *
-     * @param data the data to digest
+     * @param data the text to digest, can be empty
      * @return the hex-encoded digest
      */
     public static String hexDigest(String data) {
@@ -404,7 +404,7 @@ public class CryptoUtil {
     /**
      * Creates an HMAC-SHA256 of the given data, which shows that it has not been altered by anyone without the key.
      *
-     * @param data the data
+     * @param data the text, can be empty
      * @param key the secret key, for example from {@link KeyGeneratorUtil#generateHmacKey()}
      * @return the HMAC as a byte array
      * @throws GeneralSecurityException if the key cannot be used
@@ -429,7 +429,7 @@ public class CryptoUtil {
      * Verifies an HMAC-SHA256 of the given data.
      *
      * @param hmac the HMAC to verify
-     * @param data the original data
+     * @param data the original data, can be empty
      * @param key the secret key
      * @return true if the HMAC is valid, false otherwise
      * @throws GeneralSecurityException if the key cannot be used
@@ -442,7 +442,7 @@ public class CryptoUtil {
      * Verifies an HMAC-SHA256 of the given bytes.
      *
      * @param hmac the HMAC to verify
-     * @param data the original data
+     * @param data the original data, can be empty
      * @param key the secret key
      * @return true if the HMAC is valid, false otherwise
      * @throws GeneralSecurityException if the key cannot be used
@@ -459,7 +459,7 @@ public class CryptoUtil {
      * Signs the given data with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
      * post-quantum.
      *
-     * @param data       the data to sign
+     * @param data       the text to sign, can be empty
      * @param privateKey the private key to use for signing
      * @return the signature as a byte array
      * @throws GeneralSecurityException if an error occurs during signing
@@ -486,7 +486,7 @@ public class CryptoUtil {
      * post-quantum.
      *
      * @param signature the signature to verify
-     * @param data      the original data
+     * @param data      the original data, can be empty
      * @param publicKey the public key to use for verification
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if an error occurs during verification
@@ -500,7 +500,7 @@ public class CryptoUtil {
      * post-quantum.
      *
      * @param signature the signature to verify
-     * @param data      the original data
+     * @param data      the original data, can be empty
      * @param publicKey the public key to use for verification
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if an error occurs during verification
