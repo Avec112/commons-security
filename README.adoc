@@ -288,6 +288,8 @@ A wrong password or altered data gives `BadCipherTextException`.
 
 `AesCipher` can encrypt files and streams of any length without keeping the data in memory, with a password, an AES key or a key ring.
 
+Use `encryptFile()` and `decryptFile()` for files. Use streams when the data comes from or goes to something else, such as an upload or a database.
+
 [source,java]
 .Encrypt and decrypt a file
 ----
@@ -305,18 +307,22 @@ NOTE: Decrypted files are only accessible to the owner. On file systems without 
 [source,java]
 .Encrypt and decrypt a stream
 ----
-try (InputStream in = Files.newInputStream(Path.of("backup.zip"));
-        OutputStream out = Files.newOutputStream(Path.of("backup.zip.enc"))) {
+// upload, storage and response are examples of what an application can have
+
+// Encrypt an upload directly to cloud storage, without storing it unencrypted first
+try (InputStream in = upload.getInputStream();
+        OutputStream out = storage.newOutputStream("report.pdf.enc")) {
     cipher.encrypt(in, out, key);
 }
 
-try (InputStream in = Files.newInputStream(Path.of("backup.zip.enc"));
-        OutputStream out = Files.newOutputStream(Path.of("restored.zip"))) {
+// Decrypt it directly to the one who downloads it
+try (InputStream in = storage.newInputStream("report.pdf.enc");
+        OutputStream out = response.getOutputStream()) {
     cipher.decrypt(in, out, key);
 }
 ----
 
-WARNING: A stream is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded.
+WARNING: A stream is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded. The recipient can already have received a part of it.
 
 The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Files and streams have the same format, which the methods for `byte[]` cannot read, and the other way around.
 
