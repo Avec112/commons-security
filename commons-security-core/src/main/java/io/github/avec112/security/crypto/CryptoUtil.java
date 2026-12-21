@@ -592,6 +592,9 @@ public class CryptoUtil {
      * This method verifies the raw password against the old encoded password,
      * and if valid, re-encodes it with ARGON2.
      *
+     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, but the new hash is of all of it. A
+     * typing error after that becomes a part of the new password.</p>
+     *
      * @param rawPassword the plaintext password to verify and re-encode
      * @param oldEncodedPassword the currently encoded password
      * @return the newly encoded password with ARGON2

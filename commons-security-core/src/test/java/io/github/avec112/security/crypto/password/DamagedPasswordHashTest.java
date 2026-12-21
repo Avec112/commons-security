@@ -81,4 +81,26 @@ class DamagedPasswordHashTest {
         assertThatThrownBy(() -> PasswordEncoderUtil.encode(new Password("a".repeat(73)), PasswordEncoderType.BCRYPT))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    /** Documented: the bytes after the first 72 are not checked, but become a part of the new password. */
+    @Test
+    void upgradeFromBcryptUsesTheWholePassword() {
+        String bcrypt = PasswordEncoderUtil.encode(new Password("a".repeat(72)), PasswordEncoderType.BCRYPT);
+        Password longer = new Password("a".repeat(72) + "b");
+
+        String upgraded = PasswordEncoderUtil.upgradePassword(longer, bcrypt);
+
+        assertThat(PasswordEncoderUtil.matches(longer, upgraded)).isTrue();
+        assertThat(PasswordEncoderUtil.matches(new Password("a".repeat(72)), upgraded))
+                .isFalse();
+    }
+
+    /** Documented: the limit is in bytes, and this is 75. */
+    @Test
+    void bcryptLimitIsInBytes() {
+        Password password = new Password("€".repeat(25));
+
+        assertThatThrownBy(() -> PasswordEncoderUtil.encode(password, PasswordEncoderType.BCRYPT))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

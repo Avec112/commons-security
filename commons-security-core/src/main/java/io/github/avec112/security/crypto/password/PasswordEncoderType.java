@@ -1,5 +1,16 @@
 package io.github.avec112.security.crypto.password;
 
+/**
+ * The algorithms for encoding passwords. Use {@link #ARGON2} for new passwords.
+ *
+ * <ul>
+ *   <li>{@link #ARGON2}: Argon2id with 19 MiB of memory, 2 iterations and 1 lane, the minimum that OWASP recommends</li>
+ *   <li>{@link #BCRYPT}: cost 10. Only uses the first 72 bytes of the password in UTF-8, and cannot encode a longer one</li>
+ *   <li>{@link #SCRYPT}: N=2^16, r=8 and p=1, which is less than OWASP recommends</li>
+ *   <li>{@link #PBKDF2}: HMAC-SHA256 with 310,000 iterations, which is less than the 600,000 that OWASP recommends. The
+ *       number is not a part of the encoded password, so it cannot be raised. Only choose it if FIPS 140 requires it</li>
+ * </ul>
+ */
 public enum PasswordEncoderType {
     // tag::algorithms[]
     ARGON2("argon2"), // default

@@ -1174,6 +1174,33 @@ TIP: `ARGON2id` (the hybrid variant combining Argon2i and Argon2d) is recommende
 
 The library does not check how strong a password is. The application must do that when a password is chosen. NIST SP 800-63B-4 requires at least 15 characters when the password is the only factor, and 8 with another factor, a check against a list of common and leaked passwords, and no other rules for which characters to use. An HMAC of the password with a secret key that is stored apart from the database (a _pepper_) can be added before encoding, so that a stolen database alone is not enough to guess passwords.
 
+=== Choosing an Algorithm
+
+Use the default, `ARGON2`, unless something requires another one. The parameters cannot be chosen, and those of `SCRYPT` and `PBKDF2` are below what OWASP recommends:
+
+[cols="1,2,3"]
+|===
+|Type |Parameters |When to use it
+
+|`ARGON2`
+|Argon2id, 19 MiB, 2 iterations, 1 lane
+|For all new passwords. This is the OWASP minimum.
+
+|`SCRYPT`
+|N=2^16^, r=8, p=1
+|Only for existing hashes. OWASP recommends at least N=2^17^ with p=1, or N=2^16^ with p=2.
+
+|`BCRYPT`
+|Cost 10
+|Only for existing hashes. It uses at most 72 bytes of the password, see below.
+
+|`PBKDF2`
+|HMAC-SHA256, 310 000 iterations
+|Only if FIPS 140 requires it. OWASP recommends 600 000 iterations. The hash does not store the number, so it cannot be raised for existing hashes, and `needsUpgrade()` cannot see it.
+|===
+
+The limit of BCrypt is 72 bytes in UTF-8, not 72 characters. `€` is 3 bytes, so 25 of them are too long. `encode()` throws `IllegalArgumentException` for a longer password, so do not choose `BCRYPT` for new passwords, in particular when they can have characters outside ASCII.
+
 === Encoding
 Encode the password when the user chooses it, and store the result.
 
@@ -1258,6 +1285,8 @@ if (PasswordEncoderUtil.needsUpgrade(storedEncodedPassword)) {
     String scryptPassword = PasswordEncoderUtil.upgradePassword(rawPassword, storedEncodedPassword, PasswordEncoderType.SCRYPT);
 }
 ----
+
+NOTE: A BCrypt hash can only confirm the first 72 bytes of the password, but `upgradePassword()` stores a hash of all of it. If the user makes a typing error after byte 72 at that login, the password with the error becomes the new password. If this matters, check that the password has at most 72 bytes in UTF-8 before upgrading from `BCRYPT`, and let the user choose a new one if it is longer.
 
 TIP: Password upgrades happen transparently during user login, ensuring a smooth migration path without disrupting users.
 
