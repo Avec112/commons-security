@@ -206,8 +206,9 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts the plain text with an AES key. The IV is random, so the same key should not be used for more than about
-     * four billion (2^32) encryptions.
+     * Encrypts the plain text with an AES key. The IV is random, so one key can encrypt at most 2^32 texts and byte arrays
+     * in total, counted over every program that uses it. Replace it with a {@link KeyRing} before that. Streams and files
+     * do not count, since each gets its own key.
      *
      * @param plainText the text to encrypt, can be empty
      * @param key       the AES key
@@ -247,8 +248,9 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts bytes with an AES key. All the data is kept in memory. The same key should not be used for more than about
-     * four billion (2^32) encryptions.
+     * Encrypts bytes with an AES key. All the data is kept in memory. The IV is random, so one key can encrypt at most 2^32
+     * texts and byte arrays in total, counted over every program that uses it. Replace it with a {@link KeyRing} before
+     * that. Streams and files do not count, since each gets its own key.
      *
      * @param data the data to encrypt
      * @param key  the AES key
@@ -289,7 +291,7 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts a stream of any length with a password. Only a small part of the data is kept in memory. The
+     * Encrypts a stream of up to 256 TiB with a password. Only a small part of the data is kept in memory. The
      * streams are not closed.
      *
      * @param in       the data to encrypt
@@ -340,7 +342,7 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts a stream of any length with an AES key. Only a small part of the data is kept in memory. The
+     * Encrypts a stream of up to 256 TiB with an AES key. Only a small part of the data is kept in memory. The
      * streams are not closed.
      *
      * @param in       the data to encrypt
@@ -392,7 +394,9 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts the plain text with the current key of the key ring. The id of the key is stored with the data.
+     * Encrypts the plain text with the current key of the key ring. The id of the key is stored with the data. The IV is
+     * random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program that uses
+     * it. Add a new current key before that.
      *
      * @param plainText the text to encrypt, can be empty
      * @param keys      the key ring
@@ -437,7 +441,8 @@ public final class AesCipher {
 
     /**
      * Encrypts bytes with the current key of the key ring. All the data is kept in memory. The id of the key is stored with
-     * the data.
+     * the data. The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every
+     * program that uses it. Add a new current key before that.
      *
      * @param data the data to encrypt
      * @param keys the key ring
@@ -473,7 +478,7 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts a stream of any length with the current key of the key ring. Only a small part of the data is kept in
+     * Encrypts a stream of up to 256 TiB with the current key of the key ring. Only a small part of the data is kept in
      * memory. The id of the key is stored with the data. The streams are not closed.
      *
      * @param in   the data to encrypt
@@ -530,7 +535,7 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts a file of any length with a password.
+     * Encrypts a file of up to 256 TiB with a password.
      *
      * <p>The result has the same format as a stream. It is first written to a temporary file in the same directory, so the target is either complete or
      * not there at all.</p>
@@ -553,7 +558,7 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts a file of any length with an AES key.
+     * Encrypts a file of up to 256 TiB with an AES key.
      *
      * <p>The result has the same format as a stream. It is first written to a temporary file in the same directory, so the target is either complete or
      * not there at all.</p>
@@ -576,7 +581,7 @@ public final class AesCipher {
     }
 
     /**
-     * Encrypts a file of any length with the current key of the key ring.
+     * Encrypts a file of up to 256 TiB with the current key of the key ring.
      *
      * <p>The result has the same format as a stream. It is first written to a temporary file in the same directory, so the target is either complete or
      * not there at all.</p>
@@ -599,7 +604,7 @@ public final class AesCipher {
     }
 
     /**
-     * Decrypts a file of any length with a password.
+     * Decrypts a file of up to 256 TiB with a password.
      *
      * <p>Files and streams have the same format. The result is first written to a temporary file in the same directory, so the target is either complete or
      * not there at all.</p>
@@ -627,7 +632,7 @@ public final class AesCipher {
     }
 
     /**
-     * Decrypts a file of any length with an AES key.
+     * Decrypts a file of up to 256 TiB with an AES key.
      *
      * <p>Files and streams have the same format. The result is first written to a temporary file in the same directory, so the target is either complete or
      * not there at all.</p>
@@ -655,7 +660,7 @@ public final class AesCipher {
     }
 
     /**
-     * Decrypts a file of any length with the key it was encrypted with.
+     * Decrypts a file of up to 256 TiB with the key it was encrypted with.
      *
      * <p>Files and streams have the same format. The result is first written to a temporary file in the same directory, so the target is either complete or
      * not there at all.</p>

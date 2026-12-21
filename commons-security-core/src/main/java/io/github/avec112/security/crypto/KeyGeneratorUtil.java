@@ -88,7 +88,8 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     // ========== RSA Key Generation ==========
 
     /**
-     * Generates an RSA key pair with the specified key size.
+     * Generates an RSA key pair with the specified key size. The keys work for both signatures and encryption, but use
+     * separate key pairs for the two.
      *
      * @param keySize the key size for the RSA key pair, represented as a {@link RsaKeySize} enum. It supports key sizes of
      *                2048, 3072, or 4096 bits.
@@ -123,7 +124,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Generates an ECC (Elliptic Curve) key pair for the specified curve.
-     * These keys can be used for ECDSA signatures or ECIES encryption.
+     * The keys work for both ECDSA signatures and ECIES encryption, but use separate key pairs for the two.
      *
      * @param curve the elliptic curve to use (secp256r1, secp384r1, or secp521r1)
      * @return a {@link KeyPair} containing the public and private ECC keys

@@ -202,7 +202,8 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Loads a private key from disk (encrypted PKCS#8 PEM format). Supports files from savePrivateKeyEncrypted(), and
-     * from other tools that use PBES2 with PBKDF2, HMAC-SHA256 and AES-256-CBC.
+     * from other tools that use PBES2 with PBKDF2, HMAC-SHA256 and AES-256-CBC. Files from other tools can use far fewer
+     * iterations, such as 2048 by default in OpenSSL. Save the key again with savePrivateKeyEncrypted() to get 600 000.
      *
      * <p>The format does not guarantee that altered data is detected. It can in some cases be loaded as a different key.</p>
      *

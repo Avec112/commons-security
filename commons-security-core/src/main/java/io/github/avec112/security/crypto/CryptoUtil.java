@@ -78,7 +78,11 @@ public class CryptoUtil {
 
     /**
      * Encrypts the provided plaintext using AES encryption with the given AES key. This is much faster than with a
-     * password, since no key has to be derived.
+     * password, since no key has to be derived. The key must come from {@link KeyGeneratorUtil#generateAesKey()} or
+     * {@link KeyStorageUtil}, never from a password or a text. Use {@link #aesEncrypt(PlainText, Password)} for passwords.
+     *
+     * <p>The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program
+     * that uses it. Use a {@link KeyRing} to replace it before that.</p>
      *
      * @param plainText the plaintext to encrypt
      * @param key the AES key, for example from {@link KeyGeneratorUtil#generateAesKey()}
@@ -105,7 +109,11 @@ public class CryptoUtil {
 
     /**
      * Encrypts bytes using AES encryption with the given AES key. All the data is kept in memory. Use the stream methods
-     * of {@link AesCipher} for large files.
+     * of {@link AesCipher} for large files. The key must come from {@link KeyGeneratorUtil#generateAesKey()} or
+     * {@link KeyStorageUtil}, never from a password or a text.
+     *
+     * <p>The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program
+     * that uses it. Use a {@link KeyRing} to replace it before that.</p>
      *
      * @param data the data to encrypt, can be empty
      * @param key the AES key, for example from {@link KeyGeneratorUtil#generateAesKey()}
@@ -132,7 +140,8 @@ public class CryptoUtil {
 
     /**
      * Encrypts the provided plaintext using AES encryption with the current key of the key ring. Use a key ring instead of
-     * a single key to be able to replace the key later.
+     * a single key to be able to replace the key later. The IV is random, so one key can encrypt at most 2^32 texts and
+     * byte arrays in total, counted over every program that uses it. Add a new current key before that.
      *
      * @param plainText the plaintext to encrypt
      * @param keys the key ring
@@ -159,7 +168,9 @@ public class CryptoUtil {
     }
 
     /**
-     * Encrypts bytes using AES encryption with the current key of the key ring. All the data is kept in memory.
+     * Encrypts bytes using AES encryption with the current key of the key ring. All the data is kept in memory. The IV is
+     * random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program that uses
+     * it. Add a new current key before that.
      *
      * @param data the data to encrypt, can be empty
      * @param keys the key ring
