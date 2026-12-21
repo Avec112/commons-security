@@ -1208,13 +1208,15 @@ NOTE: A blank password never matches, and neither does a damaged encoded passwor
 
 NOTE: BCrypt only uses the first 72 bytes of the password. Longer passwords cannot be encoded with BCrypt, but a password that starts with the same 72 bytes matches an existing BCrypt hash, since hashes from other systems can depend on that.
 
+NOTE: The cost of a match is a part of the hash, so a manipulated hash could use all the memory or keep the CPU busy for hours. A hash that costs too much counts as damaged and never matches. The limits are 2 GiB of memory, 4 GiB for the memory multiplied by the iterations of `ARGON2` or the parallelization of `SCRYPT`, a parallelism of 255 for `ARGON2`, and a cost of 17 for `BCRYPT`. They only matter for hashes from other systems. A hash within the limits can still take several seconds, and needs as much memory as it says.
+
 IMPORTANT: The encoded password must start with an `+{id}+` prefix in lower case. Without it, matching, upgrading and checking for upgrades all throw `IllegalArgumentException`. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`).
 
 TIP: `matchesPassword()` automatically detects the encoder type from the `+{id}+` prefix (e.g., `+{argon2}+`, `+{bcrypt}+`), making it work seamlessly with passwords encoded using different algorithms.
 
 === Upgrading Passwords
 
-When migrating from an older hash algorithm (like BCRYPT or SCRYPT) to a stronger one (like ARGON2), you can use the password upgrade feature. This allows gradual migration during user login without requiring password resets. A password that already uses the right algorithm is also upgraded if its parameters are weaker than the current ones, except for PBKDF2, where the parameters are not stored.
+When migrating from an older hash algorithm (like BCRYPT or SCRYPT) to a stronger one (like ARGON2), you can use the password upgrade feature. This allows gradual migration during user login without requiring password resets. A password that already uses the right algorithm is also upgraded if its parameters are weaker than the current ones, except for PBKDF2, where the parameters are not stored. `ARGON2` hashes are upgraded if they are not Argon2id, or have less memory, fewer iterations, or a shorter salt or hash.
 
 [source,java,opts=novalidate]
 .Password upgrade using `CryptoUtil` (upgrades to ARGON2)

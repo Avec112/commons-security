@@ -28,6 +28,11 @@ import org.springframework.security.crypto.scrypt.SCryptPasswordEncoder;
  * BCrypt only uses the first 72 bytes of the password in UTF-8. A longer password cannot be encoded with BCrypt, but it
  * matches a BCrypt hash of its first 72 bytes, since hashes from other systems can depend on that.
  *
+ * The cost of a match is a part of the encoded password, except for PBKDF2. An encoded password counts as damaged if it
+ * needs more than 2 GiB of memory, or if the memory multiplied by the Argon2 iterations or the SCrypt parallelization is more
+ * than 4 GiB. The Argon2 parallelism can be at most 255, and the BCrypt cost at most 17. Within the limits, a match can
+ * still take several seconds and need more memory than the application has.
+ *
  * This class relies on the DelegatingPasswordEncoder to delegate encoding and matching
  * operations to the appropriate password encoder based on the specified or implied encoding type.
  */
@@ -120,7 +125,8 @@ public class PasswordEncoderUtil {
      *
      * @param password plaintext password to verify; a blank password never matches
      * @param encodedPassword encoded password with {id} prefix; must not be blank
-     * @return true if password match, and false if not, also if the encoded password is damaged
+     * @return true if password match, and false if not, also if the encoded password is damaged or costs too
+     *     much to match
      * @throws IllegalArgumentException if the encoded password doesn't have a valid prefix
      */
     public static boolean matches(Password password, String encodedPassword) {
@@ -160,8 +166,16 @@ public class PasswordEncoderUtil {
     /**
      * Checks if an encoded password should be encoded again with the target type.
      * Returns true if the current encoding type is any other than the target type, also a stronger one, or if it is the
-     * same type with weaker parameters than the ones used by {@link #encode(Password, PasswordEncoderType)}. The
-     * parameters cannot be checked for PBKDF2, since they are not part of the encoded password.
+     * same type with weaker parameters than the ones used by {@link #encode(Password, PasswordEncoderType)}.
+     *
+     * <ul>
+     *   <li>Argon2: another variant than Argon2id, an older version than 1.3, or a lower value for the memory, the
+     *       iterations, or the length of the salt or the hash. Each value is compared by itself, so more memory does not
+     *       make up for fewer iterations. The parallelism is not compared.</li>
+     *   <li>SCrypt: a lower value for the CPU cost, memory cost or parallelization</li>
+     *   <li>BCrypt: a lower cost</li>
+     *   <li>PBKDF2: always false, since the parameters are not part of the encoded password</li>
+     * </ul>
      *
      * @param encodedPassword the currently encoded password
      * @param targetType the desired password encoder type (typically ARGON2)
@@ -173,7 +187,25 @@ public class PasswordEncoderUtil {
         Objects.requireNonNull(targetType);
 
         PasswordEncoderType currentType = requireWellFormed(encodedPassword);
-        return currentType != targetType || delegating(targetType).upgradeEncoding(encodedPassword);
+        if (currentType != targetType) {
+            return true;
+        }
+        return targetType == PasswordEncoderType.ARGON2
+                ? isWeakerArgon2(new Argon2Hash(withoutPrefix(currentType, encodedPassword)))
+                : delegating(targetType).upgradeEncoding(encodedPassword);
+    }
+
+    /** The encoder only compares the memory and iterations. */
+    private static boolean isWeakerArgon2(Argon2Hash hash) {
+        return !hash.isCurrentArgon2id()
+                || hash.memoryKib < ARGON2_MEMORY_KIB
+                || hash.iterations < ARGON2_ITERATIONS
+                || hash.saltBytes < ARGON2_SALT_BYTES
+                || hash.hashBytes < ARGON2_HASH_BYTES;
+    }
+
+    private static String withoutPrefix(PasswordEncoderType type, String encodedPassword) {
+        return encodedPassword.substring(type.id().length() + 2);
     }
 
     /**
@@ -238,13 +270,13 @@ public class PasswordEncoderUtil {
     }
 
     private static boolean isWellFormed(PasswordEncoderType type, String encodedPassword) {
-        String hash = encodedPassword.substring(type.id().length() + 2);
+        String hash = withoutPrefix(type, encodedPassword);
         if (type == PasswordEncoderType.PBKDF2) {
             return PBKDF2_PATTERN.matcher(hash).matches();
         }
         try {
             ENCODERS.get(type.id()).upgradeEncoding(hash); // reads the parameters, which are part of the hash
-            return true;
+            return HashLimits.accept(type, hash);
         } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
             return false;
         }
