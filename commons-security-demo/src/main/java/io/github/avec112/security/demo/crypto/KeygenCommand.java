@@ -5,8 +5,11 @@ import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.security.PublicKey;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -64,6 +67,9 @@ public class KeygenCommand implements Callable<Integer> {
         if (curve != null && algorithm != KeyAlgorithm.EC) {
             throw new ParameterException(spec.commandLine(), "--curve can only be used with EC");
         }
+        if (isSameFile(privateKey, publicKey)) {
+            throw new ParameterException(spec.commandLine(), "--private-key and --public-key cannot be the same file");
+        }
         OutputFile.requireNew(privateKey);
         OutputFile.requireNew(publicKey);
 
@@ -72,11 +78,14 @@ public class KeygenCommand implements Callable<Integer> {
             KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password.toPassword(), privateKey);
         } else {
             KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), privateKey);
+        }
+        savePublicKey(keyPair.getPublic());
+
+        if (!password.isGiven()) {
             spec.commandLine()
                     .getErr()
                     .println("Warning: the private key is not encrypted. Use --password to encrypt it.");
         }
-        KeyStorageUtil.savePublicKey(keyPair.getPublic(), publicKey);
 
         KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(keyPair.getPublic());
         // The size of post-quantum keys is not given as a number of bits
@@ -86,6 +95,24 @@ public class KeygenCommand implements Callable<Integer> {
                 .getOut()
                 .println("Generated: " + metadata.getAlgorithm().getAlgorithmName() + bits);
         return 0;
+    }
+
+    private static boolean isSameFile(Path first, Path second) {
+        return first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize());
+    }
+
+    /** Deletes the private key, which this command has just saved, if the public key cannot be saved. */
+    private void savePublicKey(PublicKey key) throws IOException {
+        try {
+            KeyStorageUtil.savePublicKey(key, publicKey);
+        } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(privateKey.toRealPath()); // the key and not a link to it
+            } catch (IOException notDeleted) {
+                e.addSuppressed(notDeleted);
+            }
+            throw e;
+        }
     }
 
     private KeyPair generate() throws Exception {

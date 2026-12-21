@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -101,6 +103,45 @@ class KeygenCommandTest {
         assertThat(result.err()).contains("already exists");
         assertThat(privateKey).hasContent("existing");
         assertThat(publicKey).doesNotExist();
+    }
+
+    @Test
+    void rejectsTheSameFileForBothKeys() {
+        publicKey = directory.resolve("other").resolve("..").resolve("private.pem");
+
+        CliResult result = keygen("--algorithm", "ed25519", "--password", "pass");
+
+        assertThat(result.exitCode()).isEqualTo(2);
+        assertThat(result.err()).contains("cannot be the same file");
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    /** Also when it is not encrypted. The user is then not warned about a file that does not exist. */
+    @Test
+    void doesNotLeaveAPrivateKeyWithoutItsPublicKey() {
+        publicKey = directory.resolve("missing").resolve("public.pem");
+
+        CliResult encrypted = keygen("--algorithm", "ed25519", "--password", "pass");
+        CliResult unencrypted = keygen("--algorithm", "ed25519");
+
+        assertThat(encrypted.exitCode()).isEqualTo(1);
+        assertThat(unencrypted.exitCode()).isEqualTo(1);
+        assertThat(unencrypted.err()).doesNotContain("Warning");
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    /** The key is saved where the link points, so that is the file that must be deleted. */
+    @Test
+    @DisabledOnOs(OS.WINDOWS) // links need extra rights there
+    void deletesThePrivateKeyBehindALink() throws Exception {
+        Path target = directory.resolve("target.pem");
+        Files.createSymbolicLink(privateKey, target);
+        publicKey = directory.resolve("missing").resolve("public.pem");
+
+        CliResult result = keygen("--algorithm", "ed25519", "--password", "pass");
+
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(target).doesNotExist();
     }
 
     private CliResult keygen(String... options) {
