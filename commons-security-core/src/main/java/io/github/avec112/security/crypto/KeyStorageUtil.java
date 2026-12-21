@@ -66,8 +66,9 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * access rules, such as ACLs, are not copied. Anyone who can change the directory can replace the files in it, so it must
  * be trusted.
  *
- * Windows does not replace a file that is read-only, or that another program has open. If it is open, saving waits for up
- * to a second. It then fails, and the old key is kept.
+ * Windows does not replace a file that is read-only, or that another program has open, and does not move the new file
+ * while another program reads it. If a file is open, saving waits for up to a second. It then fails, and the old key is
+ * kept.
  */
 public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 

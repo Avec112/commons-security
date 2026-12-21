@@ -155,10 +155,7 @@ public final class TemporaryFile implements Closeable {
         return true;
     }
 
-    /**
-     * Windows denies access while another program has the file open, which is normally only for a moment. With POSIX
-     * permissions, the access is denied for other reasons, and it does not help to wait.
-     */
+    /** Windows does not move a file while another program has it open, which is normally only for a moment. */
     private void move(Move move) throws IOException {
         channel.force(true);
         out.close(); // Windows does not move an open file
@@ -168,8 +165,8 @@ public final class TemporaryFile implements Closeable {
                 move.run();
                 moved = true;
                 break;
-            } catch (AccessDeniedException e) {
-                if (supportsPosix(target) || System.nanoTime() - start > MAX_WAIT_NANOS) {
+            } catch (FileSystemException e) {
+                if (!mayBeOpenInAnotherProgram(e) || System.nanoTime() - start > MAX_WAIT_NANOS) {
                     throw e;
                 }
                 try {
@@ -181,6 +178,17 @@ public final class TemporaryFile implements Closeable {
             }
         }
         syncDirectory();
+    }
+
+    /**
+     * If the target is open, Windows gives ERROR_ACCESS_DENIED. If the temporary file is open, such as by a search indexer,
+     * it gives ERROR_SHARING_VIOLATION, which the JDK reports as a plain {@code FileSystemException}. The message is
+     * translated, so only the class is checked. With POSIX permissions, the access is denied for other reasons, and it does
+     * not help to wait.
+     */
+    private boolean mayBeOpenInAnotherProgram(FileSystemException e) {
+        return !supportsPosix(target)
+                && (e instanceof AccessDeniedException || e.getClass() == FileSystemException.class);
     }
 
     /**

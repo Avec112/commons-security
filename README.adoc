@@ -797,7 +797,7 @@ IMPORTANT: An existing file is never replaced, since a lost key cannot be recrea
 
 NOTE: All key files are written to a temporary file in the same directory, which is written to the disk and then moved into place. The user must therefore be able to create files in the directory. An existing file is replaced in one step, so that the old or the new key is always there. If the file system cannot do that, saving fails, and the old key is kept. When a file is replaced, an existing public key file keeps its POSIX permissions and group, but the owner is the user who saves the key. Other files get the permissions of a new file, so the group loses access. ACLs are not copied. A hard link to the old file still has the old key. A read-only file is also replaced, except on Windows. A single file that is mounted into a container cannot be replaced, so mount the directory instead. If the path is a symbolic link that the system allows the user to follow, the file that it points to is written. Anyone who can change the directory can replace the files in it, so it must be trusted.
 
-NOTE: Windows does not replace a file that another program has open. Saving then waits for up to a second before it fails with an `IOException`, and the old key is kept.
+NOTE: Windows does not replace a file that another program has open, and does not move the new file while another program reads it, such as a search indexer. Saving then waits for up to a second before it fails with an `IOException`, and the old key is kept.
 
 WARNING: `savePrivateKey()` stores the key unencrypted. Use `savePrivateKeyEncrypted()` unless the file is protected in another way.
 

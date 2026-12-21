@@ -3,15 +3,22 @@ package io.github.avec112.security.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystem;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class TemporaryFileTest {
@@ -135,6 +142,61 @@ class TemporaryFileTest {
 
         assertThat(target).hasBinaryContent(CONTENT);
         assertFiles(target);
+    }
+
+    /**
+     * Such as a search indexer that reads the new file. {@code java.io} opens it without {@code FILE_SHARE_DELETE}, as
+     * other programs can, so Windows gives ERROR_SHARING_VIOLATION.
+     */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void waitsWhileAnotherProgramHasTheNewFileOpen() throws Exception {
+        Path target = directory.resolve("target");
+
+        try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+            file.out().write(CONTENT);
+            InputStream open = new FileInputStream(temporaryFile().toFile());
+            CompletableFuture<Void> closing = CompletableFuture.runAsync(() -> {
+                try {
+                    Thread.sleep(200);
+                    open.close();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            file.moveToNewTarget();
+            closing.join();
+        }
+
+        assertThat(target).hasBinaryContent(CONTENT);
+        assertFiles(target);
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void failsIfAnotherProgramKeepsTheNewFileOpen() throws Exception {
+        Path target = directory.resolve("target");
+
+        try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+            file.out().write(CONTENT);
+            try (InputStream open = new FileInputStream(temporaryFile().toFile())) {
+                long start = System.nanoTime();
+                assertThatThrownBy(file::moveToNewTarget).isExactlyInstanceOf(FileSystemException.class);
+                assertThat(System.nanoTime() - start).as("waited").isGreaterThan(900_000_000L);
+            }
+        }
+
+        assertFiles();
+    }
+
+    private Path temporaryFile() throws IOException {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.filter(path -> path.getFileName().toString().endsWith(".tmp"))
+                    .findFirst()
+                    .orElseThrow();
+        }
     }
 
     private void assertFiles(Path... expected) throws IOException {
