@@ -151,7 +151,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if the file is not a supported, unencrypted private key
      */
     public static PrivateKey loadPrivateKey(Path filePath) throws IOException, GeneralSecurityException {
-        return privateKeyFromPem(Files.readString(filePath, StandardCharsets.UTF_8));
+        return privateKeyFromPem(readKey(filePath));
     }
 
     /**
@@ -170,7 +170,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password)
             throws IOException, GeneralSecurityException {
-        return privateKeyFromPem(Files.readString(filePath, StandardCharsets.UTF_8), password);
+        return privateKeyFromPem(readEncryptedKey(filePath), password);
     }
 
     /**
@@ -182,7 +182,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws GeneralSecurityException if the file is not a supported public key
      */
     public static PublicKey loadPublicKey(Path filePath) throws IOException, GeneralSecurityException {
-        return publicKeyFromPem(Files.readString(filePath, StandardCharsets.UTF_8));
+        return publicKeyFromPem(readKey(filePath));
     }
 
     /**
@@ -194,7 +194,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static PrivateKey loadPrivateKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
-        String pem = Files.readString(filePath, StandardCharsets.UTF_8);
+        String pem = readKey(filePath);
         return toPrivateKey(privateKeyBytes(pem), algorithm);
     }
 
@@ -215,7 +215,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static PrivateKey loadPrivateKeyEncrypted(Path filePath, Password password, KeyAlgorithm algorithm)
             throws IOException, BadCipherConfigurationException, BadCipherTextException, GeneralSecurityException {
-        String pem = Files.readString(filePath, StandardCharsets.UTF_8);
+        String pem = readEncryptedKey(filePath);
         return toPrivateKey(EncryptedPrivateKey.decrypt(encryptedPrivateKeyBytes(pem), password), algorithm);
     }
 
@@ -233,7 +233,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static PublicKey loadPublicKey(Path filePath, KeyAlgorithm algorithm)
             throws IOException, GeneralSecurityException {
-        String pem = Files.readString(filePath, StandardCharsets.UTF_8);
+        String pem = readKey(filePath);
         return toPublicKey(publicKeyBytes(pem), algorithm);
     }
 
@@ -278,7 +278,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param filePath path to the key file
      * @return loaded SecretKey
      * @throws IOException if the file cannot be read
-     * @throws InvalidKeySpecException if the file is empty, encrypted, in PEM format or not valid Base64
+     * @throws InvalidKeySpecException if the file is empty, encrypted, in PEM format, not text or not valid Base64
      */
     public static SecretKey loadAesKey(Path filePath) throws IOException, InvalidKeySpecException {
         return loadSecretKey(filePath, "AES");
@@ -339,7 +339,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param filePath path to the key file
      * @return loaded SecretKey
      * @throws IOException if the file cannot be read
-     * @throws InvalidKeySpecException if the file is empty, encrypted, in PEM format or not valid Base64
+     * @throws InvalidKeySpecException if the file is empty, encrypted, in PEM format, not text or not valid Base64
      */
     public static SecretKey loadHmacKey(Path filePath) throws IOException, InvalidKeySpecException {
         return loadSecretKey(filePath, "HmacSHA256");
@@ -408,12 +408,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static SecretKey loadSecretKey(Path filePath, String algorithm)
             throws IOException, InvalidKeySpecException {
-        String encoded;
-        try {
-            encoded = Files.readString(filePath, StandardCharsets.UTF_8);
-        } catch (CharacterCodingException e) {
-            throw new InvalidKeySpecException("The file is damaged, or does not contain a secret key", e);
-        }
+        String encoded = readKey(filePath);
         // Neither is valid Base64, but the message says what is wrong
         if (encoded.contains(".") || encoded.contains("-----BEGIN")) {
             throw new InvalidKeySpecException(
@@ -431,7 +426,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static SecretKey loadSecretKeyEncrypted(Path filePath, Password password, String algorithm)
             throws IOException, BadCipherConfigurationException, BadCipherTextException {
-        String cipherText = Files.readString(filePath, StandardCharsets.UTF_8);
+        String cipherText = readEncryptedKey(filePath);
         if (cipherText.isBlank()) {
             throw new BadCipherTextException("The file does not contain a key");
         }
@@ -440,6 +435,27 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             return new SecretKeySpec(EncodingUtil.base64Decode(decrypted.getValue()), algorithm);
         } catch (IllegalArgumentException e) {
             throw new BadCipherTextException("The encrypted data is not a secret key", e);
+        }
+    }
+
+    /**
+     * Code that catches {@code IOException} to mean that there is no key yet must not also catch a damaged key file, so
+     * a file that is not UTF-8 gives the same exception as other wrong content.
+     */
+    private static String readKey(Path filePath) throws IOException, InvalidKeySpecException {
+        try {
+            return Files.readString(filePath, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException e) {
+            throw new InvalidKeySpecException("The file is damaged, or does not contain a key", e);
+        }
+    }
+
+    /** Like {@link #readKey}, but with the exception that the encrypted keys give for wrong content. */
+    private static String readEncryptedKey(Path filePath) throws IOException, BadCipherTextException {
+        try {
+            return Files.readString(filePath, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException e) {
+            throw new BadCipherTextException("The file is damaged, or does not contain an encrypted key", e);
         }
     }
 

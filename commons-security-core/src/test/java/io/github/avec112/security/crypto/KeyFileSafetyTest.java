@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.internal.Concurrently;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -126,6 +127,44 @@ class KeyFileSafetyTest {
         for (Path file : List.of(encrypted, pem, damaged, empty, notText)) {
             assertThatThrownBy(() -> KeyStorageUtil.loadAesKey(file)).isInstanceOf(InvalidKeySpecException.class);
             assertThatThrownBy(() -> KeyStorageUtil.loadHmacKey(file)).isInstanceOf(InvalidKeySpecException.class);
+        }
+    }
+
+    interface Load {
+        void from(Path file) throws Exception;
+    }
+
+    /** All load methods tell a missing file from wrong content, also when the file is not text. */
+    @Test
+    void everyLoadMethodReportsWrongContentAsWrongContent() throws Exception {
+        List<Load> unencrypted = List.of(
+                KeyStorageUtil::loadAesKey,
+                KeyStorageUtil::loadHmacKey,
+                KeyStorageUtil::loadPrivateKey,
+                file -> KeyStorageUtil.loadPrivateKey(file, KeyAlgorithm.ED25519),
+                KeyStorageUtil::loadPublicKey,
+                file -> KeyStorageUtil.loadPublicKey(file, KeyAlgorithm.ED25519));
+        List<Load> encrypted = List.of(
+                file -> KeyStorageUtil.loadPrivateKeyEncrypted(file, PASSWORD),
+                file -> KeyStorageUtil.loadPrivateKeyEncrypted(file, PASSWORD, KeyAlgorithm.ED25519),
+                file -> KeyStorageUtil.loadAesKeyEncrypted(file, PASSWORD),
+                file -> KeyStorageUtil.loadHmacKeyEncrypted(file, PASSWORD));
+        Path missing = dir.resolve("missing");
+        Path notText = Files.write(dir.resolve("not-text"), new byte[] {(byte) 0xff, (byte) 0xfe, 'A', '='});
+        Path empty = Files.writeString(dir.resolve("empty"), "");
+        Path wrongText = Files.writeString(dir.resolve("wrong-text"), "not a key");
+
+        for (Load load : unencrypted) {
+            assertThatThrownBy(() -> load.from(missing)).isInstanceOf(java.nio.file.NoSuchFileException.class);
+            for (Path file : List.of(notText, empty, wrongText)) {
+                assertThatThrownBy(() -> load.from(file)).isInstanceOf(InvalidKeySpecException.class);
+            }
+        }
+        for (Load load : encrypted) {
+            assertThatThrownBy(() -> load.from(missing)).isInstanceOf(java.nio.file.NoSuchFileException.class);
+            for (Path file : List.of(notText, empty, wrongText)) {
+                assertThatThrownBy(() -> load.from(file)).isInstanceOf(BadCipherTextException.class);
+            }
         }
     }
 
