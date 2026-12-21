@@ -76,6 +76,14 @@ The README describes what `x.y.z` means for those who use the library. What deci
 * From 1.0, a method is deprecated in a `y` version before it is removed in the next `x`.
 * Data formats from 0.10.0 or later can always be read, regardless of the version number.
 
+## API compatibility
+
+`mvn verify` compares the public API of `commons-security-core` with the release in `api.baseline.version` in `commons-security-core/pom.xml`, using [japicmp](https://siom79.github.io/japicmp/). The build fails if a change can break code that uses the library, at compile time or at run time. The package `io.github.avec112.security.internal` is not part of the API and is not checked. The report is in `commons-security-core/target/japicmp/`.
+
+A change that breaks code needs a new `y` before 1.0, and a new `x` from 1.0 (see above). When the break is intended, accept it with an `<exclude>` in the japicmp configuration, such as `<exclude>io.github.avec112.security.crypto.random.RandomUtil#randomHex(int)</exclude>`, and add it to the release notes.
+
+After a release, set `api.baseline.version` to the released version, and remove the excludes for accepted breaks.
+
 ## Release how to!
 
 ### Files needed
@@ -143,6 +151,7 @@ gh release edit v0.10.1 --notes-file .scratch/releases/0.10.1.md
 # Update version after successful release
 mvn versions:set -DnewVersion=0.10.2-SNAPSHOT -DgenerateBackupPoms=false
 # Update project-version and badge in README.adoc, and commons-security-demo/README.md. Installation keeps the released version
+# Set api.baseline.version in commons-security-core/pom.xml to 0.10.1, and remove the excludes for accepted breaks
 git add -u
 git commit -m "Next development iteration 0.10.2-SNAPSHOT"
 git push

@@ -30,6 +30,10 @@
 
         <maven-failsafe-plugin.version>3.5.5</maven-failsafe-plugin.version>
         <maven-jar-plugin.version>3.5.0</maven-jar-plugin.version>
+        <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
+
+        <!-- The release that the API is compared with. Update it after each release -->
+        <api.baseline.version>0.11.0</api.baseline.version>
     </properties>
 
     <dependencies>
@@ -119,6 +123,38 @@
                         </manifestEntries>
                     </archive>
                 </configuration>
+            </plugin>
+
+            <!-- Fails the build if the public API is not compatible with the previous release. See DEVELOPER.md -->
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <version>${japicmp-maven-plugin.version}</version>
+                <configuration>
+                    <oldVersion>
+                        <dependency>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>${project.artifactId}</artifactId>
+                            <version>${api.baseline.version}</version>
+                        </dependency>
+                    </oldVersion>
+                    <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                    <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
+                    <parameter>
+                        <onlyModified>true</onlyModified>
+                        <excludes>
+                            <!-- Not part of the API -->
+                            <exclude>io.github.avec112.security.internal</exclude>
+                        </excludes>
+                    </parameter>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>cmp</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
 
             <plugin>

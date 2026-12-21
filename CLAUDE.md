@@ -12,6 +12,7 @@ Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 - One test class: `mvn -B -pl commons-security-core test -Dtest=AesUtilTest`
 - One test method: `-Dtest=AesUtilTest#methodName`
 - Formatting: `mvn spotless:apply` (`verify` fails if the formatting is wrong)
+- API compatibility: `verify` fails if the public API of core breaks code that uses the previous release (japicmp, see `DEVELOPER.md`). Do not accept a break with an `<exclude>` without clarifying it first.
 - Coverage report after `verify`: `commons-security-core/target/site/jacoco/index.html`
 
 ## Rules
