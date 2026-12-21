@@ -605,7 +605,7 @@ public final class AesCipher {
      * not there at all.</p>
      *
      * <p>Only the owner has access to the decrypted file. Without POSIX permissions, such as on Windows, the permissions are
-     * inherited from the directory. If the process is stopped, the temporary file can be left, with a part of the decrypted
+     * inherited from the directory. On macOS, ACLs that the directory gives to new files still apply. If the process is stopped, the temporary file can be left, with a part of the decrypted
      * data.</p>
      *
      * @param source the encrypted file
@@ -633,7 +633,7 @@ public final class AesCipher {
      * not there at all.</p>
      *
      * <p>Only the owner has access to the decrypted file. Without POSIX permissions, such as on Windows, the permissions are
-     * inherited from the directory. If the process is stopped, the temporary file can be left, with a part of the decrypted
+     * inherited from the directory. On macOS, ACLs that the directory gives to new files still apply. If the process is stopped, the temporary file can be left, with a part of the decrypted
      * data.</p>
      *
      * @param source the encrypted file
@@ -661,7 +661,7 @@ public final class AesCipher {
      * not there at all.</p>
      *
      * <p>Only the owner has access to the decrypted file. Without POSIX permissions, such as on Windows, the permissions are
-     * inherited from the directory. If the process is stopped, the temporary file can be left, with a part of the decrypted
+     * inherited from the directory. On macOS, ACLs that the directory gives to new files still apply. If the process is stopped, the temporary file can be left, with a part of the decrypted
      * data.</p>
      *
      * @param source the encrypted file

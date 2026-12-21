@@ -313,7 +313,7 @@ cipher.decryptFile(Path.of("backup.zip.enc"), Path.of("restored.zip"), key);
 
 The new file is either complete or not there at all. It is written to a temporary file in the same directory, which is moved when all the data is verified, and deleted if something fails. The user must therefore be able to create files in the directory. An existing file gives `FileAlreadyExistsException` and is kept. That also applies to a file that another program creates at the same moment, except with POSIX on file systems without hard links, such as FAT.
 
-NOTE: Decrypted files are only accessible to the owner. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory. If the process is stopped, the temporary file (`.aes*.tmp`) can be left, with a part of the decrypted data.
+NOTE: Decrypted files are only accessible to the owner. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory. On macOS, ACLs that the directory gives to new files still apply. If the process is stopped, the temporary file (`.aes*.tmp`) can be left, with a part of the decrypted data.
 
 [source,java]
 .Encrypt and decrypt a stream
@@ -791,7 +791,7 @@ PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"));
 
 NOTE: The keys say which algorithm they are for. The same methods work for EC, Ed25519 and post-quantum keys. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
 
-NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory.
+NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory. On macOS, ACLs that the directory gives to new files still apply, so do not store secret keys in a directory with such ACLs.
 
 IMPORTANT: An existing file is never replaced, since a lost key cannot be recreated. Saving then throws `FileAlreadyExistsException`. Add `StandardCopyOption.REPLACE_EXISTING` as the last argument to replace it, for example `KeyStorageUtil.saveAesKey(key, path, StandardCopyOption.REPLACE_EXISTING)`. If several threads or programs save to the same new file at the same time, only one of them succeeds, except with POSIX on file systems without hard links, such as FAT.
 

@@ -49,7 +49,8 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * Supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
  *
  * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
- * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
+ * POSIX permissions, such as on Windows, the permissions are inherited from the directory. On macOS, ACLs that the
+ * directory gives to new files still apply.
  *
  * An existing file is never replaced, unless {@link StandardCopyOption#REPLACE_EXISTING} is given. Without it, saving
  * throws {@link FileAlreadyExistsException}, since a lost key cannot be recreated. If several threads or programs save to
