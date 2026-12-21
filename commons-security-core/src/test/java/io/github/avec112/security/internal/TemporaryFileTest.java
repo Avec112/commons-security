@@ -78,7 +78,10 @@ class TemporaryFileTest {
         }
     }
 
-    /** The zip file system has POSIX permissions, but no hard links, as FAT on Linux. */
+    /**
+     * The zip file system has POSIX permissions, but no hard links, as FAT on Linux. On Windows it does not accept
+     * permissions when a file is created.
+     */
     @Test
     void aFileSystemWithoutHardLinksIsSupported() throws Exception {
         Path zip = directory.resolve("files.zip");
@@ -86,11 +89,11 @@ class TemporaryFileTest {
                 FileSystems.newFileSystem(zip, Map.of("create", "true", "enablePosixFileAttributes", "true"))) {
             Path target = zipFs.getPath("/target");
 
-            try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+            try (TemporaryFile file = TemporaryFile.withDefaultPermissions(target, ".test")) {
                 file.out().write(CONTENT);
                 file.moveToNewTarget();
             }
-            try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+            try (TemporaryFile file = TemporaryFile.withDefaultPermissions(target, ".test")) {
                 file.out().write(new byte[] {4});
                 assertThatThrownBy(file::moveToNewTarget).isInstanceOf(FileAlreadyExistsException.class);
             }
