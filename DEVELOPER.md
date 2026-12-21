@@ -84,6 +84,16 @@ A change that breaks code needs a new `y` before 1.0, and a new `x` from 1.0 (se
 
 After a release, set `api.baseline.version` to the released version, and remove the excludes for accepted breaks.
 
+## Local Maven repository
+
+Maven 3.10.3, which uses Maven Resolver 2, makes `mvn install` put each `pom.xml` in `~/.m2` as a hard link, not a copy. `deploy` installs too. A later change to `pom.xml`, such as `versions:set` after a release, then also changes the installed POM of the release. `.mvn/maven.config` turns this off with `-Daether.installer.hardLink=false`. Keep it there.
+
+A local repository that was installed into before the setting can still have such POMs. A project on the same machine that uses a release then fails with `Could not find artifact io.github.avec112:commons-security:pom:<x.y.z-SNAPSHOT>`, and japicmp compares with the wrong POM. Delete the versions that are hard links. The releases are downloaded from Maven Central again, and the next `mvn install` installs the snapshot:
+
+```bash
+find ~/.m2/repository/io/github/avec112 -name '*.pom' -links +1 -exec dirname {} \; | sort -u | xargs rm -r
+```
+
 ## Release how to!
 
 ### Files needed
