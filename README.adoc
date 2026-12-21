@@ -437,6 +437,97 @@ byte[] keyBytes = EciesCipher.withDefaults().decryptToBytes(encryptedKey, privat
 SecretKey restoredKey = new SecretKeySpec(keyBytes, "AES");
 ----
 
+==== One File for Several Recipients
+
+A file for several recipients is also encrypted once. The file key is encrypted for each recipient, and a new recipient gets a copy of the key, without the file being encrypted again. The recipients need EC key pairs, see <<ecies-encryption>>.
+
+The file is bound to the document, and each encrypted key to the document and the recipient, with associated data, see <<associated-data>>. Anyone with the public keys can encrypt a new file and new keys, so the owner of the file also signs each encrypted key together with a digest of the encrypted file, see <<security-model>>. The associated data and the signed text must be made in the same way each time, so the examples use two methods for them:
+
+[source,java]
+.Methods that the examples below use
+----
+// The ids are those the application already has. They cannot contain line breaks
+static byte[] keyContext(String documentId, String recipientId) {
+    return (documentId + "\n" + recipientId).getBytes(StandardCharsets.UTF_8);
+}
+
+static String signedText(String documentId, String recipientId, byte[] encryptedKey, byte[] fileDigest) {
+    return String.join("\n", documentId, recipientId, EncodingUtil.base64Encode(encryptedKey),
+            EncodingUtil.hexEncode(fileDigest));
+}
+----
+
+[source,java]
+.Encrypt a file once for several recipients
+----
+// The owner has an EC key pair for encryption and an Ed25519 key pair for signing.
+// The owner is also a recipient, so that it can add recipients later
+String documentId = "contract-17";
+Map<String, PublicKey> recipients = Map.of("owner", ownerKeys.getPublic(), "alice", alicePublicKey, "bob", bobPublicKey);
+
+SecretKey fileKey = KeyGeneratorUtil.generateAesKey();
+AesCipher.withDefaults()
+        .withAssociatedData(documentId.getBytes(StandardCharsets.UTF_8))
+        .encryptFile(Path.of("contract.pdf"), Path.of("contract.pdf.enc"), fileKey);
+
+byte[] fileDigest;
+try (InputStream in = Files.newInputStream(Path.of("contract.pdf.enc"))) {
+    fileDigest = CryptoUtil.digest(in);
+}
+
+for (Map.Entry<String, PublicKey> recipient : recipients.entrySet()) {
+    String recipientId = recipient.getKey();
+    byte[] encryptedKey = EciesCipher.withDefaults()
+            .withAssociatedData(keyContext(documentId, recipientId))
+            .encrypt(fileKey.getEncoded(), recipient.getValue());
+    byte[] signature = CryptoUtil.sign(signedText(documentId, recipientId, encryptedKey, fileDigest),
+            ownerSigningKeys.getPrivate());
+    // Store documentId, recipientId, encryptedKey and signature
+}
+----
+
+[source,java]
+.Check and decrypt the file as one of the recipients
+----
+// Alice has the encrypted file, her encrypted key and its signature,
+// and the public signing key of the owner, which she trusts
+byte[] fileDigest;
+try (InputStream in = Files.newInputStream(Path.of("contract.pdf.enc"))) {
+    fileDigest = CryptoUtil.digest(in);
+}
+if (!CryptoUtil.verify(signature, signedText(documentId, "alice", encryptedKey, fileDigest), ownerSigningPublicKey)) {
+    throw new SignatureException("The file or the key is not from the owner");
+}
+
+byte[] keyBytes = EciesCipher.withDefaults()
+        .withAssociatedData(keyContext(documentId, "alice"))
+        .decryptToBytes(encryptedKey, alicePrivateKey);
+AesCipher.withDefaults()
+        .withAssociatedData(documentId.getBytes(StandardCharsets.UTF_8))
+        .decryptFile(Path.of("contract.pdf.enc"), Path.of("contract.pdf"), new SecretKeySpec(keyBytes, "AES"));
+----
+
+[source,java]
+.Add a recipient without encrypting the file again
+----
+// The owner checks and decrypts its own copy of the file key, in the same way as Alice
+byte[] keyBytes = EciesCipher.withDefaults()
+        .withAssociatedData(keyContext(documentId, "owner"))
+        .decryptToBytes(ownerEncryptedKey, ownerKeys.getPrivate());
+
+// and encrypts it for the new recipient
+byte[] carolEncryptedKey = EciesCipher.withDefaults()
+        .withAssociatedData(keyContext(documentId, "carol"))
+        .encrypt(keyBytes, carolPublicKey);
+byte[] carolSignature = CryptoUtil.sign(signedText(documentId, "carol", carolEncryptedKey, fileDigest),
+        ownerSigningKeys.getPrivate());
+// Store documentId, "carol", carolEncryptedKey and carolSignature
+----
+
+For each recipient, the application stores the document id, which says which file the key is for, the recipient id, the encrypted key and the signature. None of them are secret. Here only the owner adds recipients, so the signing key of the owner is enough to check all of them. If others can add recipients, also store who signed each key, and check that they are allowed to.
+
+A recipient whose key is removed has still had the file key, and can decrypt the file if they have a copy. Encrypt a new version of the file with a new key.
+
 === Associated Data
 
 Encrypted data can be bound to a context, such as a user id or a file name. Then it cannot be moved to another context without being detected. The associated data is neither encrypted nor stored. Decryption gives `BadCipherTextException` unless the same value is given.
@@ -477,6 +568,29 @@ if (keys.needsReencryption(stored)) {
 When all the data has been decrypted, and `needsReencryption()` gives `false` for all of it after it has been encrypted again where needed, the old key can be removed. `needsReencryption()` only reads the key id, and does not tell if the data is genuine or can be decrypted. Data that still needs a removed key gives `BadCipherTextException` with the id of the key.
 
 Data that was encrypted with an AES key without a key ring can also be read, as long as the key is in the key ring. This does not apply to streams, which must be decrypted with the key itself.
+
+A key ring can be combined with associated data, so that a field can only be read in the record it belongs to. `CryptoUtil` has no method for that, so use `AesCipher`:
+
+[source,java]
+.Encrypt a field that is bound to one record, with a key ring
+----
+KeyRing keys = KeyRing.of("2027", newKey).withOldKey("2026", oldKey); // the keys of the application
+
+// The table, column and id of the row. Make it in exactly the same way when the field is read
+byte[] context = ("customer/email/" + customerId).getBytes(StandardCharsets.UTF_8);
+AesCipher cipher = AesCipher.withDefaults().withAssociatedData(context);
+
+CipherText stored = cipher.encrypt(new PlainText("ola@example.com"), keys);
+
+// Later, when the record is read
+PlainText email = cipher.decrypt(stored, keys);
+
+if (keys.needsReencryption(stored)) {
+    stored = cipher.encrypt(email, keys); // save this instead
+}
+----
+
+A field that is copied to another row or column gives `BadCipherTextException`, and so does a context that is made in another way, for example with another number format. The context is not stored, so the values it is made from must not change.
 
 The format is `v1.keyid.<id>.<data>`, where the data is the Base64 encoded IV and encrypted text. The id is authenticated, but not secret. It can have up to 64 letters (a-z), digits, hyphens and underscores. Never use the same id for two different keys.
 
@@ -613,6 +727,30 @@ The JSON format includes a version field. Data with an unknown version is reject
   "aesKeySize": "BIT_256"
 }
 ----
+
+==== Encrypting for a Partner
+
+A partner that has an RSA key sends the public key as PEM text. The sender encrypts with it and sends the JSON. Only the partner can decrypt it.
+
+[source,java]
+.Encrypt for a partner with an RSA public key in PEM
+----
+// The partner makes a key pair once, keeps the private key, and sends the public key
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
+Password password = new Password("StrongPassword123!");
+KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("partner_private.pem"));
+String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
+
+// The sender encrypts with the public key, and sends the JSON
+PublicKey partnerKey = KeyStorageUtil.publicKeyFromPem(publicPem);
+String json = CryptoUtil.hybridEncrypt(new PlainText("Invoice 2027-001"), partnerKey).toJson();
+
+// The partner decrypts with the private key
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("partner_private.pem"), password, KeyAlgorithm.RSA);
+PlainText plainText = CryptoUtil.hybridDecrypt(HybridEncryptionResult.fromJson(json), privateKey);
+----
+
+The sender must know that the public key comes from the partner, for example by comparing `CryptoUtil.hexDigest(partnerKey.getEncoded())` with the partner over another channel. See <<key-information>> to check that the key is strong enough. A key that is not RSA gives `BadCipherConfigurationException`. The partner cannot tell who sent the data, see <<security-model>>.
 
 === RSA Encryption of Small Data
 
@@ -851,6 +989,26 @@ PlainText plainText = CryptoUtil.postQuantumDecrypt(cipherText, keyPair.getPriva
 ----
 
 The format is `v1.<data>`, where the data is the Base64 encoded encapsulated key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`. Use `PostQuantumCipher` for `byte[]` and associated data.
+
+[source,java]
+.Post-quantum encryption of bytes, with the keys on disk
+----
+// The recipient makes the key pair once
+KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+Password password = new Password("StrongPassword123!");
+KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("pq_private.pem"));
+KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("pq_public.pem"));
+
+// The sender only accepts a post-quantum encryption key
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("pq_public.pem"), KeyAlgorithm.X_WING);
+byte[] encrypted = PostQuantumCipher.withDefaults().encrypt(Files.readAllBytes(Path.of("report.pdf")), publicKey);
+
+// The recipient
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("pq_private.pem"), password, KeyAlgorithm.X_WING);
+byte[] data = PostQuantumCipher.withDefaults().decryptToBytes(encrypted, privateKey);
+----
+
+All the data is kept in memory. For a large file, encrypt the file with a new AES key, and the key with `PostQuantumCipher`, as with `EciesCipher` in <<large-files-and-streams>>.
 
 [source,java]
 .Post-quantum signatures using `CryptoUtil`
