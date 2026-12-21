@@ -109,7 +109,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
   https://api.github.com/user
 ```
 
-Write the release notes in a file, for example `target/release-notes.md` after the build below. JReleaser only lists the commits. Start with what those who upgrade must know, such as data or methods that no longer work.
+Write the release notes in `.scratch/releases/<version>.md`. The directory is in `.gitignore`, and the text is published on the GitHub release. JReleaser only lists the commits. Start with what those who upgrade must know, such as data or methods that no longer work.
 
 ### Release steps
 
@@ -136,7 +136,7 @@ git push
 mvn -N jreleaser:full-release
 
 # Replace the list of commits with the release notes. The build of the tag adds README.pdf to the release
-gh release edit v0.10.1 --notes-file target/release-notes.md
+gh release edit v0.10.1 --notes-file .scratch/releases/0.10.1.md
 
 # Verify publishing https://central.sonatype.com/artifact/io.github.avec112/commons-security-core
 
@@ -153,5 +153,5 @@ git push
 Do not run `full-release` again if the version is on Maven Central, since the same version cannot be published twice. Create the tag and the release with `gh` instead, from the release commit:
 
 ```bash
-gh release create v0.10.1 --target $(git rev-parse HEAD) --title "commons-security 0.10.1" --notes-file target/release-notes.md
+gh release create v0.10.1 --target $(git rev-parse HEAD) --title "commons-security 0.10.1" --notes-file .scratch/releases/0.10.1.md
 ```

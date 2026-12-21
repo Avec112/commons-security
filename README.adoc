@@ -30,7 +30,8 @@ endif::[]
 :revdate: {docdate}
 
 ifdef::backend-pdf[]
-:pdf-theme: {docdir}/pdf-design/commons-theme.yml
+:pdf-themesdir: {docdir}/docs/pdf-theme
+:pdf-theme: commons
 :source-highlighter: rouge
 :rouge-theme: github
 endif::[]

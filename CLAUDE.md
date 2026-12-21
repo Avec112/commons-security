@@ -37,3 +37,8 @@ Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 ## Release
 
 See `DEVELOPER.md`. Do not run `deploy`, `jreleaser` or `versions:set` unless the user asks for it.
+
+## Working files
+
+- Specs, plans, reviews and session notes go in `.scratch/` (for example `.scratch/superpowers/specs/`), not in `docs/`. `.scratch/` is in `.gitignore`.
+- `docs/` is only for documentation that is committed, such as the PDF theme in `docs/pdf-theme/`.

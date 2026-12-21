@@ -38,3 +38,6 @@ README.pdf
 
 ### Serena ###
 .serena/
+
+### Local working files (specs, plans, reviews, notes) ###
+.scratch/
