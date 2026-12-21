@@ -101,4 +101,17 @@ class HmacUtilTest {
         assertThat(HmacUtil.verify(old, DATA, aesKey)).isTrue();
         assertThat(CryptoUtil.verifyHmac(old, DATA, aesKey)).isTrue();
     }
+
+    @Test
+    void theKeyMustHaveAtLeast128Bits() throws Exception {
+        SecretKey tooShort = new SecretKeySpec(new byte[15], "HmacSHA256");
+        SecretKey shortest = new SecretKeySpec(new byte[16], "HmacSHA256");
+
+        assertThatThrownBy(() -> HmacUtil.hmac(DATA, tooShort))
+                .isInstanceOf(InvalidKeyException.class)
+                .hasMessageContaining("at least 128 bits");
+        assertThatThrownBy(() -> HmacUtil.verify(new byte[32], DATA, tooShort)).isInstanceOf(InvalidKeyException.class);
+        assertThat(HmacUtil.verify(HmacUtil.hmac(DATA, shortest), DATA, shortest))
+                .isTrue();
+    }
 }

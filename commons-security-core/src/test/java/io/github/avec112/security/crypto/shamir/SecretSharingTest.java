@@ -87,4 +87,17 @@ class SecretSharingTest {
         assertThatThrownBy(() -> SecretSharing.join(Map.of(1, new byte[1], 256, new byte[1])))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void theThresholdIsFromTwoToTheNumberOfShares() {
+        byte[] secret = {1, 2, 3};
+
+        assertThat(SecretSharing.split(secret, 2, 2)).hasSize(2);
+        assertThatThrownBy(() -> SecretSharing.split(secret, 2, 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The threshold must be at least 2");
+        assertThatThrownBy(() -> SecretSharing.split(secret, 2, 3))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The number of shares cannot be lower than the threshold");
+    }
 }

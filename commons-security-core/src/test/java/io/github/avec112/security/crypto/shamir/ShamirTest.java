@@ -219,4 +219,11 @@ class ShamirTest {
     private String encode(byte[] b) {
         return Base64.getEncoder().encodeToString(b);
     }
+
+    @Test
+    void sharesCanBeStreamed() {
+        Shares shares = Shamir.splitSecret(new Secret("secret"), 3, 2);
+
+        assertEquals(shares.getShares(), shares.stream().toList());
+    }
 }

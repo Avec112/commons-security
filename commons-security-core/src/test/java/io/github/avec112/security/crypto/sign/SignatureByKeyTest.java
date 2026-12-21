@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -72,5 +73,48 @@ class SignatureByKeyTest {
                 .isInstanceOf(InvalidKeyException.class);
         assertThatThrownBy(() -> SignatureUtil.verifyRsa(new byte[256], DATA, keys.getPublic()))
                 .isInstanceOf(InvalidKeyException.class);
+    }
+
+    /** The methods for one algorithm, with text and with bytes. */
+    @Test
+    void explicitMethodsRejectOtherData() throws Exception {
+        String other = "other";
+        byte[] otherBytes = other.getBytes(StandardCharsets.UTF_8);
+
+        KeyPair rsa = KeyGeneratorUtil.generateRsaKeyPair2048();
+        byte[] rsaSignature = SignatureUtil.signRsa("data", rsa.getPrivate());
+        assertThat(SignatureUtil.verifyRsa(rsaSignature, "data", rsa.getPublic()))
+                .isTrue();
+        assertThat(SignatureUtil.verifyRsa(rsaSignature, other, rsa.getPublic()))
+                .isFalse();
+        assertThat(SignatureUtil.verifyRsa(rsaSignature, otherBytes, rsa.getPublic()))
+                .isFalse();
+
+        KeyPair ec = KeyGeneratorUtil.generateSecp256r1KeyPair();
+        byte[] ecSignature = SignatureUtil.signEcdsa("data", ec.getPrivate());
+        assertThat(SignatureUtil.verifyEcdsa(ecSignature, "data", ec.getPublic()))
+                .isTrue();
+        assertThat(SignatureUtil.verifyEcdsa(ecSignature, other, ec.getPublic()))
+                .isFalse();
+        assertThat(SignatureUtil.verifyEcdsa(ecSignature, otherBytes, ec.getPublic()))
+                .isFalse();
+
+        KeyPair ed25519 = KeyGeneratorUtil.generateEd25519KeyPair();
+        byte[] ed25519Signature = SignatureUtil.signEd25519("data", ed25519.getPrivate());
+        assertThat(SignatureUtil.verifyEd25519(ed25519Signature, "data", ed25519.getPublic()))
+                .isTrue();
+        assertThat(SignatureUtil.verifyEd25519(ed25519Signature, other, ed25519.getPublic()))
+                .isFalse();
+        assertThat(SignatureUtil.verifyEd25519(ed25519Signature, otherBytes, ed25519.getPublic()))
+                .isFalse();
+
+        KeyPair postQuantum = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+        byte[] pqSignature = SignatureUtil.signPostQuantum("data", postQuantum.getPrivate());
+        assertThat(SignatureUtil.verifyPostQuantum(pqSignature, "data", postQuantum.getPublic()))
+                .isTrue();
+        assertThat(SignatureUtil.verifyPostQuantum(pqSignature, other, postQuantum.getPublic()))
+                .isFalse();
+        assertThat(SignatureUtil.verifyPostQuantum(pqSignature, otherBytes, postQuantum.getPublic()))
+                .isFalse();
     }
 }
