@@ -33,6 +33,28 @@ class ShareFormatTest {
     }
 
     @Test
+    void saysTheThresholdWhenOneShareIsGiven() {
+        assertRejected("At least 3 different shares are needed, but only 1 was given", shares.get(0));
+    }
+
+    @Test
+    void rejectsNoShares() {
+        assertRejected("No shares were given");
+    }
+
+    /** The library never makes a threshold lower than 2, so one share must never be enough. */
+    @Test
+    void rejectsAThresholdLowerThanTwo() {
+        Share thresholdOne = change(shares.get(0), 0, 3 ^ 1);
+        Share otherThresholdOne = change(shares.get(1), 0, 3 ^ 1);
+        Share thresholdZero = change(shares.get(0), 0, 3);
+
+        assertRejected("Invalid share format", thresholdOne);
+        assertRejected("Invalid share format", thresholdOne, otherThresholdOne);
+        assertRejected("Invalid share format", thresholdZero, change(shares.get(1), 0, 3));
+    }
+
+    @Test
     void rejectsShareFromAnotherSplitOfTheSameSecret() {
         Shares other = Shamir.splitSecret(SECRET, 5, 3);
 

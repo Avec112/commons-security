@@ -118,8 +118,8 @@ public class Shamir {
      */
     public static byte[] combineSharesToBytes(Share... shares) {
         Validate.notNull(shares, "Shares cannot be null");
-        if (shares.length < 2) {
-            throw new IllegalArgumentException("Argument Share must have at least two shares");
+        if (shares.length == 0) {
+            throw new IllegalArgumentException("No shares were given");
         }
 
         return join(shares);
@@ -127,6 +127,10 @@ public class Shamir {
 
     private static byte[] join(Share[] shares) {
         ShareContent first = ShareContent.decode(shares[0]);
+        if (first.threshold < 2) {
+            // Never made by this library, and one share would be enough
+            throw new IllegalArgumentException("Invalid share format. The threshold is lower than 2");
+        }
         Map<Integer, byte[]> parts = new HashMap<>();
         for (Share share : shares) {
             ShareContent content = ShareContent.decode(share);
@@ -140,7 +144,7 @@ public class Shamir {
         }
         if (parts.size() < first.threshold) {
             throw new IllegalArgumentException("At least " + first.threshold + " different shares are needed, but only "
-                    + parts.size() + " were given");
+                    + parts.size() + (parts.size() == 1 ? " was given" : " were given"));
         }
 
         byte[] protectedValue = SecretSharing.join(parts);
