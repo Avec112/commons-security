@@ -1,0 +1,67 @@
+extends: default
+base:
+  text-align: left
+  font-color: '202F3D'
+  font-size: 11
+  line-height: 1.16
+title-page:
+  background-image: image:cover.svg[fit=fill]
+  text-align: left
+  title:
+    top: 20%
+    font-size: 37
+    font-style: bold
+    font-color: '102F49'
+  subtitle:
+    font-color: '006A68'
+    font-size: 21
+    font-style: normal
+  authors:
+    margin-top: 30
+    font-color: '243F56'
+  revision:
+    margin-top: 4
+    font-color: '425C70'
+heading:
+  font-color: '102F49'
+  h3-font-color: '006A68'
+  h3-font-size: 16
+  margin-top: 10
+  min-height-after: 90
+link:
+  font-color: '005EA1'
+codespan:
+  font-color: '763660'
+code:
+  background-color: 'F4F7FA'
+  border-color: 'B9CBD7'
+  border-radius: 2
+  padding: 9
+table:
+  border-color: 'B6C9D3'
+  cell-padding: [5, 4]
+  head:
+    background-color: 'DBEAF0'
+    font-color: '102F49'
+  body:
+    stripe-background-color: 'F2F7FA'
+admonition:
+  background-color: 'F1F7F7'
+  column-rule-color: '719C9D'
+  padding: 10
+toc:
+  font-size: 10
+  line-height: 1.12
+  h2-font-style: bold
+  h2-font-color: '102F49'
+  h3-font-color: '314B60'
+footer:
+  font-color: '425C70'
+  border-color: '9DB5C3'
+  border-width: 0.5
+  recto: &footer
+    left:
+      content: 'Commons Security'
+    right:
+      content: '{page-number} / {page-count}'
+  verso: *footer

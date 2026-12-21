@@ -29,8 +29,11 @@ endif::[]
 :revnumber: {project-version}
 :revdate: {docdate}
 
-// Colors in the code examples
-ifdef::backend-pdf[:source-highlighter: rouge]
+ifdef::backend-pdf[]
+:pdf-theme: {docdir}/pdf-design/commons-theme.yml
+:source-highlighter: rouge
+:rouge-theme: github
+endif::[]
 
 ifdef::env-idea[]
 //:toc-title: toc title
