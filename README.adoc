@@ -176,16 +176,32 @@ Encrypt a text with a key, store it, and read it back:
 
 [source,java]
 ----
-SecretKey key = KeyGeneratorUtil.generateAesKey(); // keep it safe, see Key Storage
+import io.github.avec112.security.crypto.CryptoUtil;
+import io.github.avec112.security.crypto.KeyGeneratorUtil;
+import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.PlainText;
+import java.security.GeneralSecurityException;
+import javax.crypto.SecretKey;
 
-CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key);
-String stored = cipherText.getValue(); // save this, for example in a database
+public class QuickStart {
 
-PlainText plainText = CryptoUtil.aesDecrypt(new CipherText(stored), key);
-String text = plainText.getValue(); // "Secret text"
+    public static void main(String[] args) throws GeneralSecurityException {
+        SecretKey key = KeyGeneratorUtil.generateAesKey(); // keep it safe, see Key Storage
+
+        CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key);
+        String stored = cipherText.getValue(); // save this, for example in a database
+
+        PlainText plainText = CryptoUtil.aesDecrypt(new CipherText(stored), key);
+        String text = plainText.getValue(); // "Secret text"
+    }
+}
 ----
 
 A wrong key or altered data gives `BadCipherTextException`.
+
+The methods that use a key, such as to encrypt, decrypt, sign, make an HMAC or load a key, throw checked exceptions, since the key comes from you and can be rejected. They are all `GeneralSecurityException`, so `throws GeneralSecurityException` covers them, see <<error-handling>>. Methods that read or write files or streams also throw `IOException`. Key generation and digests of text and bytes throw no checked exceptions.
+
+The other examples leave out the class, the imports and `throws`. <<packages>> says where each class is.
 
 == Which Method Should I Use?
 
@@ -247,6 +263,62 @@ These types appear in most of the examples.
 NOTE: BouncyCastle is registered as the last security provider, unless the application has already registered it. The default providers of the application are not changed.
 
 NOTE: `toString()` on `Password`, `PlainText`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
+
+=== Packages
+
+All classes are in packages under `io.github.avec112.security`. Start with `CryptoUtil`, and use the classes in the subpackages for more choices.
+
+[cols="2,5"]
+|===
+|Package |Classes
+
+|`crypto`
+|`CryptoUtil`, `KeyGeneratorUtil`, `KeyStorageUtil`, `KeyAlgorithm`
+
+|`crypto.aes`
+|`AesCipher`, `AesKeySize`, `KeyRing`
+
+|`crypto.digest`
+|`DigestUtil`, `DigestAlgorithm`
+
+|`crypto.domain`
+|`PlainText`, `CipherText`, `Password`
+
+|`crypto.ecc`
+|`EciesCipher`, `EccCurve`
+
+|`crypto.error`
+|`BadCipherTextException`, `BadCipherConfigurationException`, `PlainTextTooLongException`
+
+|`crypto.hybrid`
+|`HybridCipher`, `HybridEncryptionResult`
+
+|`crypto.mac`
+|`HmacUtil`
+
+|`crypto.password`
+|`PasswordEncoderUtil`, `PasswordEncoderType`
+
+|`crypto.pq`
+|`PostQuantumCipher`
+
+|`crypto.random`
+|`RandomUtil`
+
+|`crypto.rsa`
+|`RsaCipher`, `RsaKeySize`
+
+|`crypto.shamir`
+|`Shamir`, `Secret`, `Share`, `Shares`
+
+|`crypto.sign`
+|`SignatureUtil`
+
+|`encoding`
+|`EncodingUtil`
+|===
+
+`KeyStorageUtil.KeyMetadata` is a nested class. The package `internal` is not part of the API.
 
 == Symmetric Encryption
 
@@ -641,9 +713,13 @@ SecretKey key = KeyGeneratorUtil.generateHmacKey(); // 256-bit
 
 byte[] hmac = CryptoUtil.hmac("My data", key);
 boolean valid = CryptoUtil.verifyHmac(hmac, "My data", key);
+
+// As text, for example next to the data
+String stored = EncodingUtil.base64Encode(hmac);
+boolean validFromText = CryptoUtil.verifyHmac(EncodingUtil.base64Decode(stored), "My data", key);
 ----
 
-`hmac()` and `verifyHmac()` also accept `byte[]`. Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `verifyHmac()` accepts them, since HMACs made with them by `0.10.x` must still be verified. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
+The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. `hmac()` and `verifyHmac()` also accept `byte[]`. Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `verifyHmac()` accepts them, since HMACs made with them by `0.10.x` must still be verified. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
 
 IMPORTANT: Use `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
 
@@ -671,7 +747,13 @@ KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair(); // or an RSA, EC or
 
 byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
 boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
+
+// As text, for example in a file next to the data
+String stored = EncodingUtil.base64Encode(signature);
+boolean verifiedFromText = CryptoUtil.verify(EncodingUtil.base64Decode(stored), "My data", keyPair.getPublic());
 ----
+
+The signature is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. Base64 that is not valid gives `IllegalArgumentException` from `base64Decode()`, before `verify()` is called.
 
 === RSA Signatures (RSASSA-PSS)
 
