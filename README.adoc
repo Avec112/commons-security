@@ -1031,7 +1031,7 @@ byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
 boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
 ----
 
-`SignatureUtil.signPostQuantum()` and `verifyPostQuantum()` only accept these keys.
+`SignatureUtil.signPostQuantum()` and `verifyPostQuantum()` only accept these keys. Signing the same data twice gives different signatures.
 
 NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. Few other tools support these algorithms yet.
 

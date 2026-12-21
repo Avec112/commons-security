@@ -2,7 +2,10 @@ package io.github.avec112.security.internal;
 
 import java.security.SecureRandom;
 
-/** The source of all random values in the library. */
+/**
+ * The source of the random values in the library. The only exception is the ephemeral keys of ECIES and X-Wing encryption,
+ * which BouncyCastle makes with its own source, since HPKE has no parameter for it.
+ */
 public final class RandomSource {
 
     // Secure enough for keys. getInstanceStrong() is not better for this, and can block

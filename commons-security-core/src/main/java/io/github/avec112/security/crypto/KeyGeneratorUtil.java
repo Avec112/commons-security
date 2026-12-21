@@ -5,12 +5,14 @@ import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.random.RandomUtil;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.RandomSource;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.AlgorithmParameterSpec;
 import java.security.spec.ECGenParameterSpec;
+import java.security.spec.NamedParameterSpec;
 import java.security.spec.RSAKeyGenParameterSpec;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -60,7 +62,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     public static SecretKey generateAesKey(AesKeySize keySize) {
         try {
             KeyGenerator keyGen = KeyGenerator.getInstance("AES", PROVIDER);
-            keyGen.init(keySize.getKeySize());
+            keyGen.init(keySize.getKeySize(), RandomSource.get());
             return keyGen.generateKey();
         } catch (NoSuchAlgorithmException e) {
             throw unavailable(e);
@@ -158,7 +160,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * @return a {@link KeyPair} containing the Ed25519 public and private keys
      */
     public static KeyPair generateEd25519KeyPair() {
-        return generateKeyPair("Ed25519", null);
+        return generateKeyPair("Ed25519", NamedParameterSpec.ED25519);
     }
 
     // ========== Post-Quantum Key Generation ==========
@@ -184,16 +186,15 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     }
 
     private static KeyPair generateKeyPair(KeyAlgorithm algorithm) {
-        return generateKeyPair(algorithm.getAlgorithmName(), null);
+        return generateKeyPair(algorithm.getAlgorithmName(), null); // the name decides the parameters
     }
 
     /** The algorithms and parameters are fixed, and the provider is the one of the library, so they cannot fail. */
     private static KeyPair generateKeyPair(String algorithm, AlgorithmParameterSpec parameters) {
         try {
             KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance(algorithm, PROVIDER);
-            if (parameters != null) {
-                keyPairGenerator.initialize(parameters);
-            }
+            // Without a source, BouncyCastle uses one that any code in the JVM can replace
+            keyPairGenerator.initialize(parameters, RandomSource.get());
             return keyPairGenerator.generateKeyPair();
         } catch (GeneralSecurityException e) {
             throw unavailable(e);

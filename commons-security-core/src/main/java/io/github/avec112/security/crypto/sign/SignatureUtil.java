@@ -2,6 +2,7 @@ package io.github.avec112.security.crypto.sign;
 
 import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.RandomSource;
 import io.github.avec112.security.internal.Utf8;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
@@ -28,7 +29,7 @@ import java.util.Objects;
  *   <li><b>RSASSA-PSS</b> - Modern RSA signature scheme with probabilistic padding</li>
  *   <li><b>Ed25519</b> - Modern ECC signature (fastest, deterministic, 64-byte signatures)</li>
  *   <li><b>ECDSA</b> - Standards-compliant ECC signature (probabilistic)</li>
- *   <li><b>ML-DSA-65 with Ed25519</b> - Post-quantum signature (RFC 10073, 3373-byte signatures)</li>
+ *   <li><b>ML-DSA-65 with Ed25519</b> - Post-quantum signature (RFC 10073, probabilistic, 3373-byte signatures)</li>
  * </ul>
  *
  * <p><b>Example usage:</b></p>
@@ -443,7 +444,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     private static byte[] signWith(Signature signature, byte[] data, PrivateKey privateKey)
             throws GeneralSecurityException {
         io.github.avec112.security.internal.Validate.strongKey(privateKey);
-        signature.initSign(privateKey);
+        signature.initSign(privateKey, RandomSource.get()); // without it, ML-DSA is deterministic
         signature.update(data);
         return signature.sign();
     }
