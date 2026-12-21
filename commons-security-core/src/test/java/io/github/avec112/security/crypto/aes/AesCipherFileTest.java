@@ -9,6 +9,7 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.random.RandomUtil;
+import io.github.avec112.security.internal.Concurrently;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -47,6 +48,17 @@ class AesCipherFileTest {
         original = Files.write(directory.resolve("original"), RandomUtil.randomBytes(200_000)); // several chunks
         encrypted = directory.resolve("encrypted");
         decrypted = directory.resolve("decrypted");
+    }
+
+    @Test
+    void onlyOneOfSeveralFilesWithTheSameTargetIsCreated() throws Exception {
+        assertThat(Concurrently.successes(() -> CIPHER.encryptFile(original, encrypted, key)))
+                .isEqualTo(1);
+        assertThat(Concurrently.successes(() -> CIPHER.decryptFile(encrypted, decrypted, key)))
+                .isEqualTo(1);
+
+        assertThat(decrypted).hasSameBinaryContentAs(original);
+        assertFiles(original, encrypted, decrypted);
     }
 
     @Test

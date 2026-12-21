@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.internal.Concurrently;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -56,6 +57,20 @@ class KeyFileSafetyTest {
             try (var files = Files.list(dir)) {
                 assertThat(files).as("no temporary file is left").hasSize(i);
             }
+        }
+    }
+
+    /** Such as several instances of an application that create the key if it is missing. */
+    @Test
+    void onlyOneOfSeveralSavesToANewFileSucceeds() throws Exception {
+        int i = 0;
+        for (Save save : allSaveMethods()) {
+            Path file = dir.resolve("key" + i++);
+
+            assertThat(Concurrently.successes(() -> save.to(file))).isEqualTo(1);
+        }
+        try (var files = Files.list(dir)) {
+            assertThat(files).as("no temporary file is left").hasSize(i);
         }
     }
 

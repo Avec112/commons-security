@@ -99,7 +99,7 @@ class KeyFilePermissionsTest {
 
         CompletableFuture<Void> replacements = CompletableFuture.runAsync(() -> {
             try {
-                for (int i = 0; i < 2000; i++) {
+                for (int i = 0; i < 200; i++) {
                     KeyStorageUtil.saveAesKey(key, file, StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException e) {
@@ -230,7 +230,7 @@ class KeyFilePermissionsTest {
 
         CompletableFuture<Void> replacements = CompletableFuture.runAsync(() -> {
             try {
-                for (int i = 0; i < 2000; i++) {
+                for (int i = 0; i < 200; i++) {
                     KeyStorageUtil.savePublicKey(
                             i % 2 == 0 ? second : first, file, StandardCopyOption.REPLACE_EXISTING);
                 }

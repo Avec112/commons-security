@@ -5,8 +5,10 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.file.AccessDeniedException;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
@@ -24,6 +26,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * A new file in the same directory as the target, which is moved to the target when it is complete. It is deleted when it is
  * closed, unless it has been moved.
+ *
+ * <p>The content is written to the disk before the file is moved, and with POSIX the directory as well afterwards, so that
+ * the file is also complete after a power failure.</p>
  */
 public final class TemporaryFile implements Closeable {
 
@@ -32,7 +37,9 @@ public final class TemporaryFile implements Closeable {
 
     private final Path path;
     private final Path target;
+    private final FileChannel channel;
     private final OutputStream out;
+    private boolean moved;
 
     private TemporaryFile(Path target, String prefix, FileAttribute<?>... attributes) throws IOException {
         this.target = target.toAbsolutePath();
@@ -41,7 +48,8 @@ public final class TemporaryFile implements Closeable {
         // another
         // user with access to the directory could have replaced it with one that they can read
         Set<OpenOption> options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-        this.out = Channels.newOutputStream(Files.newByteChannel(path, options, attributes));
+        this.channel = FileChannel.open(path, options, attributes);
+        this.out = Channels.newOutputStream(channel);
     }
 
     /**
@@ -103,30 +111,48 @@ public final class TemporaryFile implements Closeable {
     }
 
     /**
-     * Moves the file to the target, and replaces any existing file. There is always a complete file at the target, also if
-     * the process stops, when the file system supports it.
+     * Moves the file to the target, and replaces any existing file in one step, so that the old or the new file is always
+     * there.
      *
+     * @throws java.nio.file.AtomicMoveNotSupportedException if the file system cannot replace the file in one step. The
+     *     existing file is then kept
      * @throws IOException if the file cannot be moved
      */
     public void replaceTarget() throws IOException {
-        move(() -> {
-            try {
-                Files.move(path, target, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(path, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        });
+        // Without ATOMIC_MOVE, the JDK can delete the existing file first, and then fail to move the new one
+        move(() -> Files.move(path, target, StandardCopyOption.ATOMIC_MOVE));
     }
 
     /**
-     * Moves the file to the target, which cannot exist. With POSIX, a file that another program creates at the same moment
-     * can still be replaced, since the check and the move are two operations.
+     * Moves the file to the target, which cannot exist. A file that another program creates at the same moment is kept,
+     * except with POSIX on file systems without hard links.
      *
-     * @throws java.nio.file.FileAlreadyExistsException if the target exists
+     * @throws FileAlreadyExistsException if the target exists
      * @throws IOException if the file cannot be moved
      */
     public void moveToNewTarget() throws IOException {
-        move(() -> Files.move(path, target));
+        move(() -> {
+            if (supportsPosix(target) && createdAsLink()) {
+                return;
+            }
+            // On Windows, this cannot replace a file. With POSIX, the JDK checks that the target does not exist before
+            // it
+            // renames the file, and a file that is created in between is replaced
+            Files.move(path, target);
+        });
+    }
+
+    /** A hard link is only created if the target does not exist, in one step. */
+    private boolean createdAsLink() throws IOException {
+        try {
+            Files.createLink(target, path);
+        } catch (FileAlreadyExistsException e) {
+            throw e;
+        } catch (UnsupportedOperationException | FileSystemException e) {
+            return false; // such as FAT, or a file system that does not allow hard links
+        }
+        Files.delete(path);
+        return true;
     }
 
     /**
@@ -134,12 +160,14 @@ public final class TemporaryFile implements Closeable {
      * permissions, the access is denied for other reasons, and it does not help to wait.
      */
     private void move(Move move) throws IOException {
+        channel.force(true);
         out.close(); // Windows does not move an open file
         long start = System.nanoTime();
         while (true) {
             try {
                 move.run();
-                return;
+                moved = true;
+                break;
             } catch (AccessDeniedException e) {
                 if (supportsPosix(target) || System.nanoTime() - start > MAX_WAIT_NANOS) {
                     throw e;
@@ -152,15 +180,33 @@ public final class TemporaryFile implements Closeable {
                 }
             }
         }
+        syncDirectory();
     }
 
-    /** Deletes the file, unless it has been moved. */
+    /**
+     * Writes the new name to the disk. Windows cannot open a directory for this, and some file systems do not support it.
+     * The file is already in place, so an exception would wrongly say that it was not saved.
+     */
+    private void syncDirectory() {
+        if (!supportsPosix(target)) {
+            return;
+        }
+        try (FileChannel directory = FileChannel.open(target.getParent(), StandardOpenOption.READ)) {
+            directory.force(true);
+        } catch (IOException | UnsupportedOperationException e) {
+            // The file is saved, but can be missing after a power failure
+        }
+    }
+
+    /** Deletes the file, unless it has been moved. Another file can have the same name after it was moved. */
     @Override
     public void close() throws IOException {
         try {
             out.close();
         } finally {
-            Files.deleteIfExists(path);
+            if (!moved) {
+                Files.deleteIfExists(path);
+            }
         }
     }
 

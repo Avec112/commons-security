@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,6 +56,81 @@ class TemporaryFileTest {
         }
 
         assertThat(target).hasContent("other");
+        assertFiles(target);
+    }
+
+    @Test
+    void onlyOneOfSeveralNewFilesIsMoved() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            Path target = directory.resolve("target" + round);
+
+            int moved = Concurrently.successes(() -> {
+                try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+                    file.out().write(CONTENT);
+                    file.moveToNewTarget();
+                }
+            });
+
+            assertThat(moved).as("round %d", round).isEqualTo(1);
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            assertThat(files).as("no temporary file is left").hasSize(20);
+        }
+    }
+
+    /** The zip file system has POSIX permissions, but no hard links, as FAT on Linux. */
+    @Test
+    void aFileSystemWithoutHardLinksIsSupported() throws Exception {
+        Path zip = directory.resolve("files.zip");
+        try (FileSystem zipFs =
+                FileSystems.newFileSystem(zip, Map.of("create", "true", "enablePosixFileAttributes", "true"))) {
+            Path target = zipFs.getPath("/target");
+
+            try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+                file.out().write(CONTENT);
+                file.moveToNewTarget();
+            }
+            try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+                file.out().write(new byte[] {4});
+                assertThatThrownBy(file::moveToNewTarget).isInstanceOf(FileAlreadyExistsException.class);
+            }
+
+            assertThat(Files.readAllBytes(target)).isEqualTo(CONTENT);
+            try (Stream<Path> files = Files.list(zipFs.getPath("/"))) {
+                assertThat(files).containsExactly(target);
+            }
+        }
+    }
+
+    /** Another program can have created a file with the same name, after the file was moved. */
+    @Test
+    void aFileWithTheSameNameIsKeptAfterTheMove() throws Exception {
+        Path target = directory.resolve("target");
+        Path temporary;
+
+        try (TemporaryFile file = TemporaryFile.forOwner(target, ".test")) {
+            try (Stream<Path> files = Files.list(directory)) {
+                temporary = files.findFirst().orElseThrow();
+            }
+            file.out().write(CONTENT);
+            file.moveToNewTarget();
+            Files.writeString(temporary, "other");
+        }
+
+        assertThat(temporary).hasContent("other");
+        assertFiles(target, temporary);
+    }
+
+    @Test
+    void anExistingTargetIsReplaced() throws Exception {
+        Path target = Files.writeString(directory.resolve("target"), "old");
+
+        try (TemporaryFile file = TemporaryFile.withDefaultPermissions(target, ".test")) {
+            file.out().write(CONTENT);
+            file.replaceTarget();
+        }
+
+        assertThat(target).hasBinaryContent(CONTENT);
         assertFiles(target);
     }
 

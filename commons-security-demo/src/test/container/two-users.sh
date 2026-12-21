@@ -75,6 +75,16 @@ for type in public secret; do
         "$(ls -A /private | xargs) $(readlink /shared/key)"
 done
 
+for type in public secret; do
+    new_directories
+    check "$type key, new file in the shared directory" "saved" "$(as $OWNER bash -c "save $type /shared/key new")"
+    check "    only the key is left" "key $OWNER" "$(ls -A /shared | xargs) $(stat -c '%u' /shared/key)"
+    new_directories
+    as $OTHER bash -c "echo other > /shared/key"
+    check "$type key, a file from another user is not replaced" "*FileAlreadyExistsException*" \
+        "$(as $OWNER bash -c "save $type /shared/key new")"
+    check "    the file is kept" "other key" "$(cat /shared/key) $(ls -A /shared | xargs)"
+done
 new_public_key() {
     new_directories
     chown $OWNER:$GROUP /private/file

@@ -52,13 +52,19 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * POSIX permissions, such as on Windows, the permissions are inherited from the directory.
  *
  * An existing file is never replaced, unless {@link StandardCopyOption#REPLACE_EXISTING} is given. Without it, saving
- * throws {@link FileAlreadyExistsException}, since a lost key cannot be recreated. With POSIX, a file that another program
- * creates at the same moment can still be replaced, since the check and the move are two operations.
+ * throws {@link FileAlreadyExistsException}, since a lost key cannot be recreated. If several threads or programs save to
+ * the same new file at the same time, one of them succeeds. With POSIX on a file system without hard links, such as FAT,
+ * the last one can replace the others.
  *
  * All files, also those with public keys, are written to a temporary file in the same directory, so the user must be able
- * to create files there. An existing file is then replaced atomically, so that the old or the new key is always in place.
- * If the file system does not support that, the key can be missing if the process stops while the file is replaced. If the
- * path is a symbolic link, the file that it points to is created or replaced.
+ * to create files there. The content is written to the disk before the file is moved into place. An existing file is
+ * replaced in one step, so that the old or the new key is always there. If the file system cannot do that, saving fails,
+ * and the old key is kept. If the path is a symbolic link, the file that it points to is created or replaced.
+ *
+ * A replaced file is a new file. A hard link to the old file still has the old key. A file with a private key or an AES or
+ * HMAC key gets the permissions of a new file, so a read-only file becomes writable, and the group loses access. Other
+ * access rules, such as ACLs, are not copied. Anyone who can change the directory can replace the files in it, so it must
+ * be trusted.
  *
  * Windows does not replace a file that is read-only, or that another program has open. If it is open, saving waits for up
  * to a second. It then fails, and the old key is kept.
