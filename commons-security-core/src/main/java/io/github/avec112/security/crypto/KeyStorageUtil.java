@@ -222,6 +222,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     private static PrivateKey toPrivateKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
+        AlgorithmIdentifier found;
+        try {
+            found = PrivateKeyInfo.getInstance(keyBytes).getPrivateKeyAlgorithm();
+        } catch (RuntimeException e) {
+            found = null; // the KeyFactory rejects it
+        }
+        requireAlgorithm(found, algorithm);
         KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
         return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
     }
@@ -750,6 +757,13 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
     }
 
     private static PublicKey toPublicKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
+        AlgorithmIdentifier found;
+        try {
+            found = SubjectPublicKeyInfo.getInstance(keyBytes).getAlgorithm();
+        } catch (RuntimeException e) {
+            found = null; // the KeyFactory rejects it
+        }
+        requireAlgorithm(found, algorithm);
         KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
         return keyFactory.generatePublic(new X509EncodedKeySpec(keyBytes));
     }
@@ -772,6 +786,26 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             throw new InvalidKeySpecException("Not an X.509 public key", e);
         }
         return toPublicKey(keyBytes, algorithmOf(algorithm));
+    }
+
+    /**
+     * Says which algorithm a key of another supported algorithm is for. The message of the provider only has the object
+     * identifier. Content that cannot be read, and unsupported algorithms, are left to the provider.
+     */
+    private static void requireAlgorithm(AlgorithmIdentifier found, KeyAlgorithm expected)
+            throws InvalidKeySpecException {
+        if (found == null) {
+            return;
+        }
+        KeyAlgorithm actual;
+        try {
+            actual = algorithmOf(found);
+        } catch (InvalidKeySpecException e) {
+            return;
+        }
+        if (actual != expected) {
+            throw new InvalidKeySpecException("The key is " + actual + ", but " + expected + " was expected");
+        }
     }
 
     private static KeyAlgorithm algorithmOf(AlgorithmIdentifier identifier) throws InvalidKeySpecException {
