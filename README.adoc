@@ -107,24 +107,34 @@ The library is written in Java only, and is tested with Java 17 on Linux, Window
 
 On Windows, store secret keys in a directory that only the user of the application has access to. See <<key-storage-and-management>>.
 
+=== Upgrading from 0.10.x
+
+`0.11.0` settles the API before `1.0.0`, so code that uses `0.10.x` may need changes. Encrypted data, signatures, Shamir shares and key files from `0.10.x` can still be read and verified. These changes most often need new code:
+
+* Saving a key no longer replaces an existing file, but throws `FileAlreadyExistsException`. Add `StandardCopyOption.REPLACE_EXISTING` as the last argument to replace it.
+* The methods that load keys throw `InvalidKeySpecException` for a file with the wrong content. The methods for encrypted keys throw `BadCipherTextException` instead. `IOException` only means that the file cannot be read.
+* `BlankCipherTextException`, `MissingCipherTextException`, `MissingKeyException`, `MissingPlainTextException`, `MissingPrivateKeyException` and `MissingPublicKeyException` are removed. Missing arguments give `NullPointerException`, and blank cipher text gives `BadCipherTextException`. Key generation and digests no longer throw checked exceptions, so remove the `catch` blocks.
+* Text is converted strictly to and from UTF-8. Decrypting or combining bytes that are not text gives `BadCipherTextException`, or `IllegalArgumentException` for Shamir shares, instead of other characters. Use the methods for bytes for such data.
+* Base64 and PEM are read strictly. A PEM file must have exactly one block, with the label for the type of key.
+* `AesUtil`, `RsaUtil`, `Validate` and `BouncyCastleProviderInitializer` are moved to `io.github.avec112.security.internal`, which is not part of the API.
+* Methods are removed or have new names:
+** `CryptoUtil.getShamirShares()` and `getShamirSecret()`: use `splitSecret()` and `combineShares()`.
+** `CryptoUtil.signEd25519()`, `verifyEd25519()`, `signEcdsa()` and `verifyEcdsa()`: use `sign()` and `verify()`, which accept all supported key types. Use `SignatureUtil` to only accept one algorithm.
+** `RandomUtil.randomString()`: use `randomHex()`.
+** `Shamir.getShares()`, `getSecret()` and `getSecretAsBytes()`: use `splitSecret()`, `combineShares()` and `combineSharesToBytes()`.
+** `AesKeySize.getKeySize(int)` and `RsaKeySize.getKeySize(int)`: use `ofBits(int)`.
+** `KeyStorageUtil.exportPublicKeyAsBase64()` and `importPublicKeyFromBase64()`: use `publicKeyToBase64()` and `publicKeyFromBase64()`.
+** `KeyStorageUtil.toPemFormat()` and `fromPemFormat()`: use `publicKeyToPem()`, `privateKeyToPem()` and the methods that read PEM.
+** `getKeyMetadata(KeyPair)` and `isRsaKeySufficient()`: use `getKeyMetadata(Key)`.
+
+All changes are in the https://github.com/Avec112/commons-security/releases[release notes].
+
 [IMPORTANT]
 .Data from 0.9.0
 ====
 `0.10.0` introduces new data formats, and does not support encrypted data or Shamir shares from `0.9.0`. Decrypt the data and combine the shares with `0.9.0` before upgrading. ECDSA signatures made by `0.9.0` with secp384r1 or secp521r1 keys can not be verified.
 
 The formats for AES, RSA, hybrid, ECIES, post-quantum encryption and Shamir shares are versioned. Data created by `0.10.0` will remain readable in later versions.
-====
-
-[NOTE]
-.Removed methods
-====
-These methods were deprecated in `0.10.0`, and are removed in `0.11.0`:
-
-* `CryptoUtil.getShamirShares()` and `getShamirSecret()`: use `splitSecret()` and `combineShares()`.
-* `CryptoUtil.signEd25519()`, `verifyEd25519()`, `signEcdsa()` and `verifyEcdsa()`: use `sign()` and `verify()`, which accept all supported key types. Use `SignatureUtil` to only accept one algorithm.
-* `RandomUtil.randomString()`: use `randomHex()`.
-
-Data made with them can still be read and verified.
 ====
 
 === Versions and Compatibility
