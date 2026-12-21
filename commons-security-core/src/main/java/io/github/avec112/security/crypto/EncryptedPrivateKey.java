@@ -75,6 +75,7 @@ final class EncryptedPrivateKey extends BouncyCastleProviderInitializer {
         }
     }
 
+    /** Returns the PKCS#8 encoding, which the caller must clear. */
     static byte[] decrypt(byte[] encoded, Password password)
             throws BadCipherConfigurationException, BadCipherTextException {
         requirePassword(password);
@@ -86,12 +87,16 @@ final class EncryptedPrivateKey extends BouncyCastleProviderInitializer {
         }
         Cipher cipher = cipher(info.getEncryptionAlgorithm(), password);
 
+        byte[] decrypted = null;
         try {
-            byte[] decrypted = cipher.doFinal(info.getEncryptedData());
+            decrypted = cipher.doFinal(info.getEncryptedData());
             // CBC does not detect every wrong password, but the result is then not a private key
             PrivateKeyInfo.getInstance(decrypted);
             return decrypted;
         } catch (BadPaddingException | IllegalBlockSizeException | RuntimeException e) {
+            if (decrypted != null) {
+                Arrays.fill(decrypted, (byte) 0);
+            }
             throw new BadCipherTextException("Decryption failed due to corrupt data or wrong password", e);
         }
     }

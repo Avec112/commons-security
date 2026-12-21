@@ -91,6 +91,11 @@ public class Shamir {
      * detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people
      * you trust.
      * </p>
+     * <p>
+     * One share can be enough: anyone who has once seen as many shares from the same split as the threshold can later
+     * choose the result by replacing only their own share. Split the secret again after it has been reconstructed, if that
+     * matters.
+     * </p>
      *
      * @param shares the {@link Share} objects used to reconstruct the secret; at least as many as the threshold
      * @return the reconstructed {@link Secret}

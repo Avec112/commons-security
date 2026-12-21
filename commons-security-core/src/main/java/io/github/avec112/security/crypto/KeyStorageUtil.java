@@ -27,6 +27,7 @@ import java.security.spec.InvalidKeySpecException;
 import java.security.spec.NamedParameterSpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -222,16 +223,21 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         return toPrivateKey(EncryptedPrivateKey.decrypt(encryptedPrivateKeyBytes(pem), password), algorithm);
     }
 
+    /** Clears {@code keyBytes}. */
     private static PrivateKey toPrivateKey(byte[] keyBytes, KeyAlgorithm algorithm) throws GeneralSecurityException {
-        AlgorithmIdentifier found;
         try {
-            found = PrivateKeyInfo.getInstance(keyBytes).getPrivateKeyAlgorithm();
-        } catch (RuntimeException e) {
-            found = null; // the KeyFactory rejects it
+            AlgorithmIdentifier found;
+            try {
+                found = PrivateKeyInfo.getInstance(keyBytes).getPrivateKeyAlgorithm();
+            } catch (RuntimeException e) {
+                found = null; // the KeyFactory rejects it
+            }
+            requireAlgorithm(found, algorithm);
+            KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
+            return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
+        } finally {
+            Arrays.fill(keyBytes, (byte) 0);
         }
-        requireAlgorithm(found, algorithm);
-        KeyFactory keyFactory = KeyFactory.getInstance(algorithm.getAlgorithmName(), PROVIDER);
-        return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
     }
 
     /**
@@ -398,22 +404,32 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         if (!rightType) {
             throw new IllegalArgumentException("The key must be " + type + ", but was: " + secretKey.getAlgorithm());
         }
-        byte[] encoded = secretKey.getEncoded();
+        byte[] encoded = copyOfEncoded(secretKey);
         if (encoded == null) {
             throw new IllegalArgumentException("The key cannot be exported, such as one in an HSM");
         }
         return encoded;
     }
 
+    /** Clears {@code key}. */
     private static void saveSecretKey(byte[] key, Path filePath, CopyOption... options) throws IOException {
-        writeSecret(filePath, EncodingUtil.base64Encode(key), options);
+        writeSecret(filePath, encodeSecretKey(key), options);
     }
 
+    /** Clears {@code key}. */
     private static void saveSecretKeyEncrypted(byte[] key, Password password, Path filePath, CopyOption... options)
             throws IOException, BadCipherConfigurationException {
-        PlainText keyData = new PlainText(EncodingUtil.base64Encode(key));
+        PlainText keyData = new PlainText(encodeSecretKey(key));
         CipherText encrypted = CryptoUtil.aesEncrypt(keyData, password);
         writeSecret(filePath, encrypted.getValue(), options);
+    }
+
+    private static String encodeSecretKey(byte[] key) {
+        try {
+            return EncodingUtil.base64Encode(key);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
     }
 
     private static SecretKey loadSecretKey(Path filePath, String algorithm)
@@ -428,9 +444,18 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             throw new InvalidKeySpecException("The file does not contain a key");
         }
         try {
-            return new SecretKeySpec(EncodingUtil.base64Decode(encoded), algorithm);
+            return decodeSecretKey(encoded, algorithm);
         } catch (IllegalArgumentException e) {
             throw new InvalidKeySpecException("The file is damaged, or does not contain a secret key", e);
+        }
+    }
+
+    private static SecretKey decodeSecretKey(String base64, String algorithm) {
+        byte[] decoded = EncodingUtil.base64Decode(base64);
+        try {
+            return new SecretKeySpec(decoded, algorithm); // makes its own copy
+        } finally {
+            Arrays.fill(decoded, (byte) 0);
         }
     }
 
@@ -442,7 +467,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
         PlainText decrypted = CryptoUtil.aesDecrypt(new CipherText(cipherText), password);
         try {
-            return new SecretKeySpec(EncodingUtil.base64Decode(decrypted.getValue()), algorithm);
+            return decodeSecretKey(decrypted.getValue(), algorithm);
         } catch (IllegalArgumentException e) {
             throw new BadCipherTextException("The encrypted data is not a secret key", e);
         }
@@ -478,7 +503,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @return the PEM text, which must be kept secret
      */
     public static String privateKeyToPem(PrivateKey privateKey) {
-        return PemBlock.format(encode(privateKey), PRIVATE_KEY);
+        byte[] encoded = encode(privateKey);
+        try {
+            return PemBlock.format(encoded, PRIVATE_KEY);
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
+        }
     }
 
     /**
@@ -491,8 +521,12 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      */
     public static String privateKeyToPem(PrivateKey privateKey, Password password)
             throws BadCipherConfigurationException {
-        byte[] encrypted = EncryptedPrivateKey.encrypt(encode(privateKey), password);
-        return PemBlock.format(encrypted, ENCRYPTED_PRIVATE_KEY);
+        byte[] encoded = encode(privateKey);
+        try {
+            return PemBlock.format(EncryptedPrivateKey.encrypt(encoded, password), ENCRYPTED_PRIVATE_KEY);
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
+        }
     }
 
     /**
@@ -679,7 +713,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * computed from the private key, so it is left out.
      */
     private static byte[] encode(PrivateKey privateKey) {
-        byte[] encoded = privateKey.getEncoded();
+        byte[] encoded = copyOfEncoded(privateKey);
         if (encoded == null) {
             throw new IllegalArgumentException("The private key cannot be exported, such as one in an HSM");
         }
@@ -692,14 +726,38 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             return new PrivateKeyInfo(algorithm, info.parsePrivateKey(), info.getAttributes()).getEncoded();
         } catch (IOException e) {
             throw new IllegalArgumentException("The private key cannot be encoded", e);
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
         }
+    }
+
+    /**
+     * Returns a copy that can be cleared, or null if the key cannot be exported. The arrays from {@link Key#getEncoded()}
+     * are cleared here, unless it returns the array inside the key. The JDK and BouncyCastle return copies, but the
+     * interface does not require it, and a cleared key would be used as a key of zeros.
+     */
+    private static byte[] copyOfEncoded(Key key) {
+        byte[] encoded = key.getEncoded();
+        if (encoded == null) {
+            return null;
+        }
+        byte[] copy = encoded.clone();
+        byte[] other = key.getEncoded();
+        if (other != null && other != encoded) {
+            Arrays.fill(encoded, (byte) 0);
+            Arrays.fill(other, (byte) 0);
+        }
+        return copy;
     }
 
     private static void writeSecret(Path filePath, String content, CopyOption... options) throws IOException {
         boolean replace = replaceExisting(options);
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
         try (TemporaryFile file = TemporaryFile.forOwner(targetOf(filePath), TEMPORARY_PREFIX)) {
-            file.out().write(content.getBytes(StandardCharsets.UTF_8));
+            file.out().write(bytes);
             moveToTarget(file, replace);
+        } finally {
+            Arrays.fill(bytes, (byte) 0);
         }
     }
 
@@ -769,14 +827,19 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         return keyFactory.generatePublic(new X509EncodedKeySpec(keyBytes));
     }
 
+    /** Clears {@code keyBytes}. */
     private static PrivateKey toPrivateKey(byte[] keyBytes) throws GeneralSecurityException {
-        AlgorithmIdentifier algorithm;
         try {
-            algorithm = PrivateKeyInfo.getInstance(keyBytes).getPrivateKeyAlgorithm();
-        } catch (RuntimeException e) {
-            throw new InvalidKeySpecException("Not an unencrypted PKCS#8 private key", e);
+            AlgorithmIdentifier algorithm;
+            try {
+                algorithm = PrivateKeyInfo.getInstance(keyBytes).getPrivateKeyAlgorithm();
+            } catch (RuntimeException e) {
+                throw new InvalidKeySpecException("Not an unencrypted PKCS#8 private key", e);
+            }
+            return toPrivateKey(keyBytes, algorithmOf(algorithm));
+        } finally {
+            Arrays.fill(keyBytes, (byte) 0);
         }
-        return toPrivateKey(keyBytes, algorithmOf(algorithm));
     }
 
     private static PublicKey toPublicKey(byte[] keyBytes) throws GeneralSecurityException {

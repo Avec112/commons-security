@@ -1333,10 +1333,10 @@ Keys in hardware::
 ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key.
 
 Secrets in memory::
-Temporary copies made by the library are cleared where possible, but Java can have other copies. `Password`, `PlainText` and `Secret` hold text that cannot be erased. Someone who can read the memory of the application can find the secrets.
+The library clears the copies it makes of passwords, derived keys, and keys that are saved or loaded, but Java can have other copies. `Password`, `PlainText` and `Secret` hold text that cannot be erased. Someone who can read the memory of the application can find the secrets.
 
 Shamir's Secret Sharing::
-Damaged and mixed shares are detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people you trust.
+Damaged and mixed shares are detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people you trust. One share can be enough: anyone who has once seen as many shares from the same split as the threshold can later choose the result by replacing only their own share. Split the secret again after it has been reconstructed, if that matters.
 
 == Error Handling
 
