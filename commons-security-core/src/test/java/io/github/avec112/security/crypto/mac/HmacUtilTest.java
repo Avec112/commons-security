@@ -8,12 +8,15 @@ import io.github.avec112.security.crypto.KeyGeneratorUtil;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.InvalidKeyException;
+import java.security.SignatureException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -47,6 +50,28 @@ class HmacUtilTest {
                 .isFalse();
         assertThat(CryptoUtil.verifyHmac(Arrays.copyOf(hmac, 31), DATA, key)).isFalse();
         assertThat(CryptoUtil.verifyHmac(new byte[0], DATA, key)).isFalse();
+    }
+
+    @Test
+    void requireValidThrowsUnlessTheHmacIsValid() throws Exception {
+        SecretKey key = KeyGeneratorUtil.generateHmacKey();
+        SecretKey otherKey = KeyGeneratorUtil.generateHmacKey();
+        byte[] bytes = DATA.getBytes(StandardCharsets.UTF_8);
+        byte[] hmac = CryptoUtil.hmac(DATA, key);
+
+        CryptoUtil.requireValidHmac(hmac, DATA, key);
+        CryptoUtil.requireValidHmac(hmac, bytes, key);
+
+        assertNotValid(() -> CryptoUtil.requireValidHmac(hmac, "other", key));
+        assertNotValid(() -> CryptoUtil.requireValidHmac(hmac, new byte[0], key));
+        assertNotValid(() -> CryptoUtil.requireValidHmac(hmac, DATA, otherKey));
+        assertNotValid(() -> CryptoUtil.requireValidHmac(hmac, bytes, otherKey));
+        assertNotValid(() -> CryptoUtil.requireValidHmac(Arrays.copyOf(hmac, 31), DATA, key));
+        assertNotValid(() -> CryptoUtil.requireValidHmac(new byte[0], bytes, key));
+    }
+
+    private static void assertNotValid(ThrowingCallable check) {
+        assertThatThrownBy(check).isExactlyInstanceOf(SignatureException.class).hasMessage("The HMAC is not valid");
     }
 
     @Test

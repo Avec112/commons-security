@@ -25,7 +25,8 @@ class HmacCommandsTest {
         assertThat(valid.exitCode()).isZero();
         assertThat(valid.out()).isEqualTo("The HMAC is valid");
         assertThat(altered.exitCode()).isEqualTo(1);
-        assertThat(altered.out()).isEqualTo("The HMAC is NOT valid");
+        assertThat(altered.out()).isEmpty();
+        assertThat(altered.err()).isEqualTo("The HMAC is not valid");
     }
 
     @Test

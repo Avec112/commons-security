@@ -1,7 +1,7 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.KeyStorageUtil;
-import io.github.avec112.security.crypto.sign.SignatureUtil;
 import java.nio.file.Path;
 import java.security.PublicKey;
 import java.util.concurrent.Callable;
@@ -41,9 +41,9 @@ public class VerifyCommand implements Callable<Integer> {
     public Integer call() throws Exception {
         PublicKey key = KeyStorageUtil.loadPublicKey(publicKey);
         byte[] signatureBytes = Base64Option.decode(spec, "--signature", signature);
-        // Alternative CryptoUtil.verify(signatureBytes, text, key)
-        boolean valid = SignatureUtil.verify(signatureBytes, text, key);
-        spec.commandLine().getOut().println(valid ? "The signature is valid" : "The signature is NOT valid");
-        return valid ? 0 : 1;
+        // Throws SignatureException if it is not valid, which gives exit code 1. CryptoUtil.verify() gives a boolean
+        CryptoUtil.requireValidSignature(signatureBytes, text, key);
+        spec.commandLine().getOut().println("The signature is valid");
+        return 0;
     }
 }

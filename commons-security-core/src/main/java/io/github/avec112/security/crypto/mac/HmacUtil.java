@@ -5,6 +5,7 @@ import io.github.avec112.security.internal.Utf8;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
+import java.security.SignatureException;
 import java.util.Objects;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -16,7 +17,7 @@ import javax.crypto.SecretKey;
  * <pre>{@code
  * SecretKey key = KeyGeneratorUtil.generateHmacKey();
  * byte[] hmac = HmacUtil.hmac("data", key);
- * boolean valid = HmacUtil.verify(hmac, "data", key);
+ * HmacUtil.requireValid(hmac, "data", key); // throws SignatureException if the data or the HMAC has been altered
  * }</pre>
  */
 public final class HmacUtil extends BouncyCastleProviderInitializer {
@@ -98,5 +99,36 @@ public final class HmacUtil extends BouncyCastleProviderInitializer {
     public static boolean verify(byte[] hmac, byte[] data, SecretKey key) throws GeneralSecurityException {
         Objects.requireNonNull(hmac, "hmac cannot be null");
         return MessageDigest.isEqual(compute(data, key), hmac);
+    }
+
+    /**
+     * Requires that the HMAC of the text is valid. Does the same as {@link #verify(byte[], String, SecretKey)}, but the
+     * result cannot be ignored by mistake.
+     *
+     * @param hmac the HMAC to verify
+     * @param data the text, can be empty
+     * @param key  the secret key
+     * @throws SignatureException if the HMAC is not valid
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static void requireValid(byte[] hmac, String data, SecretKey key) throws GeneralSecurityException {
+        Objects.requireNonNull(data, "data cannot be null");
+        requireValid(hmac, Utf8.encode(data), key);
+    }
+
+    /**
+     * Requires that the HMAC of the data is valid. Does the same as {@link #verify(byte[], byte[], SecretKey)}, but the
+     * result cannot be ignored by mistake.
+     *
+     * @param hmac the HMAC to verify
+     * @param data the data, can be empty
+     * @param key  the secret key. AES keys are also accepted, since 0.10.0 could make HMACs with them
+     * @throws SignatureException if the HMAC is not valid
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static void requireValid(byte[] hmac, byte[] data, SecretKey key) throws GeneralSecurityException {
+        if (!verify(hmac, data, key)) {
+            throw new SignatureException("The HMAC is not valid");
+        }
     }
 }

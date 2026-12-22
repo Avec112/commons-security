@@ -39,7 +39,8 @@ class SignatureCommandsTest {
         assertThat(valid.exitCode()).isZero();
         assertThat(valid.out()).isEqualTo("The signature is valid");
         assertThat(altered.exitCode()).isEqualTo(1);
-        assertThat(altered.out()).isEqualTo("The signature is NOT valid");
+        assertThat(altered.out()).isEmpty();
+        assertThat(altered.err()).isEqualTo("The signature is not valid");
     }
 
     @Test

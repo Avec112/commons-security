@@ -1,7 +1,7 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.KeyStorageUtil;
-import io.github.avec112.security.crypto.mac.HmacUtil;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import javax.crypto.SecretKey;
@@ -40,9 +40,10 @@ public class HmacVerifyCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         SecretKey key = KeyStorageUtil.loadHmacKey(keyFile);
-        // Alternative CryptoUtil.verifyHmac(hmac, text, key)
-        boolean valid = HmacUtil.verify(Base64Option.decode(spec, "--hmac", hmac), text, key);
-        spec.commandLine().getOut().println(valid ? "The HMAC is valid" : "The HMAC is NOT valid");
-        return valid ? 0 : 1;
+        // Throws SignatureException if it is not valid, which gives exit code 1. CryptoUtil.verifyHmac() gives a
+        // boolean
+        CryptoUtil.requireValidHmac(Base64Option.decode(spec, "--hmac", hmac), text, key);
+        spec.commandLine().getOut().println("The HMAC is valid");
+        return 0;
     }
 }

@@ -24,6 +24,9 @@ import java.util.Objects;
  * <p>A key that is too weak also gives {@link InvalidKeyException} when signing, but not when verifying, so that existing
  * signatures can be verified. Check the strength of keys from others before trusting them.</p>
  *
+ * <p>The {@code requireValid} methods throw {@link SignatureException} for a signature that is not valid. The
+ * {@code verify} methods return false instead, so remember to check the result.</p>
+ *
  * <p>Supports multiple signature algorithms:</p>
  * <ul>
  *   <li><b>RSASSA-PSS</b> - Modern RSA signature scheme with probabilistic padding</li>
@@ -37,7 +40,7 @@ import java.util.Objects;
  * // The key decides the algorithm
  * KeyPair keys = KeyGeneratorUtil.generateEd25519KeyPair(); // recommended for new applications
  * byte[] signature = SignatureUtil.sign("data", keys.getPrivate());
- * boolean valid = SignatureUtil.verify(signature, "data", keys.getPublic());
+ * SignatureUtil.requireValid(signature, "data", keys.getPublic()); // throws SignatureException if it is not valid
  *
  * // Or only accept keys for one algorithm
  * byte[] rsaSignature = SignatureUtil.signRsa("data", rsaKeys.getPrivate());
@@ -140,6 +143,37 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         };
     }
 
+    /**
+     * Requires that a signature is valid for the given text, with the algorithm of the key. Does the same as
+     * {@link #verify(byte[], String, PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key cannot be used for signatures
+     * @throws IllegalArgumentException if the text is not valid Unicode
+     */
+    public static void requireValid(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verify(signatureBytes, data, publicKey));
+    }
+
+    /**
+     * Requires that a signature is valid for the given byte array, with the algorithm of the key. Does the same as
+     * {@link #verify(byte[], byte[], PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key cannot be used for signatures
+     */
+    public static void requireValid(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verify(signatureBytes, data, publicKey));
+    }
+
     // ========== RSA Signatures (RSASSA-PSS) ==========
 
     /**
@@ -206,6 +240,37 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
         return verifyWith(rsaPssSignature(), signatureBytes, data, publicKey);
+    }
+
+    /**
+     * Requires that a signature is valid for the given text, using RSASSA-PSS (SHA-256 + MGF1). Does the same as
+     * {@link #verifyRsa(byte[], String, PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the RSA public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     * @throws IllegalArgumentException if the text is not valid Unicode
+     */
+    public static void requireValidRsa(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyRsa(signatureBytes, data, publicKey));
+    }
+
+    /**
+     * Requires that a signature is valid for the given byte array, using RSASSA-PSS (SHA-256 + MGF1). Does the same as
+     * {@link #verifyRsa(byte[], byte[], PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the RSA public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     */
+    public static void requireValidRsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyRsa(signatureBytes, data, publicKey));
     }
 
     // ========== Ed25519 Signatures (ECC-based) ==========
@@ -279,6 +344,37 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         return verifyWith(Signature.getInstance(ED25519_ALGORITHM), signatureBytes, data, publicKey);
     }
 
+    /**
+     * Requires that a signature is valid for the given text, using Ed25519. Does the same as
+     * {@link #verifyEd25519(byte[], String, PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the Ed25519 public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     * @throws IllegalArgumentException if the text is not valid Unicode
+     */
+    public static void requireValidEd25519(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyEd25519(signatureBytes, data, publicKey));
+    }
+
+    /**
+     * Requires that a signature is valid for the given byte array, using Ed25519. Does the same as
+     * {@link #verifyEd25519(byte[], byte[], PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the Ed25519 public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     */
+    public static void requireValidEd25519(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyEd25519(signatureBytes, data, publicKey));
+    }
+
     // ========== ECDSA Signatures (ECC-based) ==========
 
     /**
@@ -350,6 +446,37 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         return verifyWith(Signature.getInstance(determineEcdsaAlgorithm(publicKey)), signatureBytes, data, publicKey);
     }
 
+    /**
+     * Requires that a signature is valid for the given text, using ECDSA. Does the same as
+     * {@link #verifyEcdsa(byte[], String, PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the EC public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     * @throws IllegalArgumentException if the text is not valid Unicode
+     */
+    public static void requireValidEcdsa(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyEcdsa(signatureBytes, data, publicKey));
+    }
+
+    /**
+     * Requires that a signature is valid for the given byte array, using ECDSA. Does the same as
+     * {@link #verifyEcdsa(byte[], byte[], PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the EC public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     */
+    public static void requireValidEcdsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyEcdsa(signatureBytes, data, publicKey));
+    }
+
     // ========== Post-Quantum Signatures (ML-DSA-65 with Ed25519) ==========
 
     /**
@@ -418,7 +545,44 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         return verifyWith(Signature.getInstance(POST_QUANTUM_ALGORITHM), signatureBytes, data, publicKey);
     }
 
+    /**
+     * Requires that a signature is valid for the given text, using ML-DSA-65 with Ed25519. Does the same as
+     * {@link #verifyPostQuantum(byte[], String, PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original string
+     * @param publicKey      the post-quantum public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     * @throws IllegalArgumentException if the text is not valid Unicode
+     */
+    public static void requireValidPostQuantum(byte[] signatureBytes, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyPostQuantum(signatureBytes, data, publicKey));
+    }
+
+    /**
+     * Requires that a signature is valid for the given byte array, using ML-DSA-65 with Ed25519. Does the same as
+     * {@link #verifyPostQuantum(byte[], byte[], PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * @param signatureBytes the signature to verify
+     * @param data           the original data
+     * @param publicKey      the post-quantum public key
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if verification fails, for example because the key has another type
+     */
+    public static void requireValidPostQuantum(byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        throwUnless(verifyPostQuantum(signatureBytes, data, publicKey));
+    }
+
     // ========== Helper Methods ==========
+
+    private static void throwUnless(boolean valid) throws SignatureException {
+        if (!valid) {
+            throw new SignatureException("The signature is not valid");
+        }
+    }
 
     private static KeyAlgorithm algorithmOf(Key key) throws InvalidKeyException {
         String algorithm = key.getAlgorithm();

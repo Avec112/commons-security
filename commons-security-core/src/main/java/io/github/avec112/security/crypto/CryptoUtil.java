@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.SignatureException;
 import javax.crypto.SecretKey;
 
 /**
@@ -670,6 +671,34 @@ public class CryptoUtil {
     }
 
     /**
+     * Requires that an HMAC-SHA256 of the given data is valid. Prefer this to
+     * {@link #verifyHmac(byte[], String, SecretKey)}, since the result cannot be ignored by mistake.
+     *
+     * @param hmac the HMAC to verify
+     * @param data the original data, can be empty
+     * @param key the secret key
+     * @throws SignatureException if the HMAC is not valid
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static void requireValidHmac(byte[] hmac, String data, SecretKey key) throws GeneralSecurityException {
+        HmacUtil.requireValid(hmac, data, key);
+    }
+
+    /**
+     * Requires that an HMAC-SHA256 of the given bytes is valid. Prefer this to
+     * {@link #verifyHmac(byte[], byte[], SecretKey)}, since the result cannot be ignored by mistake.
+     *
+     * @param hmac the HMAC to verify
+     * @param data the original data, can be empty
+     * @param key the secret key
+     * @throws SignatureException if the HMAC is not valid
+     * @throws GeneralSecurityException if the key cannot be used
+     */
+    public static void requireValidHmac(byte[] hmac, byte[] data, SecretKey key) throws GeneralSecurityException {
+        HmacUtil.requireValid(hmac, data, key);
+    }
+
+    /**
      * Verifies an HMAC-SHA256 of the given data.
      *
      * @param hmac the HMAC to verify
@@ -723,6 +752,38 @@ public class CryptoUtil {
      */
     public static byte[] sign(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
         return SignatureUtil.sign(data, privateKey);
+    }
+
+    /**
+     * Requires that a signature for the given data is valid, with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
+     * post-quantum. Prefer this to {@link #verify(byte[], String, PublicKey)}, since the result cannot be ignored by
+     * mistake.
+     *
+     * @param signature the signature to verify
+     * @param data      the original data, can be empty
+     * @param publicKey the public key to use for verification
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if an error occurs during verification, for example because of the key type
+     */
+    public static void requireValidSignature(byte[] signature, String data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        SignatureUtil.requireValid(signature, data, publicKey);
+    }
+
+    /**
+     * Requires that a signature for the given bytes is valid, with the algorithm of the key: RSASSA-PSS, ECDSA, Ed25519 or
+     * post-quantum. Prefer this to {@link #verify(byte[], byte[], PublicKey)}, since the result cannot be ignored by
+     * mistake.
+     *
+     * @param signature the signature to verify
+     * @param data      the original data, can be empty
+     * @param publicKey the public key to use for verification
+     * @throws SignatureException if the signature is not valid
+     * @throws GeneralSecurityException if an error occurs during verification, for example because of the key type
+     */
+    public static void requireValidSignature(byte[] signature, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        SignatureUtil.requireValid(signature, data, publicKey);
     }
 
     /**

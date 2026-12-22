@@ -234,10 +234,10 @@ The other examples leave out the class, the imports and `throws`. <<packages>> s
 |`encodePassword()`
 
 |Let others verify that the data comes from me
-|`sign()` and `verify()`
+|`sign()` and `requireValidSignature()`
 
 |Detect altered data within my own application
-|`hmac()` and `verifyHmac()`
+|`hmac()` and `requireValidHmac()`
 
 |Compare or identify content
 |`digest()`
@@ -500,9 +500,9 @@ byte[] fileDigest;
 try (InputStream in = Files.newInputStream(Path.of("contract.pdf.enc"))) {
     fileDigest = CryptoUtil.digest(in);
 }
-if (!CryptoUtil.verify(signature, signedText(documentId, "alice", encryptedKey, fileDigest), ownerSigningPublicKey)) {
-    throw new SignatureException("The file or the key is not from the owner");
-}
+// Throws SignatureException if the file or the key is not from the owner
+CryptoUtil.requireValidSignature(signature, signedText(documentId, "alice", encryptedKey, fileDigest),
+        ownerSigningPublicKey);
 
 byte[] keyBytes = EciesCipher.withDefaults()
         .withAssociatedData(keyContext(documentId, "alice"))
@@ -870,22 +870,30 @@ An __HMAC__footnote:[https://en.wikipedia.org/wiki/HMAC] shows that data has not
 SecretKey key = KeyGeneratorUtil.generateHmacKey(); // 256-bit
 
 byte[] hmac = CryptoUtil.hmac("My data", key);
-boolean valid = CryptoUtil.verifyHmac(hmac, "My data", key);
+CryptoUtil.requireValidHmac(hmac, "My data", key); // throws SignatureException if the data or the HMAC has been altered
 
 // As text, for example next to the data
 String stored = EncodingUtil.base64Encode(hmac);
-boolean validFromText = CryptoUtil.verifyHmac(EncodingUtil.base64Decode(stored), "My data", key);
+CryptoUtil.requireValidHmac(EncodingUtil.base64Decode(stored), "My data", key);
 ----
 
-The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. `hmac()` and `verifyHmac()` also accept `byte[]`. Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `verifyHmac()` accepts them, since HMACs made with them by `0.10.x` must still be verified. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
+[source,java]
+.Get the answer as a `boolean` instead
+----
+if (!CryptoUtil.verifyHmac(hmac, "My data", key)) {
+    // The data or the HMAC has been altered. Without the if, the result is ignored, and anything is accepted
+}
+----
 
-IMPORTANT: Use `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
+The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. All the methods also accept `byte[]`. Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `requireValidHmac()` and `verifyHmac()` accept them, since HMACs made with them by `0.10.x` must still be verified. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
+
+IMPORTANT: Use `requireValidHmac()` or `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
 
 == Signature and verification
 
 A __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] is a mathematical scheme for verifying the authenticity of digital messages or documents. It shows who made the message, and that it has not been altered.
 
-The `verify` methods return `false` for any signature that is not valid, also when it is malformed. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
+The `requireValid` methods throw `SignatureException` for any signature that is not valid, also when it is malformed. The `verify` methods return `false` instead. Prefer the first ones, since a result that nobody checks accepts every signature. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
 
 Give each signing key one purpose. A signature only shows that the key signed these bytes, not why. If the same key signs several kinds of messages, such as invoices and login challenges, a signature can be moved from one kind to another when the bytes can be read both ways. Start the signed text with a fixed string for the purpose, and put each value on its own line, as in <<one-file-for-several-recipients>>.
 
@@ -900,7 +908,7 @@ This library supports multiple signature algorithms:
 
 === Signing with Any Key
 
-`sign()` and `verify()` use the algorithm that belongs to the key. Use these unless only one algorithm should be accepted. The methods of `SignatureUtil` in the sections below reject other keys with `InvalidKeyException`.
+`sign()`, `requireValidSignature()` and `verify()` use the algorithm that belongs to the key. Use these unless only one algorithm should be accepted. The methods of `SignatureUtil` in the sections below reject other keys with `InvalidKeyException`.
 
 [source,java]
 .Using `CryptoUtil` (recommended for simple use cases)
@@ -908,14 +916,22 @@ This library supports multiple signature algorithms:
 KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair(); // or an RSA, EC or post-quantum key
 
 byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
-boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
+CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic()); // throws SignatureException if it is not valid
 
 // As text, for example in a file next to the data
 String stored = EncodingUtil.base64Encode(signature);
-boolean verifiedFromText = CryptoUtil.verify(EncodingUtil.base64Decode(stored), "My data", keyPair.getPublic());
+CryptoUtil.requireValidSignature(EncodingUtil.base64Decode(stored), "My data", keyPair.getPublic());
 ----
 
-The signature is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. Base64 that is not valid gives `IllegalArgumentException` from `base64Decode()`, before `verify()` is called.
+[source,java]
+.Get the answer as a `boolean` instead
+----
+if (!CryptoUtil.verify(signature, "My data", keyPair.getPublic())) {
+    // Not signed with this key, or altered. Without the if, the result is ignored, and any signature is accepted
+}
+----
+
+The signature is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. Base64 that is not valid gives `IllegalArgumentException` from `base64Decode()`, before the signature is checked.
 
 === RSA Signatures (RSASSA-PSS)
 
@@ -929,8 +945,8 @@ KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
 // Sign data
 byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
 
-// Verify signature
-boolean verified = SignatureUtil.verifyRsa(signature, "My data", keyPair.getPublic());
+// Verify signature. verifyRsa() gives a boolean instead
+SignatureUtil.requireValidRsa(signature, "My data", keyPair.getPublic());
 ----
 
 TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the traditional PKCS#1 v1.5 (`SHA256withRSA`).
@@ -953,8 +969,8 @@ KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
 // Sign data
 byte[] signature = SignatureUtil.signEd25519("My data", keyPair.getPrivate());
 
-// Verify signature
-boolean verified = SignatureUtil.verifyEd25519(signature, "My data", keyPair.getPublic());
+// Verify signature. verifyEd25519() gives a boolean instead
+SignatureUtil.requireValidEd25519(signature, "My data", keyPair.getPublic());
 ----
 
 TIP: Ed25519 is used in modern protocols like SSH, Signal, and TLS 1.3.
@@ -971,8 +987,8 @@ KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
 // Sign data (hash algorithm auto-selected based on curve)
 byte[] signature = SignatureUtil.signEcdsa("My data", keyPair.getPrivate());
 
-// Verify signature
-boolean verified = SignatureUtil.verifyEcdsa(signature, "My data", keyPair.getPublic());
+// Verify signature. verifyEcdsa() gives a boolean instead
+SignatureUtil.requireValidEcdsa(signature, "My data", keyPair.getPublic());
 ----
 
 The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
@@ -1040,10 +1056,10 @@ All the data is kept in memory. For a large file, encrypt the file with a new AE
 KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
 
 byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
-boolean verified = CryptoUtil.verify(signature, "My data", keyPair.getPublic());
+CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic());
 ----
 
-`SignatureUtil.signPostQuantum()` and `verifyPostQuantum()` only accept these keys. Signing the same data twice gives different signatures.
+`SignatureUtil.signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` only accept these keys. Signing the same data twice gives different signatures.
 
 NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. Few other tools support these algorithms yet.
 
@@ -1398,6 +1414,9 @@ Damaged and mixed shares are detected. Someone who can replace enough shares can
 |`BadCipherConfigurationException`
 |Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
 
+|`SignatureException`
+|The signature or HMAC is not valid. Only from the `requireValid` methods. The `verify` methods return `false` instead.
+
 |`InvalidKeyException`
 |The key has the wrong type or is too weak for the signature or HMAC.
 
@@ -1408,7 +1427,7 @@ Damaged and mixed shares are detected. Someone who can replace enough shares can
 |An argument is missing. `PlainText`, `CipherText`, `Password`, `Secret` and `Share` also reject `null`, but accept empty values.
 |===
 
-The first three are all `GeneralSecurityException`, so it is enough to catch that one.
+The first four are all `GeneralSecurityException`, so it is enough to catch that one.
 
 NOTE: Empty and blank text can be encrypted, signed and digested, and gives the same result as its UTF-8 bytes. Shamir's Secret Sharing only rejects empty secrets. Blank passwords are always rejected when encrypting and encoding.
 
@@ -1447,7 +1466,7 @@ NOTE: Base64 must use the standard alphabet with padding, everywhere in the libr
 
 === Working with Bytes
 
-In `CryptoUtil`, AES with a key, `sign()`, `verify()`, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `PostQuantumCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
+In `CryptoUtil`, AES with a key, signatures, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `PostQuantumCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
 .Encrypt and sign binary data using `CryptoUtil`
@@ -1460,7 +1479,7 @@ byte[] decrypted = CryptoUtil.aesDecryptToBytes(encrypted, key);
 
 KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
 byte[] signature = CryptoUtil.sign(bytes, keyPair.getPrivate());
-boolean verified = CryptoUtil.verify(signature, bytes, keyPair.getPublic());
+CryptoUtil.requireValidSignature(signature, bytes, keyPair.getPublic());
 ----
 
 [source,java]
@@ -1470,7 +1489,7 @@ byte[] bytes = RandomUtil.randomBytes(32);
 
 KeyPair signingKeys = KeyGeneratorUtil.generateEd25519KeyPair();
 byte[] signature = SignatureUtil.signEd25519(bytes, signingKeys.getPrivate());
-boolean verified = SignatureUtil.verifyEd25519(signature, bytes, signingKeys.getPublic());
+SignatureUtil.requireValidEd25519(signature, bytes, signingKeys.getPublic());
 
 KeyPair encryptionKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
 byte[] encrypted = EciesCipher.withDefaults().encrypt(bytes, encryptionKeys.getPublic());
