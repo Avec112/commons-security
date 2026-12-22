@@ -81,6 +81,14 @@ Split a secret into five shares, where any three recreate it:
 ```bash
 java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar crypto shamir split --secret --shares 5 --threshold 3
 java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar crypto shamir combine "<share 1>" "<share 2>" "<share 3>"
+java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar crypto shamir info "<share 1>"
+```
+
+Encrypt each share with a recovery code, which is short enough to write on paper. Each line has a code and the encrypted share:
+
+```bash
+java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar crypto shamir split --secret --shares 5 --threshold 3 --recovery-codes
+java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar crypto shamir combine "<encrypted 1>" "<encrypted 2>" "<encrypted 3>" --recovery-code "<code 1>" --recovery-code "<code 2>" --recovery-code "<code 3>"
 ```
 
 Encrypt a file:
@@ -127,8 +135,9 @@ java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar
 | `crypto password encode`  | Encodes a password for storage, with Argon2 by default.                |
 | `crypto password matches` | Checks a password. The exit code is 1 if it does not match.            |
 | `crypto password upgrade` | Encodes a password again with Argon2, if the current one is weaker.    |
-| `crypto shamir split`     | Splits a secret or a file into shares.                                 |
+| `crypto shamir split`     | Splits a secret or a file into shares, also with recovery codes.       |
 | `crypto shamir combine`   | Recreates the secret. Fails with too few or wrong shares.              |
+| `crypto shamir info`      | Prints the set and number of a share, and how many are needed.         |
 | `crypto ecies-encrypt`    | Encrypts text with ECIES and an EC public key.                         |
 | `crypto ecies-decrypt`    | Decrypts text from `ecies-encrypt`.                                    |
 | `crypto pq-encrypt`       | Encrypts text with a post-quantum (X-Wing) public key.                 |

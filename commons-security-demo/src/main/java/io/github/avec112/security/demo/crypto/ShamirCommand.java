@@ -9,7 +9,7 @@ import picocli.CommandLine.Spec;
         name = "shamir",
         description = "Splits a secret into shares, and combines them again.",
         mixinStandardHelpOptions = true,
-        subcommands = {ShamirSplitCommand.class, ShamirCombineCommand.class})
+        subcommands = {ShamirSplitCommand.class, ShamirCombineCommand.class, ShamirInfoCommand.class})
 public class ShamirCommand implements Runnable {
     @Spec
     private CommandSpec spec;

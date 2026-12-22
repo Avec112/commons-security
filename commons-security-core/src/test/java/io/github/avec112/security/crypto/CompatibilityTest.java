@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.aes.KeyRing;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.domain.RecoveryCode;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
@@ -24,6 +25,7 @@ import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.util.Base64;
+import java.util.List;
 import java.util.Properties;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,8 +53,11 @@ class CompatibilityTest {
 
     @BeforeAll
     static void loadSamples() throws IOException {
-        try (InputStream input = CompatibilityTest.class.getResourceAsStream("/compatibility/0.10.0.properties")) {
-            SAMPLES.load(input);
+        for (String version : List.of("0.10.0", "0.12.0")) {
+            try (InputStream input =
+                    CompatibilityTest.class.getResourceAsStream("/compatibility/" + version + ".properties")) {
+                SAMPLES.load(input);
+            }
         }
     }
 
@@ -135,6 +140,16 @@ class CompatibilityTest {
                                 new Share(sample("shamir.v1.5")))
                         .getValue())
                 .isEqualTo(TEXT);
+    }
+
+    /** People have the codes on paper. */
+    @Test
+    void recoveryCode() throws Exception {
+        RecoveryCode code = RecoveryCode.parse(sample("recoveryCode"));
+
+        assertThat(code.getValue()).isEqualTo(sample("recoveryCode"));
+        assertThat(CryptoUtil.aesDecrypt(new CipherText(sample("recoveryCode.aes")), code.toPassword()))
+                .isEqualTo(PLAIN_TEXT);
     }
 
     @Test

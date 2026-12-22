@@ -1,6 +1,7 @@
 package io.github.avec112.security.crypto.shamir;
 
 import io.github.avec112.security.crypto.random.RandomUtil;
+import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.Utf8;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -11,9 +12,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Value;
 import org.apache.commons.lang3.Validate;
 
 /**
@@ -130,6 +135,29 @@ public class Shamir {
         return join(shares);
     }
 
+    /**
+     * Returns the number of a share, how many shares are needed, and which set it is from. An application can use it to know
+     * who a share belongs to, and to reject a duplicate or a share from an old set when it is received.
+     * <p>
+     * The values are not secret. They are not authenticated before the shares are combined, so a share that is damaged or made
+     * by someone else can have the right values.
+     * </p>
+     *
+     * @param share the share to read
+     * @return the number, threshold and set of the share
+     * @throws NullPointerException if {@code share} is {@code null}
+     * @throws IllegalArgumentException if the share has an invalid format. The message does not include the share
+     */
+    public static ShareMetadata getShareMetadata(Share share) {
+        Validate.notNull(share, "Share cannot be null");
+        ShareContent content = ShareContent.decode(share);
+        if (content.threshold < 2 || content.index < 1) {
+            throw new IllegalArgumentException(
+                    "Invalid share format. The threshold or the number of the share is too low");
+        }
+        return new ShareMetadata(content.index, content.threshold, EncodingUtil.hexEncode(content.splitId));
+    }
+
     private static byte[] join(Share[] shares) {
         ShareContent first = ShareContent.decode(shares[0]);
         if (first.threshold < 2) {
@@ -175,6 +203,33 @@ public class Shamir {
             return mac.doFinal(value);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Every Java platform must support " + HMAC, e);
+        }
+    }
+
+    /** The number, threshold and set of a share. None of them are secret. */
+    @Value
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class ShareMetadata {
+        private static final int SHORT_LENGTH = 8;
+
+        /** The number of the share, from 1 to 255. Each share in a set has its own. */
+        int index;
+
+        /** How many different shares from the same set that are needed to recreate the secret. */
+        int threshold;
+
+        /** The id of the set, as 32 hex characters. All the shares from one split have the same, and no other shares. */
+        String setId;
+
+        /**
+         * Returns the first eight characters of the id of the set, such as {@code 7F3A-91C2}. It is easier to read,
+         * for example on paper. Compare {@link #getSetId()} to know if two shares are from the same set.
+         *
+         * @return the short id
+         */
+        public String getShortSetId() {
+            String start = setId.substring(0, SHORT_LENGTH).toUpperCase(Locale.ROOT);
+            return start.substring(0, SHORT_LENGTH / 2) + "-" + start.substring(SHORT_LENGTH / 2);
         }
     }
 }

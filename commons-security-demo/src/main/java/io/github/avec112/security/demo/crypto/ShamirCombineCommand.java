@@ -1,5 +1,8 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
+import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.RecoveryCode;
 import io.github.avec112.security.crypto.shamir.Secret;
 import io.github.avec112.security.crypto.shamir.Shamir;
 import io.github.avec112.security.crypto.shamir.Share;
@@ -26,13 +29,18 @@ public class ShamirCombineCommand implements Callable<Integer> {
     private List<String> shares;
 
     @Option(
+            names = {"--recovery-code", "-r"},
+            description = "The recovery code of an encrypted share. Repeat it in the same order as the shares.")
+    private List<String> recoveryCodes = List.of();
+
+    @Option(
             names = {"--out", "-o"},
             description = "File to write the secret to, instead of printing it. Cannot exist.")
     private Path out;
 
     @Override
     public Integer call() throws Exception {
-        Share[] parts = shares.stream().map(Share::new).toArray(Share[]::new);
+        Share[] parts = readShares();
         if (out != null) {
             OutputFile.requireNew(out);
             Files.write(out, Shamir.combineSharesToBytes(parts));
@@ -43,5 +51,22 @@ public class ShamirCombineCommand implements Callable<Integer> {
         Secret secret = Shamir.combineShares(parts);
         spec.commandLine().getOut().println("Secret: " + secret.getValue());
         return 0;
+    }
+
+    private Share[] readShares() throws Exception {
+        if (!recoveryCodes.isEmpty() && recoveryCodes.size() != shares.size()) {
+            throw new IllegalArgumentException("Give one recovery code for each share");
+        }
+        Share[] parts = new Share[shares.size()];
+        for (int i = 0; i < parts.length; i++) {
+            String value = shares.get(i);
+            if (!recoveryCodes.isEmpty()) {
+                RecoveryCode code = RecoveryCode.parse(recoveryCodes.get(i));
+                value = CryptoUtil.aesDecrypt(new CipherText(value), code.toPassword())
+                        .getValue();
+            }
+            parts[i] = new Share(value);
+        }
+        return parts;
     }
 }

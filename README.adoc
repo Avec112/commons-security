@@ -91,7 +91,7 @@ These are new:
 * **Bind encrypted text to the place it belongs.** Give the methods in `CryptoUtil` a text such as `"customer/email/42"` as the last argument. The encrypted text can then not be moved to another customer without being detected. See <<associated-data>>.
 * **A forgotten check no longer accepts everything.** `requireValidSignature()` and `requireValidHmac()` throw an exception when a signature or an HMAC is not valid. The methods that return a `boolean` are still there. See <<signing-with-any-key>> and <<hmac>>.
 * **See which key encrypted data needs.** `KeyRing.keyIdOf()` tells it without any key, for example to count what is left for an old key. See <<replacing-keys>>.
-* **Post-quantum keys of a fixed type.** `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` give the same type of key in every version. See <<post-quantum-cryptography>>.
+* **A short code on paper as a reserve.** `RecoveryCode` makes codes such as `7KQM-X4RT-9HWB-C2PN-V6DJ`, which open a share of a secret if the usual way fails. `Shamir.getShareMetadata()` tells which share it is. See <<recovery-codes-on-paper>>.
 
 Everything that is encrypted, signed or stored with `0.10.0` or later can still be read. All changes, also in older versions, are in the https://github.com/Avec112/commons-security/releases[release notes].
 
@@ -363,6 +363,9 @@ Find what you want to do. The words are explained in <<the-basics>>.
 
 |Require several people to unlock a secret
 |`splitSecret()` and `combineShares()`
+
+|Let a person open something with a code on paper, if the usual way fails
+|`RecoveryCode`, see <<recovery-codes-on-paper>>
 |===
 
 If you are unsure, start with `aesEncrypt()` and an AES key, as in <<quick-start>>.
@@ -384,7 +387,7 @@ These types appear in most of the examples.
 
 NOTE: BouncyCastle is registered as the last security provider, unless the application has already registered it. The default providers of the application are not changed.
 
-NOTE: `toString()` on `Password`, `PlainText`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
+NOTE: `toString()` on `Password`, `PlainText`, `RecoveryCode`, `Secret` and `Share` masks the value. Use `getValue()` to read it.
 
 === Packages
 
@@ -404,7 +407,7 @@ All classes are in packages under `io.github.avec112.security`. Start with `Cryp
 |`DigestUtil`, `DigestAlgorithm`
 
 |`crypto.domain`
-|`PlainText`, `CipherText`, `Password`
+|`PlainText`, `CipherText`, `Password`, `RecoveryCode`
 
 |`crypto.ecc`
 |`EciesCipher`, `EccCurve`
@@ -440,7 +443,7 @@ All classes are in packages under `io.github.avec112.security`. Start with `Cryp
 |`EncodingUtil`
 |===
 
-`KeyStorageUtil.KeyMetadata` is a nested class. The package `internal` is not part of the API.
+`KeyStorageUtil.KeyMetadata` and `Shamir.ShareMetadata` are nested classes. The package `internal` is not part of the API.
 
 == Symmetric Encryption
 
@@ -1625,6 +1628,66 @@ SecretKey key = KeyGeneratorUtil.generateAesKey();
 Shares shares = CryptoUtil.splitSecret(key.getEncoded(), 5, 2);
 byte[] reconstructed = CryptoUtil.combineSharesToBytes(shares.get(0), shares.get(1));
 ----
+
+=== Recovery Codes on Paper
+
+People can lose the usual way to open their share, such as a password or a device. If too many of them do, the secret is lost. A share is too long to type in from paper: more than 150 characters for a key of 256 bits. Encrypt it with a recovery code instead. The encrypted share stays with the other data of the application. The person writes only this on paper, by hand:
+
+----
+Set:    7F3A-91C2
+Share:  4
+Code:   7KQM-X4RT-9HWB-C2PN-V6DJ
+----
+
+The set and the number tell the application which encrypted share the code belongs to, see <<knowing-which-share-it-is>>. They are not secret.
+
+[source,java]
+.Encrypt a share with a recovery code
+----
+// Show the code once, so that the person can write it on paper by hand. Do not store it
+RecoveryCode code = RecoveryCode.generate();
+String onPaper = code.getValue(); // such as 7KQM-X4RT-9HWB-C2PN-V6DJ
+
+// Store this, for example in the database
+CipherText stored = CryptoUtil.aesEncrypt(new PlainText(share.getValue()), code.toPassword());
+
+// Later, typed in from the paper
+RecoveryCode typed = RecoveryCode.parse(typedText);
+Share opened = new Share(CryptoUtil.aesDecrypt(stored, typed.toPassword()).getValue());
+----
+
+Upper and lower case are the same, and the hyphens can be left out. The letters `I` and `O` and the digits `0` and `1` are never used. A code with one of them, or with the wrong length, gives `IllegalArgumentException`. Any other wrong code gives `BadCipherTextException` when the share is decrypted.
+
+Test the paper before it is put away. Hide the code when the person has written it down, let them type it in from the paper, and decrypt the stored share with it. That shows both that the code is written down right, and that the stored share can be opened. Do not remove an old set of shares before enough people have passed the test for the new one.
+
+WARNING: Do not print the code. A printer or a print server can keep a copy, and one server can then have the codes of everyone.
+
+IMPORTANT: Encrypt the same share as the person already has, and not another one from the set. A person with two different shares counts as two people.
+
+NOTE: The code has 100 random bits, and the 600 000 iterations of the encryption add about 19. It is worth nothing without the encrypted share, so the backup of the application must include that.
+
+TIP: A recovery code can be used wherever the library takes a `Password`, for example to save a private key with `savePrivateKeyEncrypted()`.
+
+=== Knowing Which Share It Is
+
+`Shamir.getShareMetadata()` reads the number of a share, the threshold and the id of the set. All the shares from one split are a set. An application can store the set and number together with the person who got the share. It can also reject a duplicate, or a share from an old set, when it is received:
+
+[source,java]
+.Check each share when it is received
+----
+ShareMetadata expected = Shamir.getShareMetadata(applicationShare); // a share that the application has itself
+ShareMetadata metadata = Shamir.getShareMetadata(received);
+
+if (!metadata.getSetId().equals(expected.getSetId())) {
+    throw new IllegalArgumentException("The share is from another set");
+}
+receivedShares.put(metadata.getIndex(), received); // the same share twice counts as one
+int missing = expected.getThreshold() - receivedShares.size();
+----
+
+`getShortSetId()` gives the start of the id, such as `7F3A-91C2`, which is easier to read on paper.
+
+NOTE: These values are not secret, and they are not verified before the shares are combined. A damaged share can have the right number and set.
 
 === Shares in Detail
 

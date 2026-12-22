@@ -1,7 +1,12 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
+import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.PlainText;
+import io.github.avec112.security.crypto.domain.RecoveryCode;
 import io.github.avec112.security.crypto.shamir.Secret;
 import io.github.avec112.security.crypto.shamir.Shamir;
+import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.shamir.Shares;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,13 +58,28 @@ public class ShamirSplitCommand implements Callable<Integer> {
             description = "The number of shares needed to recreate the secret.")
     private int threshold;
 
+    @Option(
+            names = {"--recovery-codes", "-r"},
+            description =
+                    "Encrypt each share with its own recovery code, and print the code before the encrypted share.")
+    private boolean recoveryCodes;
+
     @Override
     public Integer call() throws Exception {
         // Alternative CryptoUtil.splitSecret(secret, total, threshold);
         Shares shares = input.file == null
                 ? Shamir.splitSecret(new Secret(input.secret), total, threshold)
                 : Shamir.splitSecret(Files.readAllBytes(input.file), total, threshold);
-        shares.forEach(share -> spec.commandLine().getOut().println(share.getValue()));
+        for (Share share : shares) {
+            spec.commandLine().getOut().println(recoveryCodes ? encrypted(share) : share.getValue());
+        }
         return 0;
+    }
+
+    /** An application stores the encrypted share, and shows the code once, to be written on paper. */
+    private static String encrypted(Share share) throws Exception {
+        RecoveryCode code = RecoveryCode.generate();
+        CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText(share.getValue()), code.toPassword());
+        return code.getValue() + " " + cipherText.getValue();
     }
 }
