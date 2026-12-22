@@ -6,7 +6,7 @@
     <parent>
         <groupId>io.github.avec112</groupId>
         <artifactId>commons-security</artifactId>
-        <version>0.12.0</version>
+        <version>0.12.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>commons-security-core</artifactId>
@@ -33,7 +33,7 @@
         <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
 
         <!-- The release that the API is compared with. Update it after each release -->
-        <api.baseline.version>0.11.0</api.baseline.version>
+        <api.baseline.version>0.12.0</api.baseline.version>
     </properties>
 
     <dependencies>
