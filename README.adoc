@@ -163,7 +163,7 @@ From `1.0.0`, code can depend on this within the same `x`:
 
 * Output without a version keeps its algorithm, since it does not say which algorithm made it: `digest()` uses SHA-512/256, `hmac()` uses HMAC-SHA256, and `sign()` uses RSASSA-PSS with SHA-256 for RSA keys. Other algorithms will come as new methods or key types.
 * Enums such as `KeyAlgorithm`, `DigestAlgorithm` and `PasswordEncoderType` can get new constants in a new `y`. Use a `default` branch in a `switch` on them.
-* The keys from `generateRsaKeyPair()` and `generatePostQuantumEncryptionKeyPair()` can change in a new `y`. Use the methods with a size or an algorithm in the name to get the same keys every time.
+* The keys from `generateRsaKeyPair()`, `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` can change in a new `y`. Use the methods with a size or an algorithm in the name to always get the same type of key, such as `generateRsaKeyPair3072()`, `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()`. Keys that already exist are not affected.
 * Passwords are not normalized. The letter `é` written as one or two code points gives two different passwords. Normalize them in the application if they can come from different systems, and always in the same way, since changing it later makes existing data unreadable. NIST recommends NFC (`Normalizer.normalize(text, Normalizer.Form.NFC)`).
 
 NOTE: If a security problem cannot be fixed in another way, any version can reject something that was accepted before. The release notes will say so.
@@ -1028,7 +1028,7 @@ The post-quantum algorithms are new, so they are combined with a well-known one.
 |3373 bytes, compared to 64 for Ed25519 alone
 |===
 
-Encryption and signatures need separate key pairs. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
+Encryption and signatures need separate key pairs. `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` give the recommended algorithm, which can change in a later version. Use `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` if the type of key must stay the same, for example because others must support it. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
 
 [source,java]
 .Post-quantum encryption using `CryptoUtil`

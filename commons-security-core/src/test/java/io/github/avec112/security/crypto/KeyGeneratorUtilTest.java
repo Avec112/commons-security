@@ -98,6 +98,22 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertEquals(bitLength, privateBits);
     }
 
+    // ========== Post-Quantum Key Generation Tests ==========
+
+    /** The methods with the algorithm in the name must give the same type of keys in every version. */
+    @Test
+    void methodsWithTheAlgorithmInTheNameGiveThatAlgorithm() {
+        assertAlgorithm(KeyAlgorithm.X_WING, KeyGeneratorUtil.generateXWingKeyPair());
+        assertAlgorithm(KeyAlgorithm.ML_DSA_65_ED25519, KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair());
+    }
+
+    private static void assertAlgorithm(KeyAlgorithm expected, KeyPair keyPair) {
+        assertEquals(
+                expected, KeyStorageUtil.getKeyMetadata(keyPair.getPublic()).getAlgorithm());
+        assertEquals(
+                expected, KeyStorageUtil.getKeyMetadata(keyPair.getPrivate()).getAlgorithm());
+    }
+
     // ========== ECC Key Generation Tests ==========
 
     @Test

@@ -51,6 +51,16 @@ class KeygenCommandTest {
         assertThat(TestKeys.keygen(directory, "x_wing").out()).isEqualTo("Generated: X-WING");
     }
 
+    /** The post-quantum algorithms are named, so they must stay the same in every version. */
+    @ParameterizedTest
+    @EnumSource(
+            value = KeyAlgorithm.class,
+            names = {"X_WING", "ML_DSA_65_ED25519"})
+    void generatesThePostQuantumAlgorithmThatIsNamed(KeyAlgorithm algorithm) {
+        assertThat(keygen("--algorithm", algorithm.name(), "--password", "pass").out())
+                .isEqualTo("Generated: " + algorithm.getAlgorithmName());
+    }
+
     @Test
     void warnsWhenThePrivateKeyIsNotEncrypted() throws Exception {
         CliResult result = keygen("--algorithm", "ed25519");

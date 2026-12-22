@@ -123,8 +123,8 @@ public class KeygenCommand implements Callable<Integer> {
                         : KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.ofBits(size));
             case EC -> curve == null ? KeyGeneratorUtil.generateEcKeyPair() : KeyGeneratorUtil.generateEcKeyPair(curve);
             case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
-            case X_WING -> KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
-            case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+            case X_WING -> KeyGeneratorUtil.generateXWingKeyPair();
+            case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair();
         };
     }
 }

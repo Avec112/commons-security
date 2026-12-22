@@ -169,9 +169,22 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates a key pair for {@link io.github.avec112.security.crypto.pq.PostQuantumCipher}. The keys are X-Wing keys,
      * which combine ML-KEM-768 and X25519. They cannot be used for signatures.
      *
+     * <p>A later version can choose another algorithm here. Use {@link #generateXWingKeyPair()} to get the same type of keys
+     * in every version.</p>
+     *
      * @return the key pair
      */
     public static KeyPair generatePostQuantumEncryptionKeyPair() {
+        return generateXWingKeyPair();
+    }
+
+    /**
+     * Generates an X-Wing key pair ({@link KeyAlgorithm#X_WING}), which combines ML-KEM-768 and X25519, for
+     * {@link io.github.avec112.security.crypto.pq.PostQuantumCipher}. The keys cannot be used for signatures.
+     *
+     * @return the key pair, of the same type in every version
+     */
+    public static KeyPair generateXWingKeyPair() {
         return generateKeyPair(KeyAlgorithm.X_WING);
     }
 
@@ -179,9 +192,22 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates a key pair for post-quantum signatures. The keys combine ML-DSA-65 and Ed25519 (RFC 10073). They cannot
      * be used for encryption.
      *
+     * <p>A later version can choose another algorithm here. Use {@link #generateMlDsa65Ed25519KeyPair()} to get the same type
+     * of keys in every version.</p>
+     *
      * @return the key pair
      */
     public static KeyPair generatePostQuantumSigningKeyPair() {
+        return generateMlDsa65Ed25519KeyPair();
+    }
+
+    /**
+     * Generates a key pair that combines ML-DSA-65 and Ed25519 (RFC 10073, {@link KeyAlgorithm#ML_DSA_65_ED25519}) for
+     * post-quantum signatures. The keys cannot be used for encryption.
+     *
+     * @return the key pair, of the same type in every version
+     */
+    public static KeyPair generateMlDsa65Ed25519KeyPair() {
         return generateKeyPair(KeyAlgorithm.ML_DSA_65_ED25519);
     }
 

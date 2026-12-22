@@ -139,6 +139,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar
 
 The commands that encrypt and decrypt with AES, hybrid encryption, ECIES and post-quantum encryption have the option `--associated-data`, which binds the data to a text, such as a user id.
 
+`keygen` always gives the type of key that `--algorithm` names, also in later versions. The post-quantum ones are `x_wing` for encryption, and `ml_dsa_65_ed25519` for signatures.
+
 To view all commands:
 
 ```bash
