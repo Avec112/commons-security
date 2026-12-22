@@ -223,7 +223,7 @@ public class Shamir {
 
         /**
          * Returns the first eight characters of the id of the set, such as {@code 7F3A-91C2}. It is easier to read,
-         * for example on paper. Compare {@link #getSetId()} to know if two shares are from the same set.
+         * for example on paper. Compare {@code getSetId()} to know if two shares are from the same set.
          *
          * @return the short id
          */

@@ -76,7 +76,7 @@ public class RecoveryCode {
 
     /**
      * Returns the code as a password, for the methods that encrypt and decrypt with one. It is the same as
-     * {@link #getValue()}, so the text on the paper also works as the password in other tools.
+     * {@code getValue()}, so the text on the paper also works as the password in other tools.
      *
      * @return the password
      */
