@@ -135,6 +135,8 @@ java -jar commons-security-demo/target/commons-security-demo-0.12.0-SNAPSHOT.jar
 | `crypto rsa-decrypt`      | Decrypts text from `rsa-encrypt`.                                      |
 | `crypto digest`           | Creates a digest of text or a file, with SHA-512/256 by default.       |
 
+The commands that encrypt and decrypt with AES, hybrid encryption, ECIES and post-quantum encryption have the option `--associated-data`, which binds the data to a text, such as a user id.
+
 To view all commands:
 
 ```bash

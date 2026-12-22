@@ -1,7 +1,7 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,11 +30,14 @@ public class HybridDecryptCommand implements Callable<Integer> {
     @Mixin
     private PrivateKeyOption privateKey;
 
+    @Mixin
+    private AssociatedDataOption associatedData;
+
     @Override
     public Integer call() throws Exception {
         HybridEncryptionResult result = HybridEncryptionResult.fromJson(Files.readString(in));
-        // Alternative CryptoUtil.hybridDecrypt(result, key);
-        PlainText plainText = HybridCipher.withDefaults().decrypt(result, privateKey.load());
+        // Alternative HybridCipher, which also decrypts bytes
+        PlainText plainText = CryptoUtil.hybridDecrypt(result, privateKey.load(), associatedData.value());
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

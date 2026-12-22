@@ -44,7 +44,8 @@ final class AesStream extends BouncyCastleProviderInitializer {
         try {
             process(Cipher.DECRYPT_MODE, CHUNK_LENGTH + TAG_LENGTH, in, out, key, authenticated);
         } catch (BadPaddingException e) {
-            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);
+            throw new BadCipherTextException(
+                    "Decryption failed due to corrupt cipher text, wrong key or wrong associated data", e);
         } catch (GeneralSecurityException e) {
             throw new BadCipherConfigurationException(e);
         }

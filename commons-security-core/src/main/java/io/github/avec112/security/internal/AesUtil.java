@@ -83,7 +83,8 @@ public class AesUtil extends BouncyCastleProviderInitializer {
             cipher.updateAAD(header);
             return cipher.doFinal(data, IV_LENGTH_BYTE, data.length - IV_LENGTH_BYTE);
         } catch (BadPaddingException | IllegalBlockSizeException e) {
-            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);
+            throw new BadCipherTextException(
+                    "Decryption failed due to corrupt cipher text, wrong key or wrong associated data", e);
         } catch (GeneralSecurityException e) {
             throw new BadCipherConfigurationException(e);
         }

@@ -21,6 +21,8 @@ import io.github.avec112.security.crypto.shamir.Shamir;
 import io.github.avec112.security.crypto.shamir.Share;
 import io.github.avec112.security.crypto.shamir.Shares;
 import io.github.avec112.security.crypto.sign.SignatureUtil;
+import io.github.avec112.security.internal.Utf8;
+import io.github.avec112.security.internal.Validate;
 import io.github.avec112.security.internal.VersionProvider;
 import java.io.IOException;
 import java.io.InputStream;
@@ -109,6 +111,43 @@ public class CryptoUtil {
     }
 
     /**
+     * Encrypts the provided plaintext using AES encryption with the given AES key, and binds it to a context, such as the
+     * table, column and id of a database record. Decryption fails unless the same context is given, so the encrypted text
+     * cannot be moved to another record without being detected.
+     *
+     * <p>The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program
+     * that uses it. Use a {@link KeyRing} to replace it before that.</p>
+     *
+     * @param plainText the plaintext to encrypt
+     * @param key the AES key, for example from {@link KeyGeneratorUtil#generateAesKey()}
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return the encrypted ciphertext
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static CipherText aesEncrypt(PlainText plainText, SecretKey key, String associatedData)
+            throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).encrypt(plainText, key);
+    }
+
+    /**
+     * Decrypts ciphertext from {@link #aesEncrypt(PlainText, SecretKey, String)}.
+     *
+     * @param cipherText the ciphertext to be decrypted
+     * @param key the AES key used for encryption
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted plaintext
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key or the associated data is wrong
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static PlainText aesDecrypt(CipherText cipherText, SecretKey key, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).decrypt(cipherText, key);
+    }
+
+    /**
      * Encrypts bytes using AES encryption with the given AES key. All the data is kept in memory. Use the stream methods
      * of {@link AesCipher} for large files. The key must come from {@link KeyGeneratorUtil#generateAesKey()} or
      * {@link KeyStorageUtil}, never from a password or a text.
@@ -137,6 +176,42 @@ public class CryptoUtil {
     public static byte[] aesDecryptToBytes(byte[] data, SecretKey key)
             throws BadCipherConfigurationException, BadCipherTextException {
         return AesCipher.withDefaults().decryptToBytes(data, key);
+    }
+
+    /**
+     * Encrypts bytes using AES encryption with the given AES key, and binds them to a context, as
+     * {@link #aesEncrypt(PlainText, SecretKey, String)}. All the data is kept in memory.
+     *
+     * <p>The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program
+     * that uses it. Use a {@link KeyRing} to replace it before that.</p>
+     *
+     * @param data the data to encrypt, can be empty
+     * @param key the AES key, for example from {@link KeyGeneratorUtil#generateAesKey()}
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static byte[] aesEncrypt(byte[] data, SecretKey key, String associatedData)
+            throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).encrypt(data, key);
+    }
+
+    /**
+     * Decrypts bytes created by {@link #aesEncrypt(byte[], SecretKey, String)}.
+     *
+     * @param data the encrypted data
+     * @param key the AES key used for encryption
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted data
+     * @throws BadCipherConfigurationException if the key is not a valid AES key
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key or the associated data is wrong
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static byte[] aesDecryptToBytes(byte[] data, SecretKey key, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).decryptToBytes(data, key);
     }
 
     /**
@@ -169,6 +244,46 @@ public class CryptoUtil {
     }
 
     /**
+     * Encrypts the provided plaintext using AES encryption with the current key of the key ring, and binds it to a context,
+     * such as the table, column and id of a database record. Decryption fails unless the same context is given, so the
+     * encrypted text cannot be moved to another record without being detected.
+     *
+     * <p>The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program
+     * that uses it. Add a new current key before that.</p>
+     *
+     * @param plainText the plaintext to encrypt
+     * @param keys the key ring
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return the encrypted ciphertext, which includes the id of the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static CipherText aesEncrypt(PlainText plainText, KeyRing keys, String associatedData)
+            throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).encrypt(plainText, keys);
+    }
+
+    /**
+     * Decrypts ciphertext from {@link #aesEncrypt(PlainText, KeyRing, String)} with the key in the key ring that it was
+     * encrypted with. Also decrypts ciphertext from {@link #aesEncrypt(PlainText, SecretKey, String)}, if the key ring has
+     * the key.
+     *
+     * @param cipherText the ciphertext to be decrypted
+     * @param keys the key ring
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted plaintext
+     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws BadCipherTextException if the data is corrupt or altered, the associated data is wrong, or the key ring does
+     *     not have the key
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static PlainText aesDecrypt(CipherText cipherText, KeyRing keys, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).decrypt(cipherText, keys);
+    }
+
+    /**
      * Encrypts bytes using AES encryption with the current key of the key ring. All the data is kept in memory. The IV is
      * random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program that uses
      * it. Add a new current key before that.
@@ -195,6 +310,49 @@ public class CryptoUtil {
     public static byte[] aesDecryptToBytes(byte[] data, KeyRing keys)
             throws BadCipherConfigurationException, BadCipherTextException {
         return AesCipher.withDefaults().decryptToBytes(data, keys);
+    }
+
+    /**
+     * Encrypts bytes using AES encryption with the current key of the key ring, and binds them to a context, as
+     * {@link #aesEncrypt(PlainText, KeyRing, String)}. All the data is kept in memory.
+     *
+     * <p>The IV is random, so one key can encrypt at most 2^32 texts and byte arrays in total, counted over every program
+     * that uses it. Add a new current key before that.</p>
+     *
+     * @param data the data to encrypt, can be empty
+     * @param keys the key ring
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return the encrypted data, which includes the id of the key
+     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static byte[] aesEncrypt(byte[] data, KeyRing keys, String associatedData)
+            throws BadCipherConfigurationException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).encrypt(data, keys);
+    }
+
+    /**
+     * Decrypts bytes from {@link #aesEncrypt(byte[], KeyRing, String)} with the key in the key ring that they were
+     * encrypted with. Also decrypts bytes from {@link #aesEncrypt(byte[], SecretKey, String)}, if the key ring has the key.
+     *
+     * @param data the encrypted data
+     * @param keys the key ring
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted data
+     * @throws BadCipherConfigurationException if the key cannot be used
+     * @throws BadCipherTextException if the data is corrupt or altered, the associated data is wrong, or the key ring does
+     *     not have the key
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static byte[] aesDecryptToBytes(byte[] data, KeyRing keys, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return AesCipher.withDefaults().withAssociatedData(utf8(associatedData)).decryptToBytes(data, keys);
+    }
+
+    private static byte[] utf8(String associatedData) {
+        Validate.nonNull(associatedData, "associatedData");
+        return Utf8.encode(associatedData);
     }
 
     // ========== Asymmetric Encryption Methods ==========
@@ -262,6 +420,43 @@ public class CryptoUtil {
         return EciesCipher.withDefaults().decrypt(cipherText, privateKey);
     }
 
+    /**
+     * Encrypts plain text as {@link #eciesEncrypt(PlainText, PublicKey)}, and binds it to a context, such as a document id.
+     * Decryption fails unless the same context is given. It does not show who encrypted the text.
+     *
+     * @param plainText the plain text to encrypt, can be empty
+     * @param publicKey the recipient's EC public key (secp256r1, secp384r1, or secp521r1)
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static CipherText eciesEncrypt(PlainText plainText, PublicKey publicKey, String associatedData)
+            throws BadCipherConfigurationException {
+        return EciesCipher.withDefaults()
+                .withAssociatedData(utf8(associatedData))
+                .encrypt(plainText, publicKey);
+    }
+
+    /**
+     * Decrypts cipher text from {@link #eciesEncrypt(PlainText, PublicKey, String)}.
+     *
+     * @param cipherText the encrypted data
+     * @param privateKey the recipient's EC private key
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted plain text
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key or the associated data is wrong
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static PlainText eciesDecrypt(CipherText cipherText, PrivateKey privateKey, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return EciesCipher.withDefaults()
+                .withAssociatedData(utf8(associatedData))
+                .decrypt(cipherText, privateKey);
+    }
+
     // Post-quantum encryption
 
     /**
@@ -290,6 +485,43 @@ public class CryptoUtil {
     public static PlainText postQuantumDecrypt(CipherText cipherText, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         return PostQuantumCipher.withDefaults().decrypt(cipherText, privateKey);
+    }
+
+    /**
+     * Encrypts plain text as {@link #postQuantumEncrypt(PlainText, PublicKey)}, and binds it to a context, such as a document id.
+     * Decryption fails unless the same context is given. It does not show who encrypted the text.
+     *
+     * @param plainText the plain text to encrypt, can be empty
+     * @param publicKey the recipient's public key, see {@link KeyGeneratorUtil#generatePostQuantumEncryptionKeyPair()}
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return the encrypted data
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static CipherText postQuantumEncrypt(PlainText plainText, PublicKey publicKey, String associatedData)
+            throws BadCipherConfigurationException {
+        return PostQuantumCipher.withDefaults()
+                .withAssociatedData(utf8(associatedData))
+                .encrypt(plainText, publicKey);
+    }
+
+    /**
+     * Decrypts cipher text from {@link #postQuantumEncrypt(PlainText, PublicKey, String)}.
+     *
+     * @param cipherText the encrypted data
+     * @param privateKey the recipient's private key
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted plain text
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key or the associated data is wrong
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static PlainText postQuantumDecrypt(CipherText cipherText, PrivateKey privateKey, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return PostQuantumCipher.withDefaults()
+                .withAssociatedData(utf8(associatedData))
+                .decrypt(cipherText, privateKey);
     }
 
     // ========== Shamir's Secret Sharing Methods ==========
@@ -549,6 +781,43 @@ public class CryptoUtil {
     public static PlainText hybridDecrypt(HybridEncryptionResult result, PrivateKey privateKey)
             throws BadCipherConfigurationException, BadCipherTextException {
         return HybridCipher.withDefaults().decrypt(result, privateKey);
+    }
+
+    /**
+     * Performs hybrid encryption as {@link #hybridEncrypt(PlainText, PublicKey)}, and binds the result to a context, such
+     * as a document id. Decryption fails unless the same context is given. It does not show who encrypted the text.
+     *
+     * @param plainText the plaintext to encrypt
+     * @param publicKey the RSA public key of the recipient
+     * @param associatedData the context, such as {@code "customer/email/42"}. It is neither encrypted nor stored, and empty
+     *     text is the same as none
+     * @return a HybridEncryptionResult containing the encrypted data and metadata, but not the associated data
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static HybridEncryptionResult hybridEncrypt(PlainText plainText, PublicKey publicKey, String associatedData)
+            throws BadCipherConfigurationException {
+        return HybridCipher.withDefaults()
+                .withAssociatedData(utf8(associatedData))
+                .encrypt(plainText, publicKey);
+    }
+
+    /**
+     * Decrypts the result of {@link #hybridEncrypt(PlainText, PublicKey, String)}.
+     *
+     * @param result the HybridEncryptionResult containing the encrypted data and metadata
+     * @param privateKey the RSA private key of the recipient
+     * @param associatedData the same text as when it was encrypted
+     * @return the decrypted plaintext
+     * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
+     * @throws BadCipherTextException if the data is corrupt or altered, or the key or the associated data is wrong
+     * @throws IllegalArgumentException if the associated data is not valid Unicode
+     */
+    public static PlainText hybridDecrypt(HybridEncryptionResult result, PrivateKey privateKey, String associatedData)
+            throws BadCipherConfigurationException, BadCipherTextException {
+        return HybridCipher.withDefaults()
+                .withAssociatedData(utf8(associatedData))
+                .decrypt(result, privateKey);
     }
 
     // ========== Password Encoding Methods ==========

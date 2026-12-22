@@ -200,7 +200,8 @@ public final class PostQuantumCipher extends BouncyCastleProviderInitializer {
         try {
             return hpke.open(encapsulatedKey, keyPair, INFO, associatedData, encrypted, null, null, null);
         } catch (InvalidCipherTextException | RuntimeException e) {
-            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);
+            throw new BadCipherTextException(
+                    "Decryption failed due to corrupt cipher text, wrong key or wrong associated data", e);
         }
     }
 

@@ -206,7 +206,8 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
             return hpke.open(ephemeralKey, keyPair, INFO, associatedData, encrypted, null, null, null);
         } catch (InvalidCipherTextException | RuntimeException e) {
             // BouncyCastle throws unchecked exceptions for an invalid ephemeral key
-            throw new BadCipherTextException("Decryption failed due to corrupt cipher text or wrong key", e);
+            throw new BadCipherTextException(
+                    "Decryption failed due to corrupt cipher text, wrong key or wrong associated data", e);
         }
     }
 

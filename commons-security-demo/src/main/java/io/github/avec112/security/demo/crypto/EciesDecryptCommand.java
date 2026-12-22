@@ -1,8 +1,8 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.ecc.EciesCipher;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -28,10 +28,14 @@ public class EciesDecryptCommand implements Callable<Integer> {
     @Mixin
     private PrivateKeyOption privateKey;
 
+    @Mixin
+    private AssociatedDataOption associatedData;
+
     @Override
     public Integer call() throws Exception {
-        // Alternative CryptoUtil.eciesDecrypt(cipherText, key);
-        PlainText plainText = EciesCipher.withDefaults().decrypt(new CipherText(cipher), privateKey.load());
+        // Alternative EciesCipher, which also decrypts bytes
+        PlainText plainText =
+                CryptoUtil.eciesDecrypt(new CipherText(cipher), privateKey.load(), associatedData.value());
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

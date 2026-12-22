@@ -30,4 +30,36 @@ class PqCommandsTest {
 
         assertThat(decrypted.valueOf("Decrypted")).isEqualTo("Secret");
     }
+
+    @Test
+    void requiresTheSameAssociatedData() {
+        TestKeys keys = TestKeys.generate(directory, "x_wing");
+        String cipher = CliResult.run(
+                        "crypto",
+                        "pq-encrypt",
+                        "--text",
+                        "Secret",
+                        "--public-key",
+                        keys.publicKey(),
+                        "--associated-data",
+                        "user:alice")
+                .valueOf("Encrypted");
+
+        assertThat(decrypt(cipher, keys, "user:alice").valueOf("Decrypted")).isEqualTo("Secret");
+        assertThat(decrypt(cipher, keys, "user:bob").exitCode()).isEqualTo(1);
+    }
+
+    private static CliResult decrypt(String cipher, TestKeys keys, String associatedData) {
+        return CliResult.run(
+                "crypto",
+                "pq-decrypt",
+                "--cipher",
+                cipher,
+                "--private-key",
+                keys.privateKey(),
+                "--password",
+                TestKeys.PASSWORD,
+                "--associated-data",
+                associatedData);
+    }
 }

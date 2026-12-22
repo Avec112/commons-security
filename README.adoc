@@ -212,6 +212,9 @@ The other examples leave out the class, the imports and `throws`. <<packages>> s
 |Encrypt data that my own application reads
 |`aesEncrypt()` with an AES key
 
+|Encrypt a field in a database record
+|`aesEncrypt()` with an AES key or a `KeyRing`, and the table, column and id as associated data, see <<associated-data>>
+
 |Replace the key from time to time
 |`aesEncrypt()` with a `KeyRing`
 
@@ -532,19 +535,33 @@ A recipient whose key is removed has still had the file key, and can decrypt the
 
 === Associated Data
 
-Encrypted data can be bound to a context, such as a user id or a file name. Then it cannot be moved to another context without being detected. The associated data is neither encrypted nor stored. Decryption gives `BadCipherTextException` unless the same value is given.
+Encrypted data can be bound to a context, such as a user id, a file name, or the table, column and id of a database record. Without it, someone who can write to the database can copy encrypted text from one record to another, and it is decrypted there without an error. With it, decryption gives `BadCipherTextException` unless the same context is given. The associated data is neither encrypted nor stored.
 
 [source,java]
-.Encrypt a value that is only valid for one user
+.Encrypt a field that is bound to one database record
 ----
 SecretKey key = KeyGeneratorUtil.generateAesKey();
-AesCipher cipher = AesCipher.withDefaults().withAssociatedData("user:42".getBytes(StandardCharsets.UTF_8));
 
-CipherText cipherText = cipher.encrypt(new PlainText("Secret text"), key);
-PlainText plainText = cipher.decrypt(cipherText, key);
+// The table, column and id of the record. Make it in exactly the same way when the field is read
+String context = "customer/email/" + customerId;
+
+CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("ola@example.com"), key, context);
+PlainText plainText = CryptoUtil.aesDecrypt(cipherText, key, context);
+----
+
+In `CryptoUtil`, AES with a key or a key ring, `eciesEncrypt()`, `postQuantumEncrypt()` and `hybridEncrypt()` take the associated data as text in the last argument. Empty text is the same as none. For bytes, a password, files and streams, use `withAssociatedData()`, which takes `byte[]`:
+
+[source,java]
+.The same with `AesCipher`
+----
+AesCipher cipher = AesCipher.withDefaults().withAssociatedData(context.getBytes(StandardCharsets.UTF_8));
+
+PlainText plainText = cipher.decrypt(cipherText, key); // also reads what CryptoUtil has encrypted
 ----
 
 `HybridCipher`, `EciesCipher` and `PostQuantumCipher` have the same method.
+
+NOTE: The context is not stored, so the values it is made from must not change. A context that is made in another way, for example with another number format, gives `BadCipherTextException`. When it has several values, separate them with a character that they cannot contain, so that two contexts never give the same text.
 
 === Replacing Keys
 
@@ -571,28 +588,23 @@ When all the data has been decrypted, and `needsReencryption()` gives `false` fo
 
 Data that was encrypted with an AES key without a key ring can also be read, as long as the key is in the key ring. This does not apply to streams, which must be decrypted with the key itself.
 
-A key ring can be combined with associated data, so that a field can only be read in the record it belongs to. `CryptoUtil` has no method for that, so use `AesCipher`:
+A key ring can be combined with associated data, so that a field can only be read in the record it belongs to, see <<associated-data>>:
 
 [source,java]
 .Encrypt a field that is bound to one record, with a key ring
 ----
 KeyRing keys = KeyRing.of("2027", newKey).withOldKey("2026", oldKey); // the keys of the application
+String context = "customer/email/" + customerId;
 
-// The table, column and id of the row. Make it in exactly the same way when the field is read
-byte[] context = ("customer/email/" + customerId).getBytes(StandardCharsets.UTF_8);
-AesCipher cipher = AesCipher.withDefaults().withAssociatedData(context);
-
-CipherText stored = cipher.encrypt(new PlainText("ola@example.com"), keys);
+CipherText stored = CryptoUtil.aesEncrypt(new PlainText("ola@example.com"), keys, context);
 
 // Later, when the record is read
-PlainText email = cipher.decrypt(stored, keys);
+PlainText email = CryptoUtil.aesDecrypt(stored, keys, context);
 
 if (keys.needsReencryption(stored)) {
-    stored = cipher.encrypt(email, keys); // save this instead
+    stored = CryptoUtil.aesEncrypt(email, keys, context); // save this instead
 }
 ----
-
-A field that is copied to another row or column gives `BadCipherTextException`, and so does a context that is made in another way, for example with another number format. The context is not stored, so the values it is made from must not change.
 
 The format is `v1.keyid.<id>.<data>`, where the data is the Base64 encoded IV and encrypted text. The id is authenticated, but not secret. It can have up to 64 letters (a-z), digits, hyphens and underscores. Never use the same id for two different keys.
 
@@ -1000,7 +1012,7 @@ CipherText cipherText = CryptoUtil.postQuantumEncrypt(new PlainText("Secret mess
 PlainText plainText = CryptoUtil.postQuantumDecrypt(cipherText, keyPair.getPrivate());
 ----
 
-The format is `v1.<data>`, where the data is the Base64 encoded encapsulated key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`. Use `PostQuantumCipher` for `byte[]` and associated data.
+The format is `v1.<data>`, where the data is the Base64 encoded encapsulated key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`. Use `PostQuantumCipher` for `byte[]`.
 
 [source,java]
 .Post-quantum encryption of bytes, with the keys on disk
@@ -1381,7 +1393,7 @@ Damaged and mixed shares are detected. Someone who can replace enough shares can
 |Exception |Meaning
 
 |`BadCipherTextException`
-|The data cannot be decrypted. It is empty, corrupt, altered or in an unknown format, or the key or password is wrong. Also when bytes are decrypted with a method for text.
+|The data cannot be decrypted. It is empty, corrupt, altered or in an unknown format, or the key, password or associated data is wrong. Also when bytes are decrypted with a method for text.
 
 |`BadCipherConfigurationException`
 |Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.

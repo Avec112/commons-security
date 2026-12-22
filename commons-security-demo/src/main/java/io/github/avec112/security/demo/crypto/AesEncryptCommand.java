@@ -4,11 +4,11 @@ import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
@@ -40,11 +40,8 @@ public class AesEncryptCommand implements Callable<Integer> {
     @ArgGroup(multiplicity = "1")
     private SecretOption secret;
 
-    @Option(
-            names = {"--associated-data"},
-            defaultValue = "",
-            description = "Text to bind the result to, such as a user id. The same text is then needed to decrypt.")
-    private String associatedData;
+    @Mixin
+    private AssociatedDataOption associatedData;
 
     static class Input {
         @Option(
@@ -67,7 +64,7 @@ public class AesEncryptCommand implements Callable<Integer> {
         }
         AesCipher aesCipher = AesCipher.withDefaults()
                 .withKeySize(AesKeySize.ofBits(keySize))
-                .withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
+                .withAssociatedData(associatedData.bytes());
         if (input.file != null) {
             OutputFile.requireNew(out);
             if (secret.isKeyRing()) {
@@ -80,7 +77,8 @@ public class AesEncryptCommand implements Callable<Integer> {
             spec.commandLine().getOut().println("Encrypted file: " + out);
             return 0;
         }
-        // Alternative CryptoUtil.aesEncrypt(plainText, password) or CryptoUtil.aesEncrypt(plainText, key)
+        // Alternative CryptoUtil.aesEncrypt(plainText, password) or CryptoUtil.aesEncrypt(plainText, key,
+        // associatedData)
         PlainText plainText = new PlainText(input.text);
         CipherText cipherText;
         if (secret.isKeyRing()) {

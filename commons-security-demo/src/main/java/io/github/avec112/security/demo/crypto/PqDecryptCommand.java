@@ -1,8 +1,8 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.pq.PostQuantumCipher;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -25,10 +25,14 @@ public class PqDecryptCommand implements Callable<Integer> {
     @Mixin
     private PrivateKeyOption privateKey;
 
+    @Mixin
+    private AssociatedDataOption associatedData;
+
     @Override
     public Integer call() throws Exception {
-        // Alternative CryptoUtil.postQuantumDecrypt(cipherText, key);
-        PlainText plainText = PostQuantumCipher.withDefaults().decrypt(new CipherText(cipher), privateKey.load());
+        // Alternative PostQuantumCipher, which also decrypts bytes
+        PlainText plainText =
+                CryptoUtil.postQuantumDecrypt(new CipherText(cipher), privateKey.load(), associatedData.value());
         spec.commandLine().getOut().println("Decrypted: " + plainText.getValue());
         return 0;
     }

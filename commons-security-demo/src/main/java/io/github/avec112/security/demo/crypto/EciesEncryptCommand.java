@@ -1,13 +1,14 @@
 package io.github.avec112.security.demo.crypto;
 
+import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
-import io.github.avec112.security.crypto.ecc.EciesCipher;
 import java.nio.file.Path;
 import java.security.PublicKey;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
@@ -33,11 +34,14 @@ public class EciesEncryptCommand implements Callable<Integer> {
             description = "Public key file (PEM), as made by keygen.")
     private Path publicKey;
 
+    @Mixin
+    private AssociatedDataOption associatedData;
+
     @Override
     public Integer call() throws Exception {
         PublicKey key = KeyStorageUtil.loadPublicKey(publicKey);
-        // Alternative CryptoUtil.eciesEncrypt(plainText, key);
-        CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText(text), key);
+        // Alternative EciesCipher, which also encrypts bytes
+        CipherText cipherText = CryptoUtil.eciesEncrypt(new PlainText(text), key, associatedData.value());
         spec.commandLine().getOut().println("Encrypted: " + cipherText.getValue());
         return 0;
     }

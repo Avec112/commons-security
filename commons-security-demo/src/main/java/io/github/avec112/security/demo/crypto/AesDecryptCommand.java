@@ -3,11 +3,11 @@ package io.github.avec112.security.demo.crypto;
 import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.domain.PlainText;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
@@ -33,11 +33,8 @@ public class AesDecryptCommand implements Callable<Integer> {
     @ArgGroup(multiplicity = "1")
     private SecretOption secret;
 
-    @Option(
-            names = {"--associated-data"},
-            defaultValue = "",
-            description = "The same text as given to aes-encrypt, if any.")
-    private String associatedData;
+    @Mixin
+    private AssociatedDataOption associatedData;
 
     static class Input {
         @Option(
@@ -59,8 +56,7 @@ public class AesDecryptCommand implements Callable<Integer> {
             throw new ParameterException(spec.commandLine(), "--in and --out must be used together");
         }
         // The key size is read from the encrypted data
-        AesCipher aesCipher =
-                AesCipher.withDefaults().withAssociatedData(associatedData.getBytes(StandardCharsets.UTF_8));
+        AesCipher aesCipher = AesCipher.withDefaults().withAssociatedData(associatedData.bytes());
         if (input.file != null) {
             OutputFile.requireNew(out);
             if (secret.isKeyRing()) {
@@ -73,7 +69,8 @@ public class AesDecryptCommand implements Callable<Integer> {
             spec.commandLine().getOut().println("Decrypted file: " + out);
             return 0;
         }
-        // Alternative CryptoUtil.aesDecrypt(cipherText, password) or CryptoUtil.aesDecrypt(cipherText, key)
+        // Alternative CryptoUtil.aesDecrypt(cipherText, password) or CryptoUtil.aesDecrypt(cipherText, key,
+        // associatedData)
         CipherText cipherText = new CipherText(input.cipher);
         PlainText plainText;
         if (secret.isKeyRing()) {
