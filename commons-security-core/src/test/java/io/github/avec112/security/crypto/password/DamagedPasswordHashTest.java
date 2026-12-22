@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.CryptoUtil;
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.error.PasswordTooLongException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.crypto.scrypt.SCryptPasswordEncoder;
 
 /** A damaged hash is a wrong password when matching, and an error when it is upgraded. It is never in a message. */
 class DamagedPasswordHashTest {
@@ -73,34 +75,87 @@ class DamagedPasswordHashTest {
     /** Documented: BCrypt only uses the first 72 bytes. */
     @Test
     void bcryptOnlyUsesTheFirst72Bytes() {
-        Password original = new Password("a".repeat(72));
-        String bcrypt = PasswordEncoderUtil.encode(original, PasswordEncoderType.BCRYPT);
+        String bcrypt = PasswordEncoderUtil.encode(new Password("a".repeat(72)), PasswordEncoderType.BCRYPT);
 
         assertThat(PasswordEncoderUtil.matches(new Password("a".repeat(72) + "b"), bcrypt))
                 .isTrue();
         assertThatThrownBy(() -> PasswordEncoderUtil.encode(new Password("a".repeat(73)), PasswordEncoderType.BCRYPT))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(PasswordTooLongException.class);
     }
 
-    /** Documented: the bytes after the first 72 are not checked, but become a part of the new password. */
-    @Test
-    void upgradeFromBcryptUsesTheWholePassword() {
+    /** The bytes after the first 72 are not checked, and must not become a part of the new password. */
+    @ParameterizedTest
+    @EnumSource(PasswordEncoderType.class)
+    void upgradeFromBcryptRejectsPasswordThatItCannotConfirm(PasswordEncoderType target) {
         String bcrypt = PasswordEncoderUtil.encode(new Password("a".repeat(72)), PasswordEncoderType.BCRYPT);
         Password longer = new Password("a".repeat(72) + "b");
 
-        String upgraded = PasswordEncoderUtil.upgradePassword(longer, bcrypt);
-
-        assertThat(PasswordEncoderUtil.matches(longer, upgraded)).isTrue();
-        assertThat(PasswordEncoderUtil.matches(new Password("a".repeat(72)), upgraded))
-                .isFalse();
+        assertThatThrownBy(() -> PasswordEncoderUtil.upgradePassword(longer, bcrypt, target))
+                .isInstanceOf(PasswordTooLongException.class)
+                .message()
+                .doesNotContain(longer.getValue());
+        assertThatThrownBy(() -> CryptoUtil.upgradePassword(longer, bcrypt))
+                .isInstanceOf(PasswordTooLongException.class);
     }
 
-    /** Documented: the limit is in bytes, and this is 75. */
+    @Test
+    void upgradeFromBcryptAcceptsPasswordOf72Bytes() {
+        Password password = new Password("a".repeat(72));
+        String bcrypt = PasswordEncoderUtil.encode(password, PasswordEncoderType.BCRYPT);
+
+        String upgraded = PasswordEncoderUtil.upgradePassword(password, bcrypt);
+
+        assertThat(PasswordEncoderUtil.matches(password, upgraded)).isTrue();
+    }
+
+    /** An application that keeps the old hash for a too long password must not do so for a wrong one. */
+    @Test
+    void wrongPasswordIsNotReportedAsTooLong() {
+        String bcrypt = PasswordEncoderUtil.encode(PASSWORD, PasswordEncoderType.BCRYPT);
+
+        assertThatThrownBy(() -> PasswordEncoderUtil.upgradePassword(new Password("b".repeat(73)), bcrypt))
+                .isExactlyInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Only BCrypt has the limit. */
+    @Test
+    void longPasswordIsUpgradedFromOtherTypes() {
+        Password password = new Password("a".repeat(73));
+        String scrypt = PasswordEncoderUtil.encode(password, PasswordEncoderType.SCRYPT);
+
+        assertThat(PasswordEncoderUtil.matches(password, PasswordEncoderUtil.upgradePassword(password, scrypt)))
+                .isTrue();
+        assertThatThrownBy(() -> PasswordEncoderUtil.upgradePassword(password, scrypt, PasswordEncoderType.BCRYPT))
+                .isInstanceOf(PasswordTooLongException.class);
+    }
+
+    /** Documented: the limit is in bytes. Each character is 3 bytes, so 24 of them are 72, and 25 are 75. */
     @Test
     void bcryptLimitIsInBytes() {
-        Password password = new Password("€".repeat(25));
+        String bcrypt = PasswordEncoderUtil.encode(new Password("€".repeat(24)), PasswordEncoderType.BCRYPT);
+        Password longer = new Password("€".repeat(25));
 
-        assertThatThrownBy(() -> PasswordEncoderUtil.encode(password, PasswordEncoderType.BCRYPT))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> PasswordEncoderUtil.encode(longer, PasswordEncoderType.BCRYPT))
+                .isInstanceOf(PasswordTooLongException.class);
+        assertThatThrownBy(() -> PasswordEncoderUtil.upgradePassword(longer, bcrypt))
+                .isInstanceOf(PasswordTooLongException.class);
+    }
+
+    /** N was 2^16 up to 0.11.0. The first part of the hash is log2(N), r and p in hex. */
+    @Test
+    void scryptHashFromBeforeTheCostWasRaisedNeedsUpgrade() {
+        String old = "{scrypt}"
+                + SCryptPasswordEncoder.defaultsForSpringSecurity_v5_8().encode(PASSWORD.getValue());
+        assertThat(old).startsWith("{scrypt}$100801$");
+
+        assertThat(PasswordEncoderUtil.matches(PASSWORD, old)).isTrue();
+        assertThat(PasswordEncoderUtil.needsUpgrade(old, PasswordEncoderType.SCRYPT))
+                .isTrue();
+
+        String upgraded = PasswordEncoderUtil.upgradePassword(PASSWORD, old, PasswordEncoderType.SCRYPT);
+        assertThat(upgraded).startsWith("{scrypt}$110801$");
+        assertThat(PasswordEncoderUtil.matches(PASSWORD, upgraded)).isTrue();
+        assertThat(PasswordEncoderUtil.needsUpgrade(upgraded, PasswordEncoderType.SCRYPT))
+                .isFalse();
     }
 }

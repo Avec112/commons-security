@@ -49,6 +49,21 @@ class PasswordCommandsTest {
         assertThat(result.out()).isEqualTo("No upgrade needed");
     }
 
+    /** BCrypt can only confirm the first 72 bytes, so the rest must not become a part of the new password. */
+    @Test
+    void doesNotUpgradePasswordThatBcryptCannotConfirm() {
+        String password = "a".repeat(72);
+        String encoded = CliResult.run("crypto", "password", "encode", "--password", password, "--type", "bcrypt")
+                .valueOf("Encoded");
+
+        CliResult result =
+                CliResult.run("crypto", "password", "upgrade", "--password", password + "b", "--encoded", encoded);
+
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(result.out()).isEmpty();
+        assertThat(result.err()).contains("72 bytes");
+    }
+
     private static String encode(String type) {
         return CliResult.run("crypto", "password", "encode", "--password", "pass", "--type", type)
                 .valueOf("Encoded");

@@ -5,7 +5,7 @@
 :toc: macro
 :toclevels: 2
 :experimental:
-:project-version: 0.11.1-SNAPSHOT
+:project-version: 0.12.0-SNAPSHOT
 //ifdef::env-idea[:status:]
 //:status:
 //:toc: preamble
@@ -45,7 +45,7 @@ endif::[]
 = Commons Security: Cryptography made simple
 
 ifdef::status[]
-image:https://img.shields.io/badge/version-0.11.1--SNAPSHOT-blue[Version]
+image:https://img.shields.io/badge/version-0.12.0--SNAPSHOT-blue[Version]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/maven.yml?logo=github[Build status]
 image:https://img.shields.io/github/actions/workflow/status/Avec112/commons-security/codeql.yml?label=CodeQL&logo=github[CodeQL]
 image:https://coveralls.io/repos/github/Avec112/commons-security/badge.svg?branch=master[Coverage, link=https://coveralls.io/github/Avec112/commons-security?branch=master]
@@ -288,7 +288,7 @@ All classes are in packages under `io.github.avec112.security`. Start with `Cryp
 |`EciesCipher`, `EccCurve`
 
 |`crypto.error`
-|`BadCipherTextException`, `BadCipherConfigurationException`, `PlainTextTooLongException`
+|`BadCipherTextException`, `BadCipherConfigurationException`, `PlainTextTooLongException`, `PasswordTooLongException`
 
 |`crypto.hybrid`
 |`HybridCipher`, `HybridEncryptionResult`
@@ -1176,7 +1176,7 @@ The library does not check how strong a password is. The application must do tha
 
 === Choosing an Algorithm
 
-Use the default, `ARGON2`, unless something requires another one. The parameters cannot be chosen, and those of `SCRYPT` and `PBKDF2` are below what OWASP recommends:
+Use the default, `ARGON2`, unless something requires another one. The parameters cannot be chosen, and those of `PBKDF2` are below what OWASP recommends:
 
 [cols="1,2,3"]
 |===
@@ -1187,8 +1187,8 @@ Use the default, `ARGON2`, unless something requires another one. The parameters
 |For all new passwords. This is the OWASP minimum.
 
 |`SCRYPT`
-|N=2^16^, r=8, p=1
-|Only for existing hashes. OWASP recommends at least N=2^17^ with p=1, or N=2^16^ with p=2.
+|N=2^17^, r=8, p=1
+|If `ARGON2` cannot be used. OWASP recommends these parameters. Each hash needs 128 MiB of memory. Up to `0.11.0`, N was 2^16^. Such hashes still match, and `needsUpgrade()` with `SCRYPT` gives `true` for them.
 
 |`BCRYPT`
 |Cost 10
@@ -1199,7 +1199,7 @@ Use the default, `ARGON2`, unless something requires another one. The parameters
 |Only if FIPS 140 requires it. OWASP recommends 600 000 iterations. The hash does not store the number, so it cannot be raised for existing hashes, and `needsUpgrade()` cannot see it.
 |===
 
-The limit of BCrypt is 72 bytes in UTF-8, not 72 characters. `€` is 3 bytes, so 25 of them are too long. `encode()` throws `IllegalArgumentException` for a longer password, so do not choose `BCRYPT` for new passwords, in particular when they can have characters outside ASCII.
+The limit of BCrypt is 72 bytes in UTF-8, not 72 characters. `€` is 3 bytes, so 25 of them are too long. `encode()` throws `PasswordTooLongException` for a longer password, so do not choose `BCRYPT` for new passwords, in particular when they can have characters outside ASCII.
 
 === Encoding
 Encode the password when the user chooses it, and store the result.
@@ -1233,7 +1233,7 @@ final boolean isMatching = CryptoUtil.matchesPassword(rawPassword, encodedPasswo
 
 NOTE: A blank password never matches, and neither does a damaged encoded password. Both give `false`, not an exception. Checking for upgrades and upgrading throw `IllegalArgumentException` for a damaged encoded password, and the message does not include it.
 
-NOTE: BCrypt only uses the first 72 bytes of the password. Longer passwords cannot be encoded with BCrypt, but a password that starts with the same 72 bytes matches an existing BCrypt hash, since hashes from other systems can depend on that.
+NOTE: BCrypt only uses the first 72 bytes of the password. Longer passwords cannot be encoded with BCrypt, but a password that starts with the same 72 bytes matches an existing BCrypt hash, since hashes from other systems can depend on that. Such a password cannot be upgraded, see <<upgrading-passwords>>.
 
 NOTE: The cost of a match is a part of the hash, so a manipulated hash could use all the memory or keep the CPU busy for hours. A hash that costs too much counts as damaged and never matches. The limits are 2 GiB of memory, 4 GiB for the memory multiplied by the iterations of `ARGON2` or the parallelization of `SCRYPT`, a parallelism of 255 for `ARGON2`, and a cost of 17 for `BCRYPT`. They only matter for hashes from other systems. A hash within the limits can still take several seconds, and needs as much memory as it says.
 
@@ -1258,11 +1258,16 @@ if (CryptoUtil.matchesPassword(rawPassword, storedEncodedPassword)) {
 
     // Check if password needs upgrade to ARGON2
     if (CryptoUtil.needsPasswordUpgrade(storedEncodedPassword)) {
-        // Upgrade to ARGON2
-        String upgradedPassword = CryptoUtil.upgradePassword(rawPassword, storedEncodedPassword);
+        try {
+            // Upgrade to ARGON2
+            String upgradedPassword = CryptoUtil.upgradePassword(rawPassword, storedEncodedPassword);
 
-        // Save upgraded password back to database
-        updateUserPasswordInDatabase(upgradedPassword);
+            // Save upgraded password back to database
+            updateUserPasswordInDatabase(upgradedPassword);
+        } catch (PasswordTooLongException e) {
+            // BCrypt could only confirm the first 72 bytes. The user is still logged in, and the old hash is kept
+            askUserToChooseNewPassword();
+        }
     }
 }
 ----
@@ -1286,7 +1291,7 @@ if (PasswordEncoderUtil.needsUpgrade(storedEncodedPassword)) {
 }
 ----
 
-NOTE: A BCrypt hash can only confirm the first 72 bytes of the password, but `upgradePassword()` stores a hash of all of it. If the user makes a typing error after byte 72 at that login, the password with the error becomes the new password. If this matters, check that the password has at most 72 bytes in UTF-8 before upgrading from `BCRYPT`, and let the user choose a new one if it is longer.
+IMPORTANT: Catch `PasswordTooLongException` when there can be `BCRYPT` hashes, as in the first example. A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, so `upgradePassword()` rejects a longer password that matches. Otherwise a typing error after byte 72 would become a part of the new password. Without the `catch`, users with such passwords can no longer log in. A wrong password and a damaged hash give other `IllegalArgumentException`, so do not catch that one instead.
 
 TIP: Password upgrades happen transparently during user login, ensuring a smooth migration path without disrupting users.
 
@@ -1385,7 +1390,7 @@ Damaged and mixed shares are detected. Someone who can replace enough shares can
 |The key has the wrong type or is too weak for the signature or HMAC.
 
 |`IllegalArgumentException`
-|An argument is not valid, such as a blank password, text that is not valid Unicode, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key.
+|An argument is not valid, such as a blank password, text that is not valid Unicode, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key, and `PasswordTooLongException` that the password is too long for BCrypt.
 
 |`NullPointerException`
 |An argument is missing. `PlainText`, `CipherText`, `Password`, `Secret` and `Share` also reject `null`, but accept empty values.

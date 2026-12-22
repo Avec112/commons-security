@@ -1,7 +1,9 @@
 package io.github.avec112.security.crypto.password;
 
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.error.PasswordTooLongException;
 import io.github.avec112.security.internal.Utf8;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -25,8 +27,9 @@ import org.springframework.security.crypto.scrypt.SCryptPasswordEncoder;
  * The encoded password must start with a prefix in lower case that tells the encoding type.
  * For example, "{argon2}$argon2id$v=..." indicates the use of Argon2 encoding.
  *
- * BCrypt only uses the first 72 bytes of the password in UTF-8. A longer password cannot be encoded with BCrypt, but it
- * matches a BCrypt hash of its first 72 bytes, since hashes from other systems can depend on that.
+ * BCrypt only uses the first 72 bytes of the password in UTF-8. A longer password matches a BCrypt hash of its first 72
+ * bytes, since hashes from other systems can depend on that. It cannot be encoded with BCrypt, or upgraded from it, which
+ * gives {@link PasswordTooLongException}.
  *
  * The cost of a match is a part of the encoded password, except for PBKDF2. An encoded password counts as damaged if it
  * needs more than 2 GiB of memory, or if the memory multiplied by the Argon2 iterations or the SCrypt parallelization is more
@@ -48,6 +51,15 @@ public class PasswordEncoderUtil {
     private static final int ARGON2_MEMORY_KIB = 19 * 1024;
     private static final int ARGON2_ITERATIONS = 2;
 
+    // One of the choices that OWASP recommends. It was N=2^16 up to 0.11.0
+    private static final int SCRYPT_CPU_COST = 1 << 17; // N
+    private static final int SCRYPT_MEMORY_COST = 8; // r
+    private static final int SCRYPT_PARALLELIZATION = 1; // p
+    private static final int SCRYPT_HASH_BYTES = 32;
+    private static final int SCRYPT_SALT_BYTES = 16;
+
+    private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
+
     private static final Map<String, PasswordEncoder> ENCODERS;
     private static final Map<PasswordEncoderType, PasswordEncoder> DELEGATING_ENCODERS;
     private static final PasswordEncoderType DEFAULT_ENCODER = PasswordEncoderType.ARGON2;
@@ -62,7 +74,14 @@ public class PasswordEncoderUtil {
                         ARGON2_PARALLELISM,
                         ARGON2_MEMORY_KIB,
                         ARGON2_ITERATIONS));
-        map.put(PasswordEncoderType.SCRYPT.id(), SCryptPasswordEncoder.defaultsForSpringSecurity_v5_8());
+        map.put(
+                PasswordEncoderType.SCRYPT.id(),
+                new SCryptPasswordEncoder(
+                        SCRYPT_CPU_COST,
+                        SCRYPT_MEMORY_COST,
+                        SCRYPT_PARALLELIZATION,
+                        SCRYPT_HASH_BYTES,
+                        SCRYPT_SALT_BYTES));
         map.put(PasswordEncoderType.BCRYPT.id(), new BCryptPasswordEncoder());
         map.put(PasswordEncoderType.PBKDF2.id(), Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8());
         ENCODERS = Collections.unmodifiableMap(map);
@@ -108,10 +127,14 @@ public class PasswordEncoderUtil {
      * @param password the plaintext password to encode; must not be blank
      * @param encoderType the type of password encoder to use for encoding; must not be null
      * @return the encoded password as a string
+     * @throws PasswordTooLongException if the type is BCRYPT, and the password has more than 72 bytes in UTF-8
      */
     public static String encode(Password password, PasswordEncoderType encoderType) {
         requirePassword(password);
         Objects.requireNonNull(encoderType);
+        if (encoderType == PasswordEncoderType.BCRYPT) {
+            requireWithinBcryptLimit(password);
+        }
 
         PasswordEncoder passwordEncoder = delegating(encoderType);
         return passwordEncoder.encode(password.getValue());
@@ -224,13 +247,16 @@ public class PasswordEncoderUtil {
      * This method verifies the raw password against the old encoded password,
      * and if valid, re-encodes it with the target encoder type.
      *
-     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, but the new hash is of all of it. A
-     * typing error after that becomes a part of the new password.</p>
+     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8. A longer password is rejected, since a
+     * typing error after that would become a part of the new password. Keep the old hash, and let the user choose a new
+     * password.</p>
      *
      * @param rawPassword the plaintext password to verify and re-encode
      * @param oldEncodedPassword the currently encoded password
      * @param targetType the desired password encoder type for the upgrade
      * @return the newly encoded password with the target encoder type
+     * @throws PasswordTooLongException if the password matches, but the old or the new type is BCRYPT, and the password has
+     *     more than 72 bytes in UTF-8
      * @throws IllegalArgumentException if the raw password does not match the old encoded password, or the old encoded
      *     password is damaged
      */
@@ -244,6 +270,9 @@ public class PasswordEncoderUtil {
         if (!matches(rawPassword, oldEncodedPassword)) {
             throw new IllegalArgumentException("Raw password does not match the encoded password");
         }
+        if (getPasswordEncoderType(oldEncodedPassword) == PasswordEncoderType.BCRYPT) {
+            requireWithinBcryptLimit(rawPassword);
+        }
 
         // Re-encode with the target encoder type
         return encode(rawPassword, targetType);
@@ -254,13 +283,17 @@ public class PasswordEncoderUtil {
      * This method verifies the raw password against the old encoded password,
      * and if valid, re-encodes it with ARGON2.
      *
-     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, but the new hash is of all of it. A
-     * typing error after that becomes a part of the new password.</p>
+     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8. A longer password is rejected, since a
+     * typing error after that would become a part of the new password. Keep the old hash, and let the user choose a new
+     * password.</p>
      *
      * @param rawPassword the plaintext password to verify and re-encode
      * @param oldEncodedPassword the currently encoded password
      * @return the newly encoded password with ARGON2
-     * @throws IllegalArgumentException if the raw password does not match the old encoded password
+     * @throws PasswordTooLongException if the password matches, but the old type is BCRYPT, and the password has more than 72
+     *     bytes in UTF-8
+     * @throws IllegalArgumentException if the raw password does not match the old encoded password, or the old encoded
+     *     password is damaged
      */
     public static String upgradePassword(Password rawPassword, String oldEncodedPassword) {
         return upgradePassword(rawPassword, oldEncodedPassword, DEFAULT_ENCODER);
@@ -292,5 +325,14 @@ public class PasswordEncoderUtil {
         Objects.requireNonNull(password, "password cannot be null");
         Validate.notBlank(password.getValue(), "password cannot be blank");
         Utf8.requireValid(password.getValue());
+    }
+
+    private static void requireWithinBcryptLimit(Password password) {
+        byte[] bytes = Utf8.encode(password.getValue());
+        Arrays.fill(bytes, (byte) 0);
+        if (bytes.length > BCRYPT_MAX_PASSWORD_BYTES) {
+            throw new PasswordTooLongException("BCrypt only uses the first " + BCRYPT_MAX_PASSWORD_BYTES
+                    + " bytes of a password, and this is longer");
+        }
     }
 }

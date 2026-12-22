@@ -9,6 +9,7 @@ import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.crypto.error.PasswordTooLongException;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.mac.HmacUtil;
@@ -592,13 +593,17 @@ public class CryptoUtil {
      * This method verifies the raw password against the old encoded password,
      * and if valid, re-encodes it with ARGON2.
      *
-     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, but the new hash is of all of it. A
-     * typing error after that becomes a part of the new password.</p>
+     * <p>A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8. A longer password is rejected, since a
+     * typing error after that would become a part of the new password. Keep the old hash, and let the user choose a new
+     * password.</p>
      *
      * @param rawPassword the plaintext password to verify and re-encode
      * @param oldEncodedPassword the currently encoded password
      * @return the newly encoded password with ARGON2
-     * @throws IllegalArgumentException if the raw password does not match the old encoded password
+     * @throws PasswordTooLongException if the password matches, but the old type is BCRYPT, and the password has more than 72
+     *     bytes in UTF-8
+     * @throws IllegalArgumentException if the raw password does not match the old encoded password, or the old encoded
+     *     password is damaged
      */
     public static String upgradePassword(Password rawPassword, String oldEncodedPassword) {
         return PasswordEncoderUtil.upgradePassword(rawPassword, oldEncodedPassword);
