@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.crypto.SecretKey;
 
@@ -87,6 +88,33 @@ public final class KeyRing {
     public boolean needsReencryption(byte[] data) throws BadCipherTextException {
         Validate.nonNull(data, "data");
         return !currentId.equals(AesCipher.keyIdOf(data));
+    }
+
+    /**
+     * Returns the id of the key that the data is encrypted with, for example to count how much data still needs an old key.
+     * No key is needed. Only the id is read, so this does not tell whether the data is genuine, or can be decrypted. The id is
+     * not authenticated before the data is decrypted, so do not trust it for anything else.
+     *
+     * @param cipherText data encrypted with a key ring or an AES key
+     * @return the key id, or empty if the data is encrypted with an AES key without a key ring
+     * @throws BadCipherTextException if the data is in another format, for example because it belongs to a password
+     */
+    public static Optional<String> keyIdOf(CipherText cipherText) throws BadCipherTextException {
+        Validate.nonNull(cipherText, "cipherText");
+        return Optional.ofNullable(AesCipher.keyIdOf(cipherText.getValue().strip()));
+    }
+
+    /**
+     * Returns the id of the key that the data is encrypted with. The same as {@link #keyIdOf(CipherText)}, for bytes. Streams
+     * and files are not supported.
+     *
+     * @param data data encrypted with a key ring or an AES key
+     * @return the key id, or empty if the data is encrypted with an AES key without a key ring
+     * @throws BadCipherTextException if the data is in another format, for example because it belongs to a password
+     */
+    public static Optional<String> keyIdOf(byte[] data) throws BadCipherTextException {
+        Validate.nonNull(data, "data");
+        return Optional.ofNullable(AesCipher.keyIdOf(data));
     }
 
     /** Has the ids, which are not secret, but not the keys. */

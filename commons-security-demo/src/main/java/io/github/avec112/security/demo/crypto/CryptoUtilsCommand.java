@@ -9,6 +9,7 @@ import picocli.CommandLine;
         subcommands = {
             AesEncryptCommand.class,
             AesDecryptCommand.class,
+            AesKeyIdCommand.class,
             KeygenCommand.class,
             SecretKeygenCommand.class,
             HybridEncryptCommand.class,

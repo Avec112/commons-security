@@ -66,6 +66,23 @@ class AesKeyRotationTest {
     }
 
     @Test
+    void printsTheKeyId() {
+        String withId = CliResult.run("crypto", "aes-encrypt", "--text", "Secret", "--key", oldKey)
+                .valueOf("Encrypted");
+        String withoutId = CliResult.run(
+                        "crypto", "aes-encrypt", "--text", "Secret", "--key-file", oldKey.replace("2026=", ""))
+                .valueOf("Encrypted");
+
+        assertThat(keyId(withId).valueOf("Key id")).isEqualTo("2026");
+        assertThat(keyId(withoutId).out()).startsWith("No key id");
+        assertThat(keyId("v1.256.AAAA").exitCode()).isEqualTo(1); // encrypted with a password
+    }
+
+    private static CliResult keyId(String cipher) {
+        return CliResult.run("crypto", "aes-key-id", "--cipher", cipher);
+    }
+
+    @Test
     void failsWhenTheKeyIsGone() {
         String cipher = CliResult.run("crypto", "aes-encrypt", "--text", "Secret", "--key", oldKey)
                 .valueOf("Encrypted");

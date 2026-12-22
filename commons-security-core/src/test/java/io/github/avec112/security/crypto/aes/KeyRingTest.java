@@ -160,6 +160,43 @@ class KeyRingTest {
     }
 
     @Test
+    void keyIdTellsWhichKeyTheDataUses() throws Exception {
+        assertThat(KeyRing.keyIdOf(CIPHER.encrypt(PLAIN_TEXT, before))).contains(before.currentId());
+        assertThat(KeyRing.keyIdOf(CIPHER.encrypt(PLAIN_TEXT, after))).contains(after.currentId());
+        assertThat(KeyRing.keyIdOf(CIPHER.encrypt(BYTES, before))).contains(before.currentId());
+        assertThat(KeyRing.keyIdOf(CIPHER.encrypt(BYTES, after))).contains(after.currentId());
+    }
+
+    /** Text from a database can have a line break at the end, which is also ignored when it is decrypted. */
+    @Test
+    void keyIdIgnoresSurroundingWhitespace() throws Exception {
+        String value = CIPHER.encrypt(PLAIN_TEXT, before).getValue();
+
+        assertThat(KeyRing.keyIdOf(new CipherText(" " + value + "\n"))).contains(before.currentId());
+    }
+
+    @Test
+    void dataEncryptedWithoutAKeyRingHasNoKeyId() throws Exception {
+        assertThat(KeyRing.keyIdOf(CIPHER.encrypt(PLAIN_TEXT, newKey))).isEmpty();
+        assertThat(KeyRing.keyIdOf(CIPHER.encrypt(BYTES, newKey))).isEmpty();
+    }
+
+    @Test
+    void otherDataCannotHaveAKeyId() throws Exception {
+        Password password = new Password("password");
+        CipherText text = CIPHER.encrypt(PLAIN_TEXT, password);
+        byte[] bytes = CIPHER.encrypt(BYTES, password);
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        CIPHER.encrypt(new ByteArrayInputStream(BYTES), stream, before);
+
+        assertThatThrownBy(() -> KeyRing.keyIdOf(text)).isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> KeyRing.keyIdOf(bytes)).isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> KeyRing.keyIdOf(new CipherText(""))).isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> KeyRing.keyIdOf(new byte[0])).isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> KeyRing.keyIdOf(stream.toByteArray())).isInstanceOf(BadCipherTextException.class);
+    }
+
+    @Test
     void dataForAPasswordDoesNotBelongToAKeyRing() throws Exception {
         CipherText cipherText = CIPHER.encrypt(PLAIN_TEXT, new Password("password"));
 
