@@ -136,6 +136,9 @@ The example releases `0.10.1`. Nothing is pushed or published before the dry run
 ```bash
 mvn versions:set -DnewVersion=0.10.1 -DgenerateBackupPoms=false
 # Update the version in README.adoc (project-version, badge, Installation) and commons-security-demo/README.md
+# Replace the chapter "What's New" in README.adoc, right after Overview, with one for this version: four to six short points
+# from the release notes, with what those who upgrade must do first. It only covers the latest version, and links to the
+# release notes for older ones
 
 # Build, test and put the files in a local directory
 mvn clean deploy -DaltDeploymentRepository=local::default::file://$(pwd)/target/staging-deploy

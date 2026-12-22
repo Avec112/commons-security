@@ -74,7 +74,26 @@ See <<security-model>> for what the library does not protect against.
 
 == Overview
 
-*Commons Security* is a Java library with several encryption features for `Java 17` and higher built on top of __Java Cryptography Architecture__ (JCA)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Architecture] and __Java Cryptography Extension__ (JCE)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Extension] with __Bouncy Castle__footnote:[https://www.bouncycastle.org/] as provider. The library hides the implementation behind a simple and easy to use API. The defaults are chosen for you: algorithm, key size, IV, salt and iterations. When you need other settings, use the classes behind it directly.
+*Commons Security* helps Java applications to encrypt data, sign it, detect changes to it, and store keys and passwords safely. You do not need to know cryptography to use it, see <<the-basics>>.
+
+The library is for `Java 17` and higher, and is built on top of __Java Cryptography Architecture__ (JCA)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Architecture] and __Java Cryptography Extension__ (JCE)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Extension] with __Bouncy Castle__footnote:[https://www.bouncycastle.org/] as provider. The library hides the implementation behind a simple and easy to use API. The defaults are chosen for you: algorithm, key size, IV, salt and iterations. When you need other settings, use the classes behind it directly.
+
+[[whats-new]]
+== What's New in 0.12.0
+
+Check these two before you upgrade from `0.11.0`:
+
+* **Catch `PasswordTooLongException` if you upgrade password hashes at login.** `upgradePassword()` now rejects a password of more than 72 bytes when the old hash is `BCRYPT`. Without the `catch`, users with such passwords can no longer log in. See <<upgrading-passwords>>.
+* **Check password hashes that come from other systems, and the memory if you use `SCRYPT`.** Hashes that cost too much to check no longer match, see <<matching>>. A new `SCRYPT` hash needs 128 MiB of memory, twice as much as before. The default, `ARGON2`, is unchanged.
+
+These are new:
+
+* **Bind encrypted text to the place it belongs.** Give the methods in `CryptoUtil` a text such as `"customer/email/42"` as the last argument. The encrypted text can then not be moved to another customer without being detected. See <<associated-data>>.
+* **A forgotten check no longer accepts everything.** `requireValidSignature()` and `requireValidHmac()` throw an exception when a signature or an HMAC is not valid. The methods that return a `boolean` are still there. See <<signing-with-any-key>> and <<hmac>>.
+* **See which key encrypted data needs.** `KeyRing.keyIdOf()` tells it without any key, for example to count what is left for an old key. See <<replacing-keys>>.
+* **Post-quantum keys of a fixed type.** `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` give the same type of key in every version. See <<post-quantum-cryptography>>.
+
+Everything that is encrypted, signed or stored with `0.10.0` or later can still be read. All changes, also in older versions, are in the https://github.com/Avec112/commons-security/releases[release notes].
 
 == Installation
 
@@ -105,7 +124,7 @@ The library is written in Java only, and is tested with Java 17 on Linux, Window
 | A read-only file is replaced when a key is saved | Yes | Yes | No
 |===
 
-On Windows, store secret keys in a directory that only the user of the application has access to. See <<key-storage-and-management>>.
+On Windows, store secret keys in a directory that only the user of the application has access to. See <<how-key-files-are-written>>.
 
 === Upgrading from 0.10.x
 
@@ -203,7 +222,107 @@ The methods that use a key, such as to encrypt, decrypt, sign, make an HMAC or l
 
 The other examples leave out the class, the imports and `throws`. <<packages>> says where each class is.
 
+== The Basics
+
+You do not need to know cryptography to use this library, and you do not have to choose an algorithm. The methods in `CryptoUtil` do that for you. This chapter explains the words that the rest of the documentation uses.
+
+=== Keys
+
+A key is a random value that a computer makes, and that nobody can guess. Anyone who has it can read the data. If it is lost, nobody can, not even you. Store it in another place than the data, see <<key-storage-and-management>>.
+
+* **One key** both locks and unlocks. Use it when your own application does both. This is called _symmetric_ encryption.
+* **A key pair** is two keys that belong together. You give the _public key_ to anyone, and keep the _private key_ to yourself. What others lock with your public key, only your private key can unlock. They can then send you something secret without the two of you sharing a key first. This is called _asymmetric_ encryption.
+
+=== Encryption, Signature, HMAC or Digest
+
+Encryption hides the content. The others do not, but they show something about it:
+
+[cols="1,3,3"]
+|===
+| |What it does |Which key
+
+|Encryption
+|Hides the content. In this library, it also detects if the encrypted data has been altered.
+|One key, or a key pair where the public key locks and the private key unlocks.
+
+|Signature
+|Shows who the data comes from, and that it has not been altered.
+|A key pair the other way around. The private key signs, and anyone with the public key can check it.
+
+|HMAC
+|Shows that the data has not been altered by anyone without the key.
+|One key both makes and checks it. Use it within your own application.
+
+|Digest
+|Gives a short fingerprint of the data, to compare or identify it.
+|No key. Anyone can make one, so it does not show who the data comes from.
+|===
+
+=== Passwords
+
+A password is not a key. People choose passwords that can be guessed, and a computer can try a great many of them. The methods that take a password are therefore slow on purpose, so that each guess costs time.
+
+There are two different tasks:
+
+* **A password that unlocks data.** Encrypt with a `Password`, see <<aes-encryption-with-a-password>>.
+* **A password that a user logs in with.** You never need to read it again, only to check it. Do not encrypt it, but store the result of `encodePassword()`, see <<storing-user-passwords>>.
+
+=== Names You Will Meet
+
+You do not have to remember these. Come back when you meet one of them.
+
+[cols="1,4"]
+|===
+|Name |What it is
+
+|AES
+|Encrypts with one key. It is fast and used everywhere, also inside the methods that encrypt with a public key.
+
+|GCM
+|The way AES is used for data here. It makes decryption fail if the data has been altered.
+
+|IV and salt
+|Random values that make each result different, also when the same text is encrypted twice. The library makes them and stores them with the result.
+
+|RSA
+|The oldest type of key pair that is still common, with large keys. It can be used for encryption or for signatures. Use it when others require it.
+
+|ECC
+|A newer type of key pair, with small and fast keys. An _EC key_ can be used for encryption or for signatures.
+
+|ECIES
+|Encrypts with an EC key. Use it when you make the keys yourself.
+
+|Ed25519
+|Signs with its own type of ECC key, which cannot encrypt. It is the first choice for signatures.
+
+|ECDSA
+|Signs with an EC key. Use it when others require it.
+
+|X-Wing
+|Encrypts with a type of key pair that is made to resist future quantum computers.
+
+|ML-DSA
+|Signs with a type of key pair that is made to resist future quantum computers.
+
+|SHA-2
+|Makes digests, and is a part of HMAC. `SHA-256` and `SHA-512/256` are variants of it.
+
+|HMAC
+|Shows that data has not been altered, with one key.
+
+|Argon2
+|Makes the hash that you store instead of the password of a user. It is slow and needs much memory, so guessing is expensive.
+
+|Shamir
+|Splits a secret into shares, so that several people must bring theirs to get it back.
+|===
+
+The number in `AES-256` or `RSA-3072` is the size of the key in bits. It can only be compared with other keys of the same type: an EC key of 256 bits is about as strong as an RSA key of 3072.
+
 == Which Method Should I Use?
+
+Find what you want to do. The words are explained in <<the-basics>>.
 
 [cols="5,6"]
 |===
@@ -222,10 +341,10 @@ The other examples leave out the class, the imports and `throws`. <<packages>> s
 |`aesEncrypt()` with a `Password`
 
 |Encrypt a large file
-|`AesCipher.encrypt(in, out, key)`
+|`AesCipher.encryptFile()`, see <<large-files-and-streams>>
 
 |Encrypt for someone else, with their public key
-|`eciesEncrypt()` for an EC key, `hybridEncrypt()` for an RSA key
+|`eciesEncrypt()` for an EC key, `hybridEncrypt()` for an RSA key, see <<asymmetric-encryption>>
 
 |Encrypt for someone else, and keep it secret for many years
 |`postQuantumEncrypt()`, see <<post-quantum-cryptography>>
@@ -246,7 +365,7 @@ The other examples leave out the class, the imports and `throws`. <<packages>> s
 |`splitSecret()` and `combineShares()`
 |===
 
-If you are unsure, start with an AES key.
+If you are unsure, start with `aesEncrypt()` and an AES key, as in <<quick-start>>.
 
 === Some common classes
 
@@ -325,21 +444,21 @@ All classes are in packages under `io.github.avec112.security`. Start with `Cryp
 
 == Symmetric Encryption
 
-Symmetric encryption uses the same key for both encryption and decryption. This library supports AES encryption.
+**What it is for:** Your own application stores something that others must not be able to read, such as personal data in a database, and reads it again later.
+
+**How it works:** The same key both locks and unlocks. Your application makes the key once, stores it in a safe place, and uses it every time. Decryption fails if someone has altered the encrypted data.
+
+**What it does not do:** It does not protect the data from someone who also gets the key, so do not store the two together. If others are to send you something secret, you would have to share the key with them first. Use <<asymmetric-encryption>> for that.
+
+**If you are unsure:** Use `aesEncrypt()` with a key from `KeyGeneratorUtil.generateAesKey()`. Use a password only when a person has to remember it.
 
 === AES Encryption
 
-__The Advanced Encryption Standard__ (AES)footnote:[https://en.wikipedia.org/wiki/Advanced_Encryption_Standard], also known by its original name Rijndael is a specification for the encryption of electronic data established by the U.S. National Institute of Standards and Technology (NIST) in 2001.
-
-TIP: AES is fast and can encrypt large data: a file or stream can be up to 256 TiB. A symmetric key can be shared (distributed) by using _RSA public key encryption_, _Diffie-Hellman_ or even
-_Shamir's Secret Sharing_ if needed.
-
-Mode: `GCM` +
-Key sizes supported: `128`, `192`, `256` (default)
+AES is the algorithm that the library uses for this. The key is either random and stored by your application, or made from a password.
 
 ==== AES Encryption with a Key
 
-Use an AES key when the key is made and stored by an application. This is the right choice for most applications. It is much faster, since no key has to be derived, and stronger than most passwords. The key must come from `KeyGeneratorUtil.generateAesKey()` or `KeyStorageUtil`, never from a password or a text, for example with `new SecretKeySpec(text.getBytes(), "AES")`. Use the methods with `Password` for passwords.
+Use an AES key when the key is made and stored by an application. This is the right choice for most applications. It is much faster than a password, since no key has to be derived, and stronger than most passwords.
 
 [source,java]
 .AES encryption and decryption with a key
@@ -350,17 +469,21 @@ CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), key)
 PlainText plainText = CryptoUtil.aesDecrypt(cipherText, key);
 ----
 
-The format is `v1.key.<data>`, where the data is the Base64 encoded IV and encrypted text. The key size is decided by the key.
+Make the key once and store it, see <<storing-and-loading-aes-keys>>. A new key cannot read what the old one has encrypted. A wrong key or altered data gives `BadCipherTextException`.
+
+IMPORTANT: The key must come from `KeyGeneratorUtil.generateAesKey()` or `KeyStorageUtil`, never from a password or a text, for example with `new SecretKeySpec(text.getBytes(), "AES")`. Use the methods with `Password` for passwords.
 
 NOTE: The IV is random, so one key can encrypt at most 2^32^ (about four billion) texts and byte arrays in total, counted over every program and machine that uses it (NIST SP 800-38D). Replace it with a key ring before that, see <<replacing-keys>>. Files and streams do not count, since each of them gets its own key.
 
+The format is `v1.key.<data>`, where the data is the Base64 encoded IV and encrypted text. The key size is decided by the key.
+
 ==== AES Encryption with a Password
 
-Use a password when a person has to remember it.
+Use a password when a person has to remember it. The library makes a key from the password, with 600 000 rounds of calculation (_iterations_) so that each guess takes time.
 
 WARNING: Each operation deliberately takes a noticeable amount of time, since the key is derived from the password. Use an AES key to encrypt many values.
 
-IMPORTANT: Anyone who has the encrypted data can try passwords on their own computers, without any limit. The 600 000 iterations make each guess slower, but a short or predictable password is still found. Use a long passphrase that is not used elsewhere, or an AES key.
+IMPORTANT: Anyone who has the encrypted data can try passwords on their own computers, without any limit. The iterations make each guess slower, but a short or predictable password is still found. Use a long passphrase that is not used elsewhere, or an AES key.
 
 [source,java]
 .AES encryption and decryption using `CryptoUtil` with `GCM`@`256`-bit
@@ -369,6 +492,8 @@ Password password = new Password("plank-ozone-ferry-sixty-mural-quiet"); // a lo
 CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("Secret text"), password);
 PlainText plainText = CryptoUtil.aesDecrypt(cipherText, password);
 ----
+
+A wrong password or altered data gives `BadCipherTextException`.
 
 [source,java]
 .Alternative using `AesCipher` with custom key size
@@ -384,13 +509,24 @@ PlainText plainText = cipher.decrypt(cipherText, password);
 
 The key size is stored in the cipher text, so the recipient does not need to know it. The format is `v1.<key size>.<data>`, where the data is the Base64 encoded salt, IV and encrypted text. The header is authenticated. `v1` means `GCM` with a key derived by PBKDF2 (HMAC-SHA256, 600 000 iterations).
 
-A wrong password or altered data gives `BadCipherTextException`.
+==== Algorithm and Key Sizes
+
+__The Advanced Encryption Standard__ (AES)footnote:[https://en.wikipedia.org/wiki/Advanced_Encryption_Standard], also known by its original name Rijndael is a specification for the encryption of electronic data established by the U.S. National Institute of Standards and Technology (NIST) in 2001.
+
+Mode: `GCM` +
+Key sizes supported: `128`, `192`, `256` (default)
+
+TIP: AES is fast and can encrypt large data: a file or stream can be up to 256 TiB. A symmetric key can be shared (distributed) by using <<asymmetric-encryption>>, _Diffie-Hellman_ or even <<shamirs-secret-sharing>> if needed.
 
 === Large Files and Streams
 
-`AesCipher` can encrypt files and streams of up to 256 TiB without keeping the data in memory, with a password, an AES key or a key ring.
+**What it is for:** Encrypting files that are too large to keep in memory, and data that comes from or goes to something else, such as an upload or a database.
 
-Use `encryptFile()` and `decryptFile()` for files. Use streams when the data comes from or goes to something else, such as an upload or a database.
+**How it works:** `AesCipher` reads, encrypts and writes a small part at a time. It takes a password, an AES key or a key ring, and the data can be up to 256 TiB.
+
+**What it does not do:** It cannot check all of a stream before the first part is written. Files do not have this problem, since a decrypted file is not there until all of it has been checked.
+
+**If you are unsure:** Use `encryptFile()` and `decryptFile()`. Use streams only when the data is not in a file.
 
 [source,java]
 .Encrypt and decrypt a file
@@ -426,8 +562,6 @@ try (InputStream in = storage.newInputStream("report.pdf.enc");
 
 WARNING: A stream is written as it is decrypted. If an exception is thrown, what has been written is incomplete and must be discarded. The recipient can already have received a part of it.
 
-The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Files and streams have the same format, which the methods for `byte[]` cannot read, and the other way around.
-
 To encrypt a large file for the owner of a public key, encrypt the file with a new AES key, and the key with the public key:
 
 [source,java]
@@ -442,11 +576,18 @@ byte[] keyBytes = EciesCipher.withDefaults().decryptToBytes(encryptedKey, privat
 SecretKey restoredKey = new SecretKeySpec(keyBytes, "AES");
 ----
 
+The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Files and streams have the same format, which the methods for `byte[]` cannot read, and the other way around.
+
 ==== One File for Several Recipients
 
-A file for several recipients is also encrypted once. The file key is encrypted for each recipient, and a new recipient gets a copy of the key, without the file being encrypted again. The recipients need EC key pairs, see <<ecies-encryption>>.
+Use this when several people are to read the same file, and each of them has a key pair. The file is encrypted once, with a new AES key, the _file key_. The file key is then encrypted for each recipient. A new recipient gets a copy of the file key, without the file being encrypted again. The recipients need EC key pairs, see <<ecies-encryption>>.
 
-The file is bound to the document, and each encrypted key to the document and the recipient, with associated data, see <<associated-data>>. Anyone with the public keys can encrypt a new file and new keys, so the owner of the file also signs each encrypted key together with a digest of the encrypted file, see <<security-model>>. The associated data and the signed text must be made in the same way each time, so the examples use two methods for them:
+Encryption alone does not show that the file and the keys come from the owner, or that they belong together. The examples therefore do two more things:
+
+* **Associated data** binds the file to the document, and each encrypted key to the document and the recipient, see <<associated-data>>.
+* **A signature** from the owner covers each encrypted key together with a digest of the encrypted file. Anyone with the public keys can encrypt a new file and new keys, but only the owner can sign them, see <<signature-and-verification>>.
+
+The associated data and the signed text must be made in the same way each time, so the examples use two methods for them:
 
 [source,java]
 .Methods that the examples below use
@@ -535,7 +676,13 @@ A recipient whose key is removed has still had the file key, and can decrypt the
 
 === Associated Data
 
-Encrypted data can be bound to a context, such as a user id, a file name, or the table, column and id of a database record. Without it, someone who can write to the database can copy encrypted text from one record to another, and it is decrypted there without an error. With it, decryption gives `BadCipherTextException` unless the same context is given. The associated data is neither encrypted nor stored.
+**What it is for:** Making sure that encrypted data is only accepted where it belongs, such as in one database record. Without it, someone who can write to the database can copy encrypted text from one record to another, and it is decrypted there without an error.
+
+**How it works:** When you encrypt, you also give a text that says where the data belongs, the _context_, such as `customer/email/42`. It can be made from a user id, a file name, or the table, column and id of a database record. When you decrypt, you give the same text. Any other text gives `BadCipherTextException`.
+
+**What it does not do:** The context is neither encrypted nor stored, so your application must be able to make it again. It does not detect that an older value from the same record is put back.
+
+**If you are unsure:** Use it for every field that you encrypt in a database, with the table, column and id.
 
 [source,java]
 .Encrypt a field that is bound to one database record
@@ -549,6 +696,8 @@ CipherText cipherText = CryptoUtil.aesEncrypt(new PlainText("ola@example.com"), 
 PlainText plainText = CryptoUtil.aesDecrypt(cipherText, key, context);
 ----
 
+NOTE: The context is not stored, so the values it is made from must not change. A context that is made in another way, for example with another number format, gives `BadCipherTextException`. When it has several values, separate them with a character that they cannot contain, so that two contexts never give the same text.
+
 In `CryptoUtil`, AES with a key or a key ring, `eciesEncrypt()`, `postQuantumEncrypt()` and `hybridEncrypt()` take the associated data as text in the last argument. Empty text is the same as none. For bytes, a password, files and streams, use `withAssociatedData()`, which takes `byte[]`:
 
 [source,java]
@@ -561,11 +710,15 @@ PlainText plainText = cipher.decrypt(cipherText, key); // also reads what Crypto
 
 `HybridCipher`, `EciesCipher` and `PostQuantumCipher` have the same method.
 
-NOTE: The context is not stored, so the values it is made from must not change. A context that is made in another way, for example with another number format, gives `BadCipherTextException`. When it has several values, separate them with a character that they cannot contain, so that two contexts never give the same text.
-
 === Replacing Keys
 
-With a `KeyRing`, a key can be replaced without losing access to existing data. New data is encrypted with the current key. The id of the key is stored with the data, so the right key is used for decryption.
+**What it is for:** Taking a new key into use without losing access to what the old one has encrypted, for example when someone who knew the key leaves.
+
+**How it works:** A `KeyRing` holds the current key and the old ones, each with an id that you choose. New data is encrypted with the current key. The id is stored with the data, so the right key is used for decryption.
+
+**What it does not do:** It does not store the keys, and existing data keeps its old key until your application encrypts it again. If a key has been stolen, encrypting the data again does not protect copies of the old data.
+
+**If you are unsure:** Use a `KeyRing` from the start, also when you only have one key. All the data then has the id of its key when you need to replace it.
 
 [source,java]
 .Replace a key, and encrypt existing data again
@@ -586,21 +739,7 @@ if (keys.needsReencryption(stored)) {
 
 When all the data has been decrypted, and `needsReencryption()` gives `false` for all of it after it has been encrypted again where needed, the old key can be removed. `needsReencryption()` only reads the key id, and does not tell if the data is genuine or can be decrypted. Data that still needs a removed key gives `BadCipherTextException` with the id of the key.
 
-`KeyRing.keyIdOf()` tells which key a value needs, without any key. Use it to count what is left for an old key, or to choose what to encrypt again first:
-
-[source,java]
-.Count the values that each key is needed for
-----
-Map<String, Integer> valuesPerKey = new TreeMap<>();
-for (CipherText value : storedValues) {
-    String keyId = KeyRing.keyIdOf(value).orElse("no key id"); // empty for data from an AES key without a key ring
-    valuesPerKey.merge(keyId, 1, Integer::sum);
-}
-----
-
-As with `needsReencryption()`, only the id is read, so this does not tell if the data is genuine or can be decrypted. The id is authenticated when the data is decrypted, and not before. Data for a password or another cipher gives `BadCipherTextException`. Both methods accept text and `byte[]`, but not files and streams.
-
-Data that was encrypted with an AES key without a key ring can also be read, as long as the key is in the key ring. This does not apply to streams, which must be decrypted with the key itself.
+NOTE: The application must store the keys and their ids itself, for example with one file from `KeyStorageUtil` for each key. Never use the same id for two different keys.
 
 A key ring can be combined with associated data, so that a field can only be read in the record it belongs to, see <<associated-data>>:
 
@@ -620,50 +759,81 @@ if (keys.needsReencryption(stored)) {
 }
 ----
 
-The format is `v1.keyid.<id>.<data>`, where the data is the Base64 encoded IV and encrypted text. The id is authenticated, but not secret. It can have up to 64 letters (a-z), digits, hyphens and underscores. Never use the same id for two different keys.
+`KeyRing.keyIdOf()` tells which key a value needs, without any key. Use it to count what is left for an old key, or to choose what to encrypt again first:
 
-NOTE: The application must store the keys and their ids itself, for example with one file from `KeyStorageUtil` for each key. If a key has been stolen, encrypting the data again does not protect copies of the old data.
+[source,java]
+.Count the values that each key is needed for
+----
+Map<String, Integer> valuesPerKey = new TreeMap<>();
+for (CipherText value : storedValues) {
+    String keyId = KeyRing.keyIdOf(value).orElse("no key id"); // empty for data from an AES key without a key ring
+    valuesPerKey.merge(keyId, 1, Integer::sum);
+}
+----
 
-The IV is random, so the current key can encrypt at most 2^32^ texts and byte arrays in total, counted over every program and machine that uses it (NIST SP 800-38D). Add a new current key well before that. Files and streams do not count.
+As with `needsReencryption()`, only the id is read, so this does not tell if the data is genuine or can be decrypted. The id is authenticated when the data is decrypted, and not before. Data for a password or another cipher gives `BadCipherTextException`. Both methods accept text and `byte[]`, but not files and streams.
+
+Data that was encrypted with an AES key without a key ring can also be read, as long as the key is in the key ring. This does not apply to streams, which must be decrypted with the key itself.
 
 Only AES has a key ring. To replace an HMAC key or a private key, store an id of the key next to each HMAC, signature or cipher text, for example in a column of its own. Keep the old key until everything that needs it has been made again with the new key, and then remove it. For private keys, the sender must also get the new public key.
 
+The IV is random, so the current key can encrypt at most 2^32^ texts and byte arrays in total, counted over every program and machine that uses it (NIST SP 800-38D). Add a new current key well before that. Files and streams do not count.
+
+The format is `v1.keyid.<id>.<data>`, where the data is the Base64 encoded IV and encrypted text. The id is authenticated, but not secret. It can have up to 64 letters (a-z), digits, hyphens and underscores.
+
 == Asymmetric Encryption
 
-Asymmetric encryption uses a _public key_ for encryption and a _private key_ for decryption. This library supports RSA, ECC-based and post-quantum encryption. Use ECIES if you can choose the keys yourself, and hybrid encryption if the recipient has an RSA key. Use post-quantum encryption if the data must stay secret for many years.
+**What it is for:** Someone else needs to send you something that only you can read, and the two of you have never shared a password or a key.
+
+**How it works:** You make two keys that belong together. The _public key_ can only lock, so you can give it to anyone. The _private key_ unlocks, and you keep it to yourself.
+
+**What it does not do:** It does not tell you who sent the message, since anyone can have the public key. Use a signature for that, see <<signature-and-verification>>.
+
+**If you are unsure:** Use `eciesEncrypt()`. If your own application both encrypts and decrypts, you do not need this chapter. Use an AES key, see <<aes-encryption-with-a-key>>.
+
+The key of the one who receives the data decides which method to use:
+
+* **You can choose the keys yourself:** Use ECIES with an EC key, see <<ecies-encryption>>.
+* **The recipient has an RSA key:** Use hybrid encryption, see <<hybrid-encryption>>.
+* **The data must stay secret for many years:** Use post-quantum encryption, see <<post-quantum-cryptography>>.
 
 === ECC (Elliptic Curve Cryptography)
 
-ECC provides equivalent security to RSA with much smaller key sizes, resulting in faster operations and reduced memory footprint.
+ECC is the type of key pair to choose when you make the keys yourself. The keys are small and fast, and a key pair is called an _EC key pair_.
 
-==== Key Size Comparison
+==== ECIES Encryption
 
-* 256-bit ECC ≈ 3072-bit RSA
-* 384-bit ECC ≈ 7680-bit RSA
-* 521-bit ECC ≈ 15360-bit RSA
+ECIES encrypts for the owner of an EC key pair. It detects altered data, and has no practical limit to the size of the data.
 
-==== Supported ECC Curves
+[source,java]
+.ECIES encryption using `CryptoUtil`
+----
+// The recipient makes a key pair once, and gives the public key to the sender
+KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair();
 
-* **Ed25519** - Modern signature curve (approx. 128-bit security)
-* **secp256r1 (P-256)** - NIST curve for ECDSA and ECIES (approx. 128-bit security)
-* **secp384r1 (P-384)** - NIST curve for higher security (approx. 192-bit security)
-* **secp521r1 (P-521)** - NIST curve for maximum security (approx. 256-bit security)
+// The sender encrypts with the public key
+CipherText cipherText = CryptoUtil.eciesEncrypt(new PlainText("Secret message"), keyPair.getPublic());
+
+// The recipient decrypts with the private key
+PlainText plainText = CryptoUtil.eciesDecrypt(cipherText, keyPair.getPrivate());
+----
+
+A wrong key, altered data or an unknown version gives `BadCipherTextException`. See <<key-storage-and-management>> for how to store the keys.
+
+IMPORTANT: The public key is not secret, but the sender must know that it is yours. Someone who replaces it with their own on the way can read what is sent. <<encrypting-for-a-partner>> shows how to check it.
+
+ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption. It is implemented with __HPKE__footnote:[https://www.rfc-editor.org/rfc/rfc9180], the modern standard for this kind of encryption. The data is encrypted with `AES-256-GCM`. The key is derived with HKDF, using `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1. The format is `v1.<data>`, where the data is the Base64 encoded ephemeral public key and encrypted text.
 
 ==== ECC Key Generation
 
-[source,java]
-.Generate Ed25519 keypair for signatures
-----
-KeyPair ed25519Keys = KeyGeneratorUtil.generateEd25519KeyPair();
-----
+`generateEcKeyPair()` gives the right key for most applications. It uses the _curve_ secp256r1. The curve decides the size and the strength of an EC key.
 
 [source,java]
 .Generate secp256r1 keypair for ECDSA or ECIES
 ----
+// The same as generateEcKeyPair()
 KeyPair ecKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
 ----
-
-IMPORTANT: The same EC or RSA key pair works for both signatures and encryption, but use separate key pairs for the two. NIST requires a key to have one purpose only, since using a key for two things can weaken both, and the keys often need different lifetimes.
 
 [source,java]
 .Generate with specific curve
@@ -671,31 +841,36 @@ IMPORTANT: The same EC or RSA key pair works for both signatures and encryption,
 KeyPair ecKeys = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP384R1);
 ----
 
-==== ECIES Encryption
-
-ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption scheme that combines ECC key agreement with symmetric encryption. It is implemented with __HPKE__footnote:[https://www.rfc-editor.org/rfc/rfc9180], the modern standard for this kind of encryption. The data is encrypted with `AES-256-GCM`. The key is derived with HKDF, using `SHA-256` for secp256r1, `SHA-384` for secp384r1 and `SHA-512` for secp521r1.
+Ed25519 keys are also ECC keys, but they can only sign:
 
 [source,java]
-.ECIES encryption using `CryptoUtil`
+.Generate Ed25519 keypair for signatures
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
-
-// Encrypt
-CipherText cipherText = CryptoUtil.eciesEncrypt(new PlainText("Secret message"), keyPair.getPublic());
-
-// Decrypt
-PlainText plainText = CryptoUtil.eciesDecrypt(cipherText, keyPair.getPrivate());
+KeyPair ed25519Keys = KeyGeneratorUtil.generateEd25519KeyPair();
 ----
 
-The format is `v1.<data>`, where the data is the Base64 encoded ephemeral public key and encrypted text. A wrong key, altered data or an unknown version gives `BadCipherTextException`.
+IMPORTANT: The same EC or RSA key pair works for both signatures and encryption, but use separate key pairs for the two. NIST requires a key to have one purpose only, since using a key for two things can weaken both, and the keys often need different lifetimes.
 
-TIP: ECIES detects altered data and uses smaller keys than RSA for the same security level. Unlike RSA, it has no practical limit to the size of the data.
+==== Supported ECC Curves
+
+* **secp256r1 (P-256)** - NIST curve for ECDSA and ECIES (approx. 128-bit security). The default
+* **secp384r1 (P-384)** - NIST curve for higher security (approx. 192-bit security)
+* **secp521r1 (P-521)** - NIST curve for maximum security (approx. 256-bit security)
+* **Ed25519** - Modern signature curve (approx. 128-bit security)
+
+==== Key Size Comparison
+
+ECC gives the same security as RSA with much smaller keys, which makes it faster and use less memory:
+
+* 256-bit ECC ≈ 3072-bit RSA
+* 384-bit ECC ≈ 7680-bit RSA
+* 521-bit ECC ≈ 15360-bit RSA
 
 === Hybrid Encryption
 
-Hybrid encryption combines the strengths of both asymmetric (RSA) and symmetric (AES) encryption. RSA is used to securely encrypt a randomly generated AES key, while AES encrypts the actual data payload. This approach provides the security of RSA with the performance and capacity of AES.
+Use hybrid encryption when the recipient has an RSA key. RSA can only encrypt a few hundred bytes, so `hybridEncrypt()` makes a new AES key for each message, encrypts the data with it, and encrypts the AES key with RSA. This gives the security of RSA with the speed and capacity of AES. You only handle the RSA keys.
 
-TIP: Use hybrid encryption instead of plain RSA. All the data is kept in memory. See _Large Files and Streams_ for large files.
+TIP: Use hybrid encryption instead of plain RSA. All the data is kept in memory. See <<large-files-and-streams>> for large files.
 
 ==== Hybrid Encryption and Decryption
 
@@ -711,6 +886,8 @@ HybridEncryptionResult result = CryptoUtil.hybridEncrypt(plainText, keyPair.getP
 // Decrypt
 PlainText decrypted = CryptoUtil.hybridDecrypt(result, keyPair.getPrivate());
 ----
+
+The result holds both the encrypted data and the encrypted AES key. `toJson()` gives all of it as one text to store or send, see <<json-serialization>>.
 
 [source,java]
 .Alternative using `HybridCipher` with custom AES key size
@@ -728,6 +905,30 @@ PlainText decrypted = cipher.decrypt(result, keyPair.getPrivate());
 ----
 
 NOTE: The `HybridEncryptionResult` contains the AES-encrypted data, the RSA-encrypted AES key (`encryptedKey`), the format version and the key size. The version and key size are authenticated, so altering them makes decryption fail. The parts are only available as JSON, so that the format can change without breaking code.
+
+==== Encrypting for a Partner
+
+A partner that has an RSA key sends the public key as PEM text. The sender encrypts with it and sends the JSON. Only the partner can decrypt it.
+
+[source,java]
+.Encrypt for a partner with an RSA public key in PEM
+----
+// The partner makes a key pair once, keeps the private key, and sends the public key
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
+Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
+KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("partner_private.pem"));
+String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
+
+// The sender encrypts with the public key, and sends the JSON
+PublicKey partnerKey = KeyStorageUtil.publicKeyFromPem(publicPem);
+String json = CryptoUtil.hybridEncrypt(new PlainText("Invoice 2027-001"), partnerKey).toJson();
+
+// The partner decrypts with the private key
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("partner_private.pem"), password, KeyAlgorithm.RSA);
+PlainText plainText = CryptoUtil.hybridDecrypt(HybridEncryptionResult.fromJson(json), privateKey);
+----
+
+The sender must know that the public key comes from the partner, for example by comparing `CryptoUtil.hexDigest(partnerKey.getEncoded())` with the partner over another channel. See <<key-information>> to check that the key is strong enough. A key that is not RSA gives `BadCipherConfigurationException`. The partner cannot tell who sent the data, see <<security-model>>.
 
 ==== JSON Serialization
 
@@ -762,40 +963,27 @@ The JSON format includes a version field. Data with an unknown version is reject
 }
 ----
 
-==== Encrypting for a Partner
-
-A partner that has an RSA key sends the public key as PEM text. The sender encrypts with it and sends the JSON. Only the partner can decrypt it.
-
-[source,java]
-.Encrypt for a partner with an RSA public key in PEM
-----
-// The partner makes a key pair once, keeps the private key, and sends the public key
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
-Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
-KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("partner_private.pem"));
-String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
-
-// The sender encrypts with the public key, and sends the JSON
-PublicKey partnerKey = KeyStorageUtil.publicKeyFromPem(publicPem);
-String json = CryptoUtil.hybridEncrypt(new PlainText("Invoice 2027-001"), partnerKey).toJson();
-
-// The partner decrypts with the private key
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("partner_private.pem"), password, KeyAlgorithm.RSA);
-PlainText plainText = CryptoUtil.hybridDecrypt(HybridEncryptionResult.fromJson(json), privateKey);
-----
-
-The sender must know that the public key comes from the partner, for example by comparing `CryptoUtil.hexDigest(partnerKey.getEncoded())` with the partner over another channel. See <<key-information>> to check that the key is strong enough. A key that is not RSA gives `BadCipherConfigurationException`. The partner cannot tell who sent the data, see <<security-model>>.
-
 === RSA Encryption of Small Data
 
-__RSA__footnote:[https://en.wikipedia.org/wiki/RSA_(cryptosystem)] (Rivest–Shamir–Adleman) is a _public-key_ cryptosystem that is widely used for secure data transmission. In a _public-key_ cryptosystem, the encryption key is public and distinct from the decryption key, which is kept secret (private).
+This encrypts a short text directly with an RSA key. Use it only when another system requires it.
 
-TIP: Use hybrid encryption unless you have a reason not to. RSA can only encrypt up to 190 bytes with a `2048` bit key,
-318 bytes with `3072` and 446 bytes with `4096` (OAEP with SHA-256).
+TIP: Use <<hybrid-encryption>> unless you have a reason not to. It uses the same keys. RSA alone can only encrypt up to 190 bytes with a `2048` bit key, 318 bytes with `3072` and 446 bytes with `4096` (OAEP with SHA-256).
+
+==== RSA Encryption and Decryption
+
+[source,java]
+.RSA encryption and decryption using `CryptoUtil`
+----
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
+CipherText cipherText = CryptoUtil.rsaEncrypt(new PlainText("My secret"), keyPair.getPublic());
+PlainText plainText = CryptoUtil.rsaDecrypt(cipherText, keyPair.getPrivate());
+----
+
+The format is `v1.<data>`, where the data is Base64 encoded. Text that is too long for the key gives `PlainTextTooLongException`.
 
 ==== RSA KeyPair
 
-RSA requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
+__RSA__footnote:[https://en.wikipedia.org/wiki/RSA_(cryptosystem)] (Rivest–Shamir–Adleman) requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
 and `4096`.
 
 NOTE: A key size of `3072` bit or higher is recommended for strong security. Keys with less than `2048` bits are rejected when encrypting and signing. A `2048` bit key gives 112 bits of security, which NIST does not accept for new encryption after 2030. See <<security-model>> for data that must stay secret after that.
@@ -811,35 +999,19 @@ KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
 KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair(RsaKeySize.BIT_4096);
 ----
 
-==== RSA Encryption and Decryption
-
-[source,java]
-.RSA encryption and decryption using `CryptoUtil`
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair4096();
-CipherText cipherText = CryptoUtil.rsaEncrypt(new PlainText("My secret"), keyPair.getPublic());
-PlainText plainText = CryptoUtil.rsaDecrypt(cipherText, keyPair.getPrivate());
-----
-
-The format is `v1.<data>`, where the data is Base64 encoded. Text that is too long for the key gives `PlainTextTooLongException`.
-
 == Digest (hashing)
 
-_Digest_ or _message digest_ is the result of __hashing__footnote:[https://en.wikipedia.org/wiki/Hash_function] data or content. It turns data of any length into a short value of fixed length, and cannot be reversed. The default used by this library is `SHA-2`@`SHA-512/256`. A digest does not show who made the data, since anyone can make a new one. Use an HMAC or a signature for that. Do not make a MAC by hashing a key together with the data, such as `digest(key + data)`: with SHA-256, anyone who sees the result can make a valid value for longer data. Use HMAC.
+**What it is for:** Finding out if two pieces of data are the same, such as a file before and after it was copied, without comparing all of it.
 
-NOTE: SHA-512/256 produces a 256-bit digest with 128-bit collision resistance, the same as SHA-256 (SHA-512 has 256-bit),
-and is typically faster than SHA-256 on 64-bit systems without hardware support for SHA-256.
+**How it works:** Data of any length gives a short value of fixed length, a _digest_. The same data always gives the same digest, and other data gives another one. The digest cannot be turned back into the data. This is also called __hashing__footnote:[https://en.wikipedia.org/wiki/Hash_function], and the result a _message digest_ or a _hash_.
 
-IMPORTANT: Do not use Message Digest for password storage. For that you should use KDFfootnote:kdf[Key Derivation Functions. https://cryptobook.nakov.com/mac-and-key-derivation/kdf-deriving-key-from-password] algorithms like `ARGON2`, `BCRYPT`, `SCRYPT` or `PBKDF2`. See _Storing User Passwords_ below.
+**What it does not do:** It does not show who made the data, since anyone can make a new digest. Use an <<hmac,HMAC>> or a <<signature-and-verification,signature>> for that. It does not hide data that can be guessed, such as a phone number, since anyone can make the digest of every guess.
 
-.Non supported hashing algorithms
-The following hashing algorithms are [.underline]#*not*# recommended or supported: `MD4`, `MD5`, `SHA-0` and `SHA-1`
+**If you are unsure:** Use `digest()`, or `hexDigest()` to get it as text.
 
-.Supported hashing algorithms
-[source,java]
-----
-include::commons-security-core/src/main/java/io/github/avec112/security/crypto/digest/DigestAlgorithm.java[tag=algorithms]
-----
+IMPORTANT: Do not use a digest to store passwords. Password storage needs a KDFfootnote:kdf[Key Derivation Functions. https://cryptobook.nakov.com/mac-and-key-derivation/kdf-deriving-key-from-password] algorithm like `ARGON2`, `BCRYPT`, `SCRYPT` or `PBKDF2`, see <<storing-user-passwords>>.
+
+IMPORTANT: Do not make a MAC by hashing a key together with the data, such as `digest(key + data)`. With SHA-256, anyone who sees the result can make a valid value for longer data. Use an <<hmac,HMAC>>.
 
 === Example
 
@@ -874,9 +1046,31 @@ try (InputStream in = Files.newInputStream(Path.of("backup.zip"))) {
 final byte[] sha3Digest = DigestUtil.digest(data, DigestAlgorithm.SHA3_256);
 ----
 
+=== Digest Algorithms
+
+The default used by this library is `SHA-2`@`SHA-512/256`.
+
+NOTE: SHA-512/256 produces a 256-bit digest with 128-bit collision resistance, the same as SHA-256 (SHA-512 has 256-bit),
+and is typically faster than SHA-256 on 64-bit systems without hardware support for SHA-256.
+
+.Supported hashing algorithms
+[source,java]
+----
+include::commons-security-core/src/main/java/io/github/avec112/security/crypto/digest/DigestAlgorithm.java[tag=algorithms]
+----
+
+.Non supported hashing algorithms
+The following hashing algorithms are [.underline]#*not*# recommended or supported: `MD4`, `MD5`, `SHA-0` and `SHA-1`
+
 == HMAC
 
-An __HMAC__footnote:[https://en.wikipedia.org/wiki/HMAC] shows that data has not been altered by anyone without the key. A digest alone does not, since anyone can make a new one. Use an HMAC when the same application, or two that share a key, both create and verify it. Use a digital signature when others than the creator must be able to verify.
+**What it is for:** Your application gives something away or stores it, and must know later that nobody has altered it, such as a user id in a link. The data itself does not have to be secret.
+
+**How it works:** The data and a key give a short value, the __HMAC__footnote:[https://en.wikipedia.org/wiki/HMAC]. Someone who alters the data cannot make the right HMAC for it without the key. A digest alone does not stop that, since anyone can make a new one.
+
+**What it does not do:** It does not hide the data. Everyone who can check an HMAC can also make one, since they have the same key. Use a signature when others than the creator must be able to verify, see <<signature-and-verification>>.
+
+**If you are unsure:** Use `hmac()` and `requireValidHmac()` when the same application, or two that share a key, both create and verify it. If you already encrypt the data with an AES key, you do not need an HMAC, since decryption detects altered data.
 
 [source,java]
 .HMAC-SHA256 using `CryptoUtil`
@@ -891,6 +1085,8 @@ String stored = EncodingUtil.base64Encode(hmac);
 CryptoUtil.requireValidHmac(EncodingUtil.base64Decode(stored), "My data", key);
 ----
 
+IMPORTANT: Use `requireValidHmac()` or `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
+
 [source,java]
 .Get the answer as a `boolean` instead
 ----
@@ -899,26 +1095,19 @@ if (!CryptoUtil.verifyHmac(hmac, "My data", key)) {
 }
 ----
 
-The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. All the methods also accept `byte[]`. Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `requireValidHmac()` and `verifyHmac()` accept them, since HMACs made with them by `0.10.x` must still be verified. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
+The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. All the methods also accept `byte[]`. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
 
-IMPORTANT: Use `requireValidHmac()` or `verifyHmac()` instead of comparing the values, since an ordinary comparison can reveal the right value through the time it takes.
+Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `requireValidHmac()` and `verifyHmac()` accept them, since HMACs made with them by `0.10.x` must still be verified.
 
 == Signature and verification
 
-A __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] is a mathematical scheme for verifying the authenticity of digital messages or documents. It shows who made the message, and that it has not been altered.
+**What it is for:** Others must be able to see that something comes from you, and that nobody has altered it, such as a contract or a file they download.
 
-The `requireValid` methods throw `SignatureException` for any signature that is not valid, also when it is malformed. The `verify` methods return `false` instead. Prefer the first ones, since a result that nobody checks accepts every signature. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
+**How it works:** You make a key pair. You make a __digital signature__footnote:[https://en.wikipedia.org/wiki/Digital_signature] with the private key, which only you have. Anyone can check the signature with the public key.
 
-Give each signing key one purpose. A signature only shows that the key signed these bytes, not why. If the same key signs several kinds of messages, such as invoices and login challenges, a signature can be moved from one kind to another when the bytes can be read both ways. Start the signed text with a fixed string for the purpose, and put each value on its own line, as in <<one-file-for-several-recipients>>.
+**What it does not do:** It does not hide the data, and it does not say when or why it was signed. Whoever checks it must know that the public key is yours.
 
-A signature is not unique for a message. ECDSA and RSA-PSS give a new signature each time, and anyone can change a valid ECDSA signature into another valid one for the same data. Do not use signatures as an id, for example to find duplicates or to stop the same message from being used twice. Use a digest of the message for that.
-
-This library supports multiple signature algorithms:
-
-* **RSASSA-PSS** - Modern RSA signature scheme with probabilistic padding
-* **Ed25519** - Modern ECC signature (deterministic). Recommended for new keys
-* **ECDSA** - Standards-compliant ECC signature (probabilistic)
-* **ML-DSA-65 with Ed25519** - Post-quantum signature, see <<post-quantum-cryptography>>
+**If you are unsure:** Use `sign()` and `requireValidSignature()` with a key pair from `KeyGeneratorUtil.generateEd25519KeyPair()`. If only your own application checks the data, an HMAC is enough, see <<hmac>>.
 
 === Signing with Any Key
 
@@ -945,25 +1134,28 @@ if (!CryptoUtil.verify(signature, "My data", keyPair.getPublic())) {
 }
 ----
 
+The `requireValid` methods throw `SignatureException` for any signature that is not valid, also when it is malformed. The `verify` methods return `false` instead. Prefer the first ones, since a result that nobody checks accepts every signature. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
+
 The signature is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. Base64 that is not valid gives `IllegalArgumentException` from `base64Decode()`, before the signature is checked.
 
-=== RSA Signatures (RSASSA-PSS)
+=== Using Signatures Safely
 
-Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern and recommended RSA signature scheme replacing legacy `SHA256withRSA`.
+Give each signing key one purpose. A signature only shows that the key signed these bytes, not why. If the same key signs several kinds of messages, such as invoices and login challenges, a signature can be moved from one kind to another when the bytes can be read both ways. Start the signed text with a fixed string for the purpose, and put each value on its own line, as in <<one-file-for-several-recipients>>.
 
-[source,java]
-.RSA signatures using `SignatureUtil`
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
+A signature is not unique for a message. ECDSA and RSA-PSS give a new signature each time, and anyone can change a valid ECDSA signature into another valid one for the same data. Do not use signatures as an id, for example to find duplicates or to stop the same message from being used twice. Use a digest of the message for that.
 
-// Sign data
-byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
+=== Signature Algorithms
 
-// Verify signature. verifyRsa() gives a boolean instead
-SignatureUtil.requireValidRsa(signature, "My data", keyPair.getPublic());
-----
+The key decides the algorithm. Choose Ed25519 for new keys, unless others require another one:
 
-TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the traditional PKCS#1 v1.5 (`SHA256withRSA`).
+* **Ed25519** - Modern ECC signature (deterministic). Recommended for new keys
+* **ECDSA** - Standards-compliant ECC signature (probabilistic)
+* **RSASSA-PSS** - Modern RSA signature scheme with probabilistic padding
+* **ML-DSA-65 with Ed25519** - Post-quantum signature, see <<post-quantum-cryptography>>
+
+A _deterministic_ algorithm always gives the same signature for the same data and key. A _probabilistic_ one gives a new signature each time. Both are safe.
+
+The methods in the next sections only accept keys for one algorithm.
 
 === Ed25519 Signatures (ECC-based)
 
@@ -991,7 +1183,7 @@ TIP: Ed25519 is used in modern protocols like SSH, Signal, and TLS 1.3.
 
 === ECDSA Signatures (ECC-based)
 
-ECDSA provides standards-compliant ECC signatures.
+ECDSA provides standards-compliant ECC signatures. Use it when others require it, with an EC key.
 
 [source,java]
 .ECDSA signatures using `SignatureUtil`
@@ -1009,26 +1201,35 @@ The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 
+=== RSA Signatures (RSASSA-PSS)
+
+Use RSA signatures when others require RSA keys. Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern and recommended RSA signature scheme replacing legacy `SHA256withRSA`.
+
+[source,java]
+.RSA signatures using `SignatureUtil`
+----
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
+
+// Sign data
+byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
+
+// Verify signature. verifyRsa() gives a boolean instead
+SignatureUtil.requireValidRsa(signature, "My data", keyPair.getPublic());
+----
+
+TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the traditional PKCS#1 v1.5 (`SHA256withRSA`).
+
 == Post-Quantum Cryptography
 
-A large enough quantum computer could break RSA and ECC, including Ed25519. No such computer is known to exist, but encrypted data that is copied today can be stored and decrypted later. Encryption is therefore more urgent than signatures. AES-256, HMAC, digests and Shamir's Secret Sharing are not affected in the same way, and need no replacement.
+**What it is for:** Data that is encrypted for someone else and must stay secret for many years. A large enough quantum computer could break RSA and ECC, including Ed25519. No such computer is known to exist, but encrypted data that is copied today can be stored and decrypted later.
 
-The post-quantum algorithms are new, so they are combined with a well-known one. Both have to be broken before the data or the signature is.
+**How it works:** You use a key pair in the same way as in <<asymmetric-encryption>> and <<signature-and-verification>>, but of a type that is made to resist quantum computers. These algorithms are new, so they are combined with a well-known one. Both have to be broken before the data or the signature is.
 
-[cols="1,2,3"]
-|===
-| |Algorithm |Size
+**What it does not do:** Few other tools support these algorithms yet, so both sides will usually need this library. As with other encryption with a public key, it does not show who the sender is.
 
-|Encryption
-|X-Wing (ML-KEM-768 and X25519), with `AES-256-GCM`
-|About 1.1 kB more than the data, or 1.5 kB as Base64 encoded text
+**If you are unsure:** Use `postQuantumEncrypt()` for data that must stay secret after 2030, see <<security-model>>. Encryption is more urgent than signatures, since a signature cannot be forged before such a computer exists. AES-256, HMAC, digests and Shamir's Secret Sharing are not affected in the same way, and need no replacement.
 
-|Signature
-|ML-DSA-65 and Ed25519
-|3373 bytes, compared to 64 for Ed25519 alone
-|===
-
-Encryption and signatures need separate key pairs. `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` give the recommended algorithm, which can change in a later version. Use `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` if the type of key must stay the same, for example because others must support it. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
+=== Post-Quantum Encryption
 
 [source,java]
 .Post-quantum encryption using `CryptoUtil`
@@ -1064,6 +1265,8 @@ byte[] data = PostQuantumCipher.withDefaults().decryptToBytes(encrypted, private
 
 All the data is kept in memory. For a large file, encrypt the file with a new AES key, and the key with `PostQuantumCipher`, as with `EciesCipher` in <<large-files-and-streams>>.
 
+=== Post-Quantum Signatures
+
 [source,java]
 .Post-quantum signatures using `CryptoUtil`
 ----
@@ -1075,73 +1278,53 @@ CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic());
 
 `SignatureUtil.signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` only accept these keys. Signing the same data twice gives different signatures.
 
-NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. Few other tools support these algorithms yet.
+=== Post-Quantum Keys and Algorithms
+
+Encryption and signatures need separate key pairs. `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` give the recommended algorithm, which can change in a later version. Use `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` if the type of key must stay the same, for example because others must support it. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
+
+[cols="1,2,3"]
+|===
+| |Algorithm |Size
+
+|Encryption
+|X-Wing (ML-KEM-768 and X25519), with `AES-256-GCM`
+|About 1.1 kB more than the data, or 1.5 kB as Base64 encoded text
+
+|Signature
+|ML-DSA-65 and Ed25519
+|3373 bytes, compared to 64 for Ed25519 alone
+|===
+
+NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable.
 
 == Key Storage and Management
 
-`KeyStorageUtil` provides utilities for storing and loading cryptographic keys in standard formats. It supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
+**What it is for:** Your application needs the same keys the next time it starts, and nobody else must be able to read them.
 
-=== Storing and Loading RSA Keys
+**How it works:** `KeyStorageUtil` saves keys to files in standard formats and loads them again, and can encrypt the files with a password. It supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys. Only the user who saves a secret key can read the file. On Windows and macOS, that also depends on the directory, see <<how-key-files-are-written>>.
 
-[source,java]
-.Save and load RSA key pair
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
+**What it does not do:** It does not store the password for you. Your application must get it from somewhere else, such as a secret manager. A lost key cannot be made again, so keep a backup.
 
-// Save keys to disk (PEM format)
-KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("private.pem"));
-KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("public.pem"));
-
-// Load keys from disk
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"));
-PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"));
-----
-
-NOTE: The keys say which algorithm they are for. The same methods work for EC, Ed25519 and post-quantum keys. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
-
-NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory. On macOS, ACLs that the directory gives to new files still apply, so do not store secret keys in a directory with such ACLs.
+**If you are unsure:** Use the methods with `Encrypted` in the name, and do not store the password in the same place as the files. Public keys are not secret, and need no password.
 
 IMPORTANT: An existing file is never replaced, since a lost key cannot be recreated. Saving then throws `FileAlreadyExistsException`. Add `StandardCopyOption.REPLACE_EXISTING` as the last argument to replace it, for example `KeyStorageUtil.saveAesKey(key, path, StandardCopyOption.REPLACE_EXISTING)`. If several threads or programs save to the same new file at the same time, only one of them succeeds, except with POSIX on file systems without hard links, such as FAT.
 
-NOTE: All key files are written to a temporary file in the same directory, which is written to the disk and then moved into place. The user must therefore be able to create files in the directory. An existing file is replaced in one step, so that the old or the new key is always there. If the file system cannot do that, saving fails, and the old key is kept. When a file is replaced, an existing public key file keeps its POSIX permissions and group, but the owner is the user who saves the key. Other files get the permissions of a new file, so the group loses access. ACLs are not copied. A hard link to the old file still has the old key. A read-only file is also replaced, except on Windows. A single file that is mounted into a container cannot be replaced, so mount the directory instead. If the path is a symbolic link that the system allows the user to follow, the file that it points to is written. Anyone who can change the directory can replace the files in it, so it must be trusted.
-
-NOTE: Windows does not replace a file that another program has open, and does not move the new file while another program reads it, such as a search indexer. Saving then waits for up to a second before it fails with an `IOException`, and the old key is kept.
-
-WARNING: `savePrivateKey()` stores the key unencrypted. Use `savePrivateKeyEncrypted()` unless the file is protected in another way.
-
-=== Storing and Loading Encrypted Private Keys
-
-[source,java]
-.Save and load a private key (encrypted with password)
-----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
-Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
-
-KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("private_encrypted.pem"));
-
-PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_encrypted.pem"), password);
-----
-
-The file is a standard encrypted PKCS#8 file (`BEGIN ENCRYPTED PRIVATE KEY`) with PBKDF2 (HMAC-SHA256, 600 000 iterations) and `AES-256-CBC`. It works for RSA, EC, Ed25519 and post-quantum keys, and can also be read by tools like OpenSSL if they support the key type. Files from other tools can be loaded if they use the same algorithms and at most 10 000 000 iterations. They can use far fewer iterations, such as 2048 by default in OpenSSL. Save the key again with `savePrivateKeyEncrypted()` to get 600 000.
-
-NOTE: Ed25519 private keys are stored without the public key, which OpenSSL 3.0 requires. Files from 0.10.0 include it, and can still be loaded. Load and save the key again to be able to use it with OpenSSL.
-
-[source,java]
-.Keys as text, for example from a secret manager
-----
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
-Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
-
-String pem = KeyStorageUtil.privateKeyToPem(keyPair.getPrivate(), password);
-PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(pem, password);
-
-String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
-PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(publicPem);
-----
-
-NOTE: PEM files and text must have exactly one block, with the label `PRIVATE KEY`, `ENCRYPTED PRIVATE KEY` or `PUBLIC KEY` for the type of key that is loaded. Text before and after the block is ignored. A file with both a key and a certificate is rejected.
-
 === Storing and Loading AES Keys
+
+[source,java]
+.Save and load AES key (encrypted with password)
+----
+SecretKey secretKey = KeyGeneratorUtil.generateAesKey(AesKeySize.BIT_256);
+Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
+
+// Save encrypted
+KeyStorageUtil.saveAesKeyEncrypted(secretKey, password, Path.of("aes_key_encrypted.txt"));
+
+// Load encrypted
+SecretKey loadedKey = KeyStorageUtil.loadAesKeyEncrypted(Path.of("aes_key_encrypted.txt"), password);
+----
+
+NOTE: The AES key is encrypted with AES-256 and the password, so the protection is only as strong as the password.
 
 [source,java]
 .Save and load AES key (unencrypted)
@@ -1159,24 +1342,67 @@ WARNING: `saveAesKey()` stores the key in Base64 format without encryption. Use 
 
 NOTE: `saveAesKey()` only accepts AES keys, and `saveHmacKey()` only HMAC keys with at least 128 bits, since the file does not say which kind of key it holds. All load methods throw an `IOException` only if the file cannot be read. Wrong content, also a file that is not text, gives an `InvalidKeySpecException`, or a `BadCipherTextException` for encrypted keys. For `loadAesKey()` and `loadHmacKey()`, that includes empty files, encrypted files, PEM files and files that are not valid Base64.
 
-[source,java]
-.Save and load AES key (encrypted with password)
-----
-SecretKey secretKey = KeyGeneratorUtil.generateAesKey(AesKeySize.BIT_256);
-Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
-
-// Save encrypted
-KeyStorageUtil.saveAesKeyEncrypted(secretKey, password, Path.of("aes_key_encrypted.txt"));
-
-// Load encrypted
-SecretKey loadedKey = KeyStorageUtil.loadAesKeyEncrypted(Path.of("aes_key_encrypted.txt"), password);
-----
-
-NOTE: The AES key is encrypted with AES-256 and the password, so the protection is only as strong as the password.
-
 NOTE: `saveAesKey()` and `saveAesKeyEncrypted()` throw an `IllegalArgumentException` for keys that are not 128, 192 or 256 bits.
 
+=== Storing and Loading Encrypted Private Keys
+
+The same methods work for RSA, EC, Ed25519 and post-quantum keys.
+
+[source,java]
+.Save and load a private key (encrypted with password)
+----
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
+Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
+
+KeyStorageUtil.savePrivateKeyEncrypted(keyPair.getPrivate(), password, Path.of("private_encrypted.pem"));
+
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_encrypted.pem"), password);
+----
+
+[source,java]
+.Keys as text, for example from a secret manager
+----
+KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
+Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
+
+String pem = KeyStorageUtil.privateKeyToPem(keyPair.getPrivate(), password);
+PrivateKey privateKey = KeyStorageUtil.privateKeyFromPem(pem, password);
+
+String publicPem = KeyStorageUtil.publicKeyToPem(keyPair.getPublic());
+PublicKey publicKey = KeyStorageUtil.publicKeyFromPem(publicPem);
+----
+
+The file is a standard encrypted PKCS#8 file (`BEGIN ENCRYPTED PRIVATE KEY`) with PBKDF2 (HMAC-SHA256, 600 000 iterations) and `AES-256-CBC`. It can also be read by tools like OpenSSL if they support the key type. Files from other tools can be loaded if they use the same algorithms and at most 10 000 000 iterations. They can use far fewer iterations, such as 2048 by default in OpenSSL. Save the key again with `savePrivateKeyEncrypted()` to get 600 000.
+
+NOTE: Ed25519 private keys are stored without the public key, which OpenSSL 3.0 requires. Files from 0.10.0 include it, and can still be loaded. Load and save the key again to be able to use it with OpenSSL.
+
+NOTE: PEM files and text must have exactly one block, with the label `PRIVATE KEY`, `ENCRYPTED PRIVATE KEY` or `PUBLIC KEY` for the type of key that is loaded. Text before and after the block is ignored. A file with both a key and a certificate is rejected.
+
+=== Storing and Loading RSA Keys
+
+Public keys are saved without a password, since they are not secret. This example also saves the private key without one.
+
+[source,java]
+.Save and load RSA key pair
+----
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
+
+// Save keys to disk (PEM format)
+KeyStorageUtil.savePrivateKey(keyPair.getPrivate(), Path.of("private.pem"));
+KeyStorageUtil.savePublicKey(keyPair.getPublic(), Path.of("public.pem"));
+
+// Load keys from disk
+PrivateKey privateKey = KeyStorageUtil.loadPrivateKey(Path.of("private.pem"));
+PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("public.pem"));
+----
+
+WARNING: `savePrivateKey()` stores the key unencrypted. Use `savePrivateKeyEncrypted()` unless the file is protected in another way.
+
+NOTE: The keys say which algorithm they are for. The same methods work for EC, Ed25519 and post-quantum keys. Add a `KeyAlgorithm` as the last argument to only accept keys for that algorithm.
+
 === Key Format Conversion
+
+Base64 is useful for sharing public keys via APIs, configuration files, or databases.
 
 [source,java]
 .Export and import public keys as Base64
@@ -1190,9 +1416,9 @@ String base64PublicKey = KeyStorageUtil.publicKeyToBase64(keyPair.getPublic());
 PublicKey importedKey = KeyStorageUtil.publicKeyFromBase64(base64PublicKey);
 ----
 
-TIP: Base64 export is useful for sharing public keys via APIs, configuration files, or databases.
-
 === Key Information
+
+Check a key from someone else before you use it, since it can be of the wrong type or too weak.
 
 [source,java]
 .Check a public key from someone else before it is trusted
@@ -1206,51 +1432,28 @@ boolean strongEnough = metadata.getKeySize().orElse(0) >= 3072;
 
 `getKeyMetadata()` accepts public and private keys. The size is empty for post-quantum keys, since a number of bits does not describe their strength. Other keys give `IllegalArgumentException`.
 
+=== How Key Files Are Written
+
+Read this if your application runs on Windows or macOS, or if the files are in a shared directory or a container.
+
+NOTE: Files with private keys and AES keys are only accessible to the owner of the file. On file systems without POSIX permissions, such as on Windows, the permissions are inherited from the directory. On macOS, ACLs that the directory gives to new files still apply, so do not store secret keys in a directory with such ACLs.
+
+NOTE: All key files are written to a temporary file in the same directory, which is written to the disk and then moved into place. The user must therefore be able to create files in the directory. An existing file is replaced in one step, so that the old or the new key is always there. If the file system cannot do that, saving fails, and the old key is kept. When a file is replaced, an existing public key file keeps its POSIX permissions and group, but the owner is the user who saves the key. Other files get the permissions of a new file, so the group loses access. ACLs are not copied. A hard link to the old file still has the old key. A read-only file is also replaced, except on Windows. A single file that is mounted into a container cannot be replaced, so mount the directory instead. If the path is a symbolic link that the system allows the user to follow, the file that it points to is written. Anyone who can change the directory can replace the files in it, so it must be trusted.
+
+NOTE: Windows does not replace a file that another program has open, and does not move the new file while another program reads it, such as a search indexer. Saving then waits for up to a second before it fails with an `IOException`, and the old key is kept.
+
 == Storing User Passwords
 
-Never store the password itself, and not a plain digest of it either. A password encoder is deliberately slow and uses a salt, which makes guessing expensive.
+**What it is for:** Checking the password of a user at login, without storing the password itself.
 
-`ARGON2`, `BCRYPT`, `SCRYPT` and `PBKDF2` are common algorithms used for password hashing since they are much more robust when attacked.
+**How it works:** `encodePassword()` makes a _hash_ from the password, and you store the hash. At login, `matchesPassword()` tells if the password belongs to the hash. Nobody can read the password from the hash. The method is deliberately slow and uses a salt, which makes guessing expensive for someone who steals the database.
 
-TIP: `ARGON2id` (the hybrid variant combining Argon2i and Argon2d) is recommended as the most secure hash algorithm for passwords and is the default implementation for this API. It provides protection against both side-channel attacks and GPU/ASIC attacks. The parameters are 19 MiB of memory, 2 iterations and 1 lane, the minimum that OWASP recommends.
+**What it does not do:** It does not make a weak password strong, and it does not limit the number of login attempts. Your application must check the password when it is chosen, and limit the attempts.
 
-The library does not check how strong a password is. The application must do that when a password is chosen. NIST SP 800-63B-4 requires at least 15 characters when the password is the only factor, and 8 with another factor, a check against a list of common and leaked passwords, and no other rules for which characters to use. An HMAC of the password with a secret key that is stored apart from the database (a _pepper_) can be added before encoding, so that a stolen database alone is not enough to guess passwords.
-
-=== Choosing an Algorithm
-
-Use the default, `ARGON2`, unless something requires another one. The parameters cannot be chosen, and those of `PBKDF2` are below what OWASP recommends:
-
-[cols="1,2,3"]
-|===
-|Type |Parameters |When to use it
-
-|`ARGON2`
-|Argon2id, 19 MiB, 2 iterations, 1 lane
-|For all new passwords. This is the OWASP minimum.
-
-|`SCRYPT`
-|N=2^17^, r=8, p=1
-|If `ARGON2` cannot be used. OWASP recommends these parameters. Each hash needs 128 MiB of memory. Up to `0.11.0`, N was 2^16^. Such hashes still match, and `needsUpgrade()` with `SCRYPT` gives `true` for them.
-
-|`BCRYPT`
-|Cost 10
-|Only for existing hashes. It uses at most 72 bytes of the password, see below.
-
-|`PBKDF2`
-|HMAC-SHA256, 310 000 iterations
-|Only if FIPS 140 requires it. OWASP recommends 600 000 iterations. The hash does not store the number, so it cannot be raised for existing hashes, and `needsUpgrade()` cannot see it.
-|===
-
-The limit of BCrypt is 72 bytes in UTF-8, not 72 characters. `€` is 3 bytes, so 25 of them are too long. `encode()` throws `PasswordTooLongException` for a longer password, so do not choose `BCRYPT` for new passwords, in particular when they can have characters outside ASCII.
+**If you are unsure:** Use `encodePassword()` and `matchesPassword()`, and keep the default algorithm. Never store the password itself, and not a plain digest of it either.
 
 === Encoding
 Encode the password when the user chooses it, and store the result.
-
-[source,java]
-.Supported password encoders
-----
-include::commons-security-core/src/main/java/io/github/avec112/security/crypto/password/PasswordEncoderType.java[tag=algorithms]
-----
 
 [source,java]
 .Password encode using `CryptoUtil` (default `ARGON2`)
@@ -1264,8 +1467,11 @@ final String encodedPassword = CryptoUtil.encodePassword(password);
 ----
 final String bcryptPassword = PasswordEncoderUtil.encode(password, PasswordEncoderType.BCRYPT);
 ----
+
+The library does not check how strong a password is. The application must do that when a password is chosen. NIST SP 800-63B-4 requires at least 15 characters when the password is the only factor, and 8 with another factor, a check against a list of common and leaked passwords, and no other rules for which characters to use. An HMAC of the password with a secret key that is stored apart from the database (a _pepper_) can be added before encoding, so that a stolen database alone is not enough to guess passwords.
+
 === Matching
-When a user is authenticated they must input their password. This plaintext password will be matched against the stored encoded password.
+When a user logs in, the password they type is matched against the stored encoded password.
 
 [source,java]
 .Password matching using `CryptoUtil` (auto-detects encoder type)
@@ -1273,19 +1479,19 @@ When a user is authenticated they must input their password. This plaintext pass
 final boolean isMatching = CryptoUtil.matchesPassword(rawPassword, encodedPassword);
 ----
 
+TIP: `matchesPassword()` automatically detects the encoder type from the `+{id}+` prefix (e.g., `+{argon2}+`, `+{bcrypt}+`), making it work seamlessly with passwords encoded using different algorithms.
+
 NOTE: A blank password never matches, and neither does a damaged encoded password. Both give `false`, not an exception. Checking for upgrades and upgrading throw `IllegalArgumentException` for a damaged encoded password, and the message does not include it.
+
+IMPORTANT: The encoded password must start with an `+{id}+` prefix in lower case. Without it, matching, upgrading and checking for upgrades all throw `IllegalArgumentException`. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`).
 
 NOTE: BCrypt only uses the first 72 bytes of the password. Longer passwords cannot be encoded with BCrypt, but a password that starts with the same 72 bytes matches an existing BCrypt hash, since hashes from other systems can depend on that. Such a password cannot be upgraded, see <<upgrading-passwords>>.
 
 NOTE: The cost of a match is a part of the hash, so a manipulated hash could use all the memory or keep the CPU busy for hours. A hash that costs too much counts as damaged and never matches. The limits are 2 GiB of memory, 4 GiB for the memory multiplied by the iterations of `ARGON2` or the parallelization of `SCRYPT`, a parallelism of 255 for `ARGON2`, and a cost of 17 for `BCRYPT`. They only matter for hashes from other systems. A hash within the limits can still take several seconds, and needs as much memory as it says.
 
-IMPORTANT: The encoded password must start with an `+{id}+` prefix in lower case. Without it, matching, upgrading and checking for upgrades all throw `IllegalArgumentException`. For legacy hashes stored without one, add the prefix before matching (e.g. `+{bcrypt}$2a$10$...+`).
-
-TIP: `matchesPassword()` automatically detects the encoder type from the `+{id}+` prefix (e.g., `+{argon2}+`, `+{bcrypt}+`), making it work seamlessly with passwords encoded using different algorithms.
-
 === Upgrading Passwords
 
-When migrating from an older hash algorithm (like BCRYPT or SCRYPT) to a stronger one (like ARGON2), you can use the password upgrade feature. This allows gradual migration during user login without requiring password resets. A password that already uses the right algorithm is also upgraded if its parameters are weaker than the current ones, except for PBKDF2, where the parameters are not stored. `ARGON2` hashes are upgraded if they are not Argon2id, or have less memory, fewer iterations, or a shorter salt or hash.
+An older algorithm, such as `BCRYPT`, can be replaced with `ARGON2` without asking the users for new passwords. The password is only known when a user logs in, so that is when the new hash is made.
 
 [source,java,opts=novalidate]
 .Password upgrade using `CryptoUtil` (upgrades to ARGON2)
@@ -1314,6 +1520,10 @@ if (CryptoUtil.matchesPassword(rawPassword, storedEncodedPassword)) {
 }
 ----
 
+IMPORTANT: Catch `PasswordTooLongException` when there can be `BCRYPT` hashes, as in the first example. A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, so `upgradePassword()` rejects a longer password that matches. Otherwise a typing error after byte 72 would become a part of the new password. Without the `catch`, users with such passwords can no longer log in. A wrong password and a damaged hash give other `IllegalArgumentException`, so do not catch that one instead.
+
+A password that already uses the right algorithm is also upgraded if its parameters are weaker than the current ones, except for PBKDF2, where the parameters are not stored. `ARGON2` hashes are upgraded if they are not Argon2id, or have less memory, fewer iterations, or a shorter salt or hash.
+
 [source,java,opts=novalidate]
 .Alternative using `PasswordEncoderUtil` directly
 ----
@@ -1333,19 +1543,59 @@ if (PasswordEncoderUtil.needsUpgrade(storedEncodedPassword)) {
 }
 ----
 
-IMPORTANT: Catch `PasswordTooLongException` when there can be `BCRYPT` hashes, as in the first example. A BCrypt hash can only confirm the first 72 bytes of the password in UTF-8, so `upgradePassword()` rejects a longer password that matches. Otherwise a typing error after byte 72 would become a part of the new password. Without the `catch`, users with such passwords can no longer log in. A wrong password and a damaged hash give other `IllegalArgumentException`, so do not catch that one instead.
+=== Choosing an Algorithm
 
-TIP: Password upgrades happen transparently during user login, ensuring a smooth migration path without disrupting users.
+`ARGON2`, `BCRYPT`, `SCRYPT` and `PBKDF2` are common algorithms used for password hashing since they are much more robust when attacked.
+
+Use the default, `ARGON2`, unless something requires another one. The parameters cannot be chosen, and those of `PBKDF2` are below what OWASP recommends:
+
+[cols="1,2,3"]
+|===
+|Type |Parameters |When to use it
+
+|`ARGON2`
+|Argon2id, 19 MiB, 2 iterations, 1 lane
+|For all new passwords. This is the OWASP minimum.
+
+|`SCRYPT`
+|N=2^17^, r=8, p=1
+|If `ARGON2` cannot be used. OWASP recommends these parameters. Each hash needs 128 MiB of memory. Up to `0.11.0`, N was 2^16^. Such hashes still match, and `needsUpgrade()` with `SCRYPT` gives `true` for them.
+
+|`BCRYPT`
+|Cost 10
+|Only for existing hashes. It uses at most 72 bytes of the password, see below.
+
+|`PBKDF2`
+|HMAC-SHA256, 310 000 iterations
+|Only if FIPS 140 requires it. OWASP recommends 600 000 iterations. The hash does not store the number, so it cannot be raised for existing hashes, and `needsUpgrade()` cannot see it.
+|===
+
+The limit of BCrypt is 72 bytes in UTF-8, not 72 characters. `€` is 3 bytes, so 25 of them are too long. `encode()` throws `PasswordTooLongException` for a longer password, so do not choose `BCRYPT` for new passwords, in particular when they can have characters outside ASCII.
+
+TIP: `ARGON2id` (the hybrid variant combining Argon2i and Argon2d) is recommended as the most secure hash algorithm for passwords and is the default implementation for this API. It provides protection against both side-channel attacks and GPU/ASIC attacks. The parameters are 19 MiB of memory, 2 iterations and 1 lane, the minimum that OWASP recommends.
+
+[source,java]
+.Supported password encoders
+----
+include::commons-security-core/src/main/java/io/github/avec112/security/crypto/password/PasswordEncoderType.java[tag=algorithms]
+----
 
 == Shamir's Secret Sharing
 
-__Shamir's Secret Sharing__footnote:[https://en.wikipedia.org/wiki/Shamir%27s_Secret_Sharing] is used to share a secret in a
-distributed way, most often to secure other encryption keys. These shares are used to reconstruct the original secret.
+**What it is for:** Nobody should be able to open something alone, and it should still be possible to open it when one of the people is away.
 
-To unlock the secret via Shamir's Secret Sharing, a minimum number of shares are needed. This is called the
-threshold, and is used to denote the minimum number of shares needed to unlock the secret.
+**How it works:** The secret is split into _shares_, and each person gets one. You choose how many shares are needed to get the secret back, the _threshold_. Fewer shares than that reveal nothing but the length of the secret. The method is called __Shamir's Secret Sharing__footnote:[https://en.wikipedia.org/wiki/Shamir%27s_Secret_Sharing].
 
-The secret is split with __BouncyCastle__, byte by byte over the field GF(2^8^), so a secret can have at most 255 shares. Fewer shares than the threshold reveal nothing but the length of the secret.
+**What it does not do:** It does not check who brings a share, so only accept shares from people you trust. Once the shares are combined, the one who combined them has the whole secret. See <<security-model>>.
+
+**If you are unsure:** Encrypt the data with an AES key, and split the key instead of the data.
+
+=== Example: A Bank Vault
+A bank has a vault full of money. The bank's policy requires that nobody should be able to open the vault alone.
+Five employees are selected to have access to the vault and there must be at least two (2) employees at any time when opening the vault.
+
+* *Split phase:* `Bob`, `Alice`, `Eve`, `Tom` and `Lisa` get one _share_ each when the secret is split into five (5) shares.
+* *Join phase:* It's time to open the safe. The requirement is two (2) shares to open the vault. `Bob` and `Alice` bring their shares, and the secret is recreated from the two.
 
 [source,java]
 .Shamir's Secret Sharing using `CryptoUtil`
@@ -1362,9 +1612,10 @@ Share alice = shares.get(1);
 // Reconstruct the secret using any combination of at least `threshold` shares
 Secret reconstructed = CryptoUtil.combineShares(bob, alice);
 ----
+
 NOTE: The API validates invalid configurations such as `threshold < 2` or `threshold > totalShares`.
 
-A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `combineShares()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
+=== Splitting a Key
 
 [source,java]
 .Split a key or another secret that is not text
@@ -1375,12 +1626,11 @@ Shares shares = CryptoUtil.splitSecret(key.getEncoded(), 5, 2);
 byte[] reconstructed = CryptoUtil.combineSharesToBytes(shares.get(0), shares.get(1));
 ----
 
-=== Example: A Bank Vault
-A bank has a vault full of money. The bank's policy requires that nobody should be able to open the vault alone.
-Five employees are selected to have access to the vault and there must be at least two (2) employees at any time when opening the vault.
+=== Shares in Detail
 
-* *Split phase:* Five (5) keys are being distributed. `Bob`, `Alice`, `Eve`, `Tom` and `Lisa` all get one _share_ each using _Shamir's Secret Sharing_ to split the secret into five shares.
-* *Join phase:* It's time to open the safe. The requirement is two (2) shares to open the vault. `Bob` and `Alice` bring their shares. By using _Shamir's Secret Sharing_ the shares from both will be joined and the secret recreated.
+A share has the format `v1.<data>`, where the data is the Base64 encoded threshold, index, id of the split and part of the secret. The secret is split together with an HMAC, so `combineShares()` throws an `IllegalArgumentException` if there are too few shares, or if a share is damaged or belongs to another split.
+
+The secret is split with __BouncyCastle__, byte by byte over the field GF(2^8^), so a secret can have at most 255 shares.
 
 == Security Model
 
@@ -1417,6 +1667,8 @@ Shamir's Secret Sharing::
 Damaged and mixed shares are detected. Someone who can replace enough shares can still choose another secret, so only accept shares from people you trust. One share can be enough: anyone who has once seen as many shares from the same split as the threshold can later choose the result by replacing only their own share. Split the secret again after it has been reconstructed, if that matters.
 
 == Error Handling
+
+The library throws an exception when something is wrong, instead of returning a wrong result. The one you will meet most often is `BadCipherTextException`, when the key is wrong or the data has been altered. It can usually not tell which of the two it is. Methods that answer with a `boolean`, such as `verify()` and `matchesPassword()`, return `false` when the signature or password does not match.
 
 [cols="1,2"]
 |===
@@ -1455,6 +1707,8 @@ NOTE: The classes in the package `io.github.avec112.security.internal` are not p
 
 === Random Values and Encoding
 
+Use `RandomUtil` for values that nobody must be able to guess, such as a token in a link. The values from `java.util.Random` can be predicted.
+
 [source,java]
 .Secure random values using `RandomUtil`
 ----
@@ -1463,6 +1717,8 @@ byte[] bytes = RandomUtil.randomBytes(32);
 // 32 random bytes, hex encoded (64 characters)
 String token = RandomUtil.randomHex(32);
 ----
+
+Keys, signatures and encrypted bytes are not text. `EncodingUtil` turns bytes into text that can be stored or sent, and back again. This is not encryption, and anyone can turn it back.
 
 [source,java]
 .Base64 and hex using `EncodingUtil`
@@ -1480,7 +1736,9 @@ NOTE: Base64 must use the standard alphabet with padding, everywhere in the libr
 
 === Working with Bytes
 
-In `CryptoUtil`, AES with a key, signatures, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `PostQuantumCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept `byte[]`, for files and other data that is not text. All the data is kept in memory. See _Large Files and Streams_ for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
+Most methods take text, and have a variant for `byte[]`, for files and other data that is not text.
+
+In `CryptoUtil`, AES with a key, signatures, HMAC, digests and Shamir's Secret Sharing accept `byte[]`. `AesCipher`, `HybridCipher`, `EciesCipher`, `PostQuantumCipher`, `SignatureUtil`, `DigestUtil`, `HmacUtil` and `Shamir` also accept it. All the data is kept in memory. See <<large-files-and-streams>> for how to avoid that. The data can be empty, except for Shamir's Secret Sharing.
 
 [source,java]
 .Encrypt and sign binary data using `CryptoUtil`
