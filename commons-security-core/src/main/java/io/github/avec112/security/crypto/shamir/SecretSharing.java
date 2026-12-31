@@ -22,7 +22,7 @@ final class SecretSharing {
 
     private static final ShamirSecretSplitter.Algorithm FIELD = ShamirSecretSplitter.Algorithm.AES;
     private static final int MAX_PARTS = 255; // the field has 256 elements, and 0 is the secret itself
-    private static final int MAX_BLOCK_LENGTH = 65_534; // the limit in BouncyCastle
+    private static final int MAX_BLOCK_LENGTH = RandomSource.MAX_REQUEST_LENGTH; // BouncyCastle asks for a whole block
 
     private SecretSharing() {}
 

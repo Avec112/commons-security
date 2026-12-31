@@ -20,7 +20,13 @@ public final class RandomUtil {
             throw new IllegalArgumentException("The size cannot be negative");
         }
         byte[] values = new byte[size];
-        RandomSource.get().nextBytes(values);
+        int start = 0;
+        while (start < size) {
+            byte[] block = new byte[Math.min(RandomSource.MAX_REQUEST_LENGTH, size - start)];
+            RandomSource.get().nextBytes(block);
+            System.arraycopy(block, 0, values, start, block.length);
+            start += block.length;
+        }
         return values;
     }
 

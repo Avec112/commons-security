@@ -26,6 +26,22 @@ For IntelliJ IDEA, the recommended setup is:
 
 This keeps the IDE aligned with the Maven configuration in `pom.xml`.
 
+## Tests with BouncyCastle last and first
+
+The library registers BouncyCastle as the last security provider, but an application can have registered it as the first. The order applies to the whole JVM, so Maven runs all the unit tests twice in each module, each time in a new JVM. The log says `Provider order: BouncyCastle is last` or `first`. The reports are in `target/surefire-reports` and `target/surefire-reports-bouncycastle-first`.
+
+`mvn test -Dtest=...` runs the test in both orders. To run it in only one of them:
+
+```bash
+# BouncyCastle last
+mvn -pl commons-security-core test-compile surefire:test@default-test -Dtest=RandomUtilTest
+
+# BouncyCastle first
+mvn -pl commons-security-core test-compile surefire:test@bouncycastle-first -Dtest=RandomUtilTest
+```
+
+In an IDE, BouncyCastle is last. Add `-Dtest.bouncyCastleFirst=true` to the VM options to have it first.
+
 ## Test key files with two users
 
 Some of the protection of key files can only be tested with two users, which the JUnit tests cannot have. CI runs this after the build. To run it locally, you need Docker on Linux:

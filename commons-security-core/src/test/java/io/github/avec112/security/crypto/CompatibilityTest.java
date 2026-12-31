@@ -53,7 +53,7 @@ class CompatibilityTest {
 
     @BeforeAll
     static void loadSamples() throws IOException {
-        for (String version : List.of("0.10.0", "0.12.0")) {
+        for (String version : List.of("0.10.0", "0.12.0", "0.12.0-large-shares")) {
             try (InputStream input =
                     CompatibilityTest.class.getResourceAsStream("/compatibility/" + version + ".properties")) {
                 SAMPLES.load(input);
@@ -140,6 +140,19 @@ class CompatibilityTest {
                                 new Share(sample("shamir.v1.5")))
                         .getValue())
                 .isEqualTo(TEXT);
+    }
+
+    /** 0.12.0 split 65534 bytes at a time, and later versions split fewer. */
+    @Test
+    void shamirSharesOfALongSecret() {
+        byte[] secret = new byte[70_000];
+        for (int i = 0; i < secret.length; i++) {
+            secret[i] = (byte) (i % 251);
+        }
+
+        assertThat(CryptoUtil.combineSharesToBytes(
+                        new Share(sample("shamir.v1.large.1")), new Share(sample("shamir.v1.large.3"))))
+                .isEqualTo(secret);
     }
 
     /** People have the codes on paper. */

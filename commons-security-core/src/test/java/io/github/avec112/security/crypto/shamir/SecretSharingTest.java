@@ -55,9 +55,9 @@ class SecretSharingTest {
         assertThat(SecretSharing.join(SecretSharing.split(secret, 255, 255))).isEqualTo(secret);
     }
 
-    /** BouncyCastle splits at most 65534 bytes at a time. */
+    /** The library splits 32768 bytes at a time. Until 0.12.0 it was 65534, the limit in BouncyCastle. */
     @ParameterizedTest
-    @ValueSource(ints = {1, 65_534, 65_535, 131_068, 131_069})
+    @ValueSource(ints = {1, 32_768, 32_769, 65_534, 65_535, 65_536, 65_537, 131_069})
     void joinsSecretsOfAnyLength(int length) {
         byte[] secret = new byte[length];
         new Random(length).nextBytes(secret);
