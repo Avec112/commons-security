@@ -1,5 +1,6 @@
 package io.github.avec112.security.crypto.sign;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -11,6 +12,7 @@ import java.security.InvalidKeyException;
 import java.security.KeyPair;
 import java.security.PublicKey;
 import java.security.SignatureException;
+import java.util.List;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -75,6 +77,25 @@ class RequireValidSignatureTest {
         assertNotValid(() -> bytes.check(altered, BYTES, publicKey));
         assertNotValid(() -> text.check(new byte[0], TEXT, publicKey));
         assertNotValid(() -> bytes.check(new byte[] {1, 2, 3}, BYTES, publicKey));
+    }
+
+    /** The provider throws for an ECDSA signature that is not DER. An error in hardware looks the same. */
+    @Test
+    void keepsTheExceptionFromTheProvider() throws Exception {
+        PublicKey publicKey = KeyGeneratorUtil.generateEcKeyPair().getPublic();
+        byte[] malformed = {1, 2, 3};
+
+        assertThat(SignatureUtil.verify(malformed, TEXT, publicKey)).isFalse();
+        assertThat(SignatureUtil.verifyEcdsa(malformed, BYTES, publicKey)).isFalse();
+        for (ThrowingCallable check : List.<ThrowingCallable>of(
+                () -> SignatureUtil.requireValid(malformed, TEXT, publicKey),
+                () -> SignatureUtil.requireValid(malformed, BYTES, publicKey),
+                () -> SignatureUtil.requireValidEcdsa(malformed, TEXT, publicKey),
+                () -> SignatureUtil.requireValidEcdsa(malformed, BYTES, publicKey),
+                () -> CryptoUtil.requireValidSignature(malformed, TEXT, publicKey))) {
+            assertNotValid(check);
+            assertThatThrownBy(check).hasCauseInstanceOf(SignatureException.class);
+        }
     }
 
     @Test

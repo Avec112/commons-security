@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.domain.CipherText;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
+import io.github.avec112.security.internal.FormatVersion;
 import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
 
@@ -58,23 +59,35 @@ public final class HybridEncryptionResult {
         if (result == null) {
             throw new BadCipherTextException("The encrypted data is empty");
         }
-        if (!result.isComplete()) {
-            throw new BadCipherTextException("The encrypted data is incomplete");
-        }
+        result.requireComplete();
         return result;
     }
 
-    /** A result read from JSON may lack any of the parts. */
-    boolean isComplete() {
+    /** A result read from JSON may lack any of the parts. A newer version can have others, and is reported as that. */
+    void requireComplete() throws BadCipherTextException {
+        if (!isComplete()) {
+            if (StringUtils.isNotBlank(version)) {
+                requireSupportedVersion();
+            }
+            throw new BadCipherTextException("The encrypted data is incomplete");
+        }
+    }
+
+    void requireSupportedVersion() throws BadCipherTextException {
+        if (!VERSION.equals(version)) {
+            throw new BadCipherTextException(
+                    version.matches("\\d{1,3}\\.\\d{1,3}")
+                            ? FormatVersion.notSupported(version)
+                            : "Unknown version of the encrypted data: " + version);
+        }
+    }
+
+    private boolean isComplete() {
         return StringUtils.isNotBlank(version)
                 && cipherText != null
                 && StringUtils.isNotBlank(cipherText.getValue())
                 && StringUtils.isNotBlank(encryptedKey)
                 && aesKeySize != null;
-    }
-
-    String getVersion() {
-        return version;
     }
 
     CipherText getCipherText() {

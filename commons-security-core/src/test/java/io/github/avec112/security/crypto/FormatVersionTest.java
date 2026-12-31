@@ -21,12 +21,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.KeyPair;
+import java.util.List;
 import javax.crypto.SecretKey;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every format rejects the next version, which is not in use. The table in {@code DEVELOPER.md} has the versions that are
+ * Every format rejects the next version, which is not in use, and says that it is the version that is not supported. The table in {@code DEVELOPER.md} has the versions that are
  * taken. When one is added, change the test to the version after it.
  */
 class FormatVersionTest {
@@ -107,7 +108,69 @@ class FormatVersionTest {
         assertThat(next).isNotEqualTo(json);
         assertThatThrownBy(() -> CryptoUtil.hybridDecrypt(HybridEncryptionResult.fromJson(next), keys.getPrivate()))
                 .isInstanceOf(BadCipherTextException.class)
-                .hasMessage("Unknown version of the encrypted data: 3.0");
+                .hasMessage(notSupported("3.0"));
+    }
+
+    /** A newer version can have other parts, so the version must be reported before the parts that are missing. */
+    @Test
+    void hybridJsonWithOtherParts() {
+        for (String parts : List.of("", ", \"aesKeySize\": \"BIT_512\"", ", \"parts\": [1]")) {
+            assertThatThrownBy(() -> HybridEncryptionResult.fromJson("{\"version\": \"3.0\"" + parts + "}"))
+                    .isInstanceOf(BadCipherTextException.class)
+                    .hasMessage(notSupported("3.0"));
+        }
+    }
+
+    @Test
+    void hybridJsonWithDamagedVersion() throws Exception {
+        KeyPair keys = KeyGeneratorUtil.generateRsaKeyPair2048();
+        String json = CryptoUtil.hybridEncrypt(TEXT, keys.getPublic()).toJson();
+
+        for (String version : List.of("2", "x.0", "2.0 ", "99999.0")) {
+            HybridEncryptionResult damaged =
+                    HybridEncryptionResult.fromJson(json.replace("\"2.0\"", "\"" + version + "\""));
+            assertThatThrownBy(() -> CryptoUtil.hybridDecrypt(damaged, keys.getPrivate()))
+                    .isInstanceOf(BadCipherTextException.class)
+                    .hasMessage("Unknown version of the encrypted data: " + version);
+        }
+    }
+
+    @Test
+    void textThatIsNotAVersion() {
+        for (String value : List.of(
+                "v2.", "v2", "v0.AAAA", "v02.AAAA", "v-2.AAAA", "V2.AAAA", "vx.AAAA", "v1000.AAAA", "2.AAAA", "AAAA")) {
+            assertUnknown(() -> AES.decrypt(new CipherText(value), PASSWORD));
+            assertUnknown(() -> AES.decrypt(new CipherText(value), KEY));
+            assertUnknown(() -> AES.decrypt(new CipherText(value), KEYS));
+            assertThatThrownBy(() -> Shamir.getShareMetadata(new Share(value)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Invalid share format");
+        }
+    }
+
+    /** Such as text and other files, which can start with any byte from 9. */
+    @Test
+    void bytesThatAreNotAVersion() {
+        for (int first : new int[] {0, 9, '\n', 'v', 0x80, 0xff}) {
+            byte[] data = withVersion(first, new byte[100]);
+            assertUnknown(() -> AES.decryptToBytes(data, PASSWORD));
+            assertUnknown(() -> AES.decryptToBytes(data, KEY));
+            assertUnknown(() -> AES.decryptToBytes(data, KEYS));
+            assertUnknown(() -> transfer((in, out) -> AES.decrypt(in, out, PASSWORD), data));
+            assertUnknown(() -> transfer((in, out) -> AES.decrypt(in, out, KEY), data));
+            assertUnknown(() -> transfer((in, out) -> AES.decrypt(in, out, KEYS), data));
+        }
+        assertUnknown(() -> AES.decryptToBytes(new byte[0], KEY));
+    }
+
+    /** Both versions are supported, but by other methods. */
+    @Test
+    void aesBytesAndStreamsMixedUp() throws Exception {
+        byte[] bytes = AES.encrypt(BYTES, KEY);
+        byte[] stream = transfer((in, out) -> AES.encrypt(in, out, KEY), BYTES);
+
+        assertUnknown(() -> AES.decryptToBytes(stream, KEY));
+        assertUnknown(() -> transfer((in, out) -> AES.decrypt(in, out, KEY), bytes));
     }
 
     @Test
@@ -118,10 +181,10 @@ class FormatVersionTest {
 
         assertThatThrownBy(() -> Shamir.combineShares(first, second))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Invalid share format");
+                .hasMessage(notSupported("2"));
         assertThatThrownBy(() -> Shamir.getShareMetadata(first))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Invalid share format");
+                .hasMessage(notSupported("2"));
     }
 
     private static Share nextVersion(Share share) {
@@ -136,24 +199,25 @@ class FormatVersionTest {
     /** Version 2 is skipped, so that 3 will mean the same for text and bytes. */
     private static void assertNextAesTextRejected(CipherText valid, Decrypt<CipherText> method) throws Exception {
         assertNextTextRejected(valid, method);
-        assertUnknown(() -> method.decrypt(new CipherText(valid.getValue().replaceFirst("v1", "v3"))));
+        assertNotSupported(
+                3, () -> method.decrypt(new CipherText(valid.getValue().replaceFirst("v1", "v3"))));
     }
 
     private static void assertNextTextRejected(CipherText valid, Decrypt<CipherText> method) throws Exception {
         assertThat(method.decrypt(valid)).isEqualTo(TEXT);
-        assertUnknown(() -> method.decrypt(new CipherText(nextVersion(valid.getValue()))));
+        assertNotSupported(2, () -> method.decrypt(new CipherText(nextVersion(valid.getValue()))));
     }
 
     private static void assertBytesRejected(int nextVersion, byte[] valid, Decrypt<byte[]> method) throws Exception {
         assertThat(method.decrypt(valid)).isEqualTo(BYTES);
-        assertUnknown(() -> method.decrypt(withVersion(nextVersion, valid)));
+        assertNotSupported(nextVersion, () -> method.decrypt(withVersion(nextVersion, valid)));
     }
 
     private static void assertNextStreamRejected(Transfer encrypt, Transfer decrypt) throws Exception {
         byte[] valid = transfer(encrypt, BYTES);
 
         assertThat(transfer(decrypt, valid)).isEqualTo(BYTES);
-        assertUnknown(() -> transfer(decrypt, withVersion(3, valid)));
+        assertNotSupported(3, () -> transfer(decrypt, withVersion(3, valid)));
     }
 
     private static byte[] transfer(Transfer method, byte[] data) throws Exception {
@@ -166,6 +230,16 @@ class FormatVersionTest {
         byte[] changed = data.clone();
         changed[0] = (byte) version;
         return changed;
+    }
+
+    private static String notSupported(String version) {
+        return "Version " + version + " is not supported by this version of the library";
+    }
+
+    private static void assertNotSupported(int version, ThrowingCallable method) {
+        assertThatThrownBy(method)
+                .isInstanceOf(BadCipherTextException.class)
+                .hasMessage(notSupported(String.valueOf(version)));
     }
 
     private static void assertUnknown(ThrowingCallable method) {

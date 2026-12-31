@@ -8,6 +8,7 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.AesUtil;
 import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.FormatVersion;
 import io.github.avec112.security.internal.TemporaryFile;
 import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
@@ -158,7 +159,7 @@ public final class AesCipher {
                 return new PlainText(Utf8.decrypted(open(data, password, keySize)));
             }
         }
-        throw new BadCipherTextException("Unknown cipher text format");
+        throw FormatVersion.unknownCipherText(value, VERSION);
     }
 
     /**
@@ -202,7 +203,7 @@ public final class AesCipher {
                 }
             }
         }
-        throw new BadCipherTextException("Unknown cipher text format");
+        throw FormatVersion.unknownCipherText(data, STREAM_VERSION);
     }
 
     /**
@@ -241,7 +242,7 @@ public final class AesCipher {
 
         String value = cipherText.getValue().strip();
         if (!value.startsWith(KEY_TEXT_HEADER) || value.length() == KEY_TEXT_HEADER.length()) {
-            throw new BadCipherTextException("Unknown cipher text format");
+            throw FormatVersion.unknownCipherText(value, VERSION);
         }
         byte[] data = EncryptedText.decode(value.substring(KEY_TEXT_HEADER.length()));
         return new PlainText(Utf8.decrypted(AesUtil.decrypt(data, key, authenticated(KEY_TEXT_HEADER))));
@@ -284,7 +285,7 @@ public final class AesCipher {
         requireAesKey(key);
 
         if (data.length < BYTES_HEADER_LENGTH || data[0] != VERSION || data[1] != KEY_MARKER) {
-            throw new BadCipherTextException("Unknown cipher text format");
+            throw FormatVersion.unknownCipherText(data, STREAM_VERSION);
         }
         byte[] encrypted = Arrays.copyOfRange(data, BYTES_HEADER_LENGTH, data.length);
         return AesUtil.decrypt(encrypted, key, authenticated(KEY_TEXT_HEADER));
@@ -707,7 +708,7 @@ public final class AesCipher {
                 return id;
             }
         }
-        throw new BadCipherTextException("Unknown cipher text format");
+        throw FormatVersion.unknownCipherText(cipherText, VERSION);
     }
 
     /** Returns the key id, or null if the data is encrypted with a key without id. */
@@ -729,7 +730,7 @@ public final class AesCipher {
                 }
             }
         }
-        throw new BadCipherTextException("Unknown cipher text format");
+        throw FormatVersion.unknownCipherText(data, STREAM_VERSION);
     }
 
     private static String keyIdTextHeader(String id) {
@@ -773,7 +774,7 @@ public final class AesCipher {
     private static byte[] readStreamHeader(InputStream in) throws IOException, BadCipherTextException {
         byte[] header = in.readNBytes(BYTES_HEADER_LENGTH + SALT_LENGTH_BYTE);
         if (header.length < BYTES_HEADER_LENGTH + SALT_LENGTH_BYTE || header[0] != STREAM_VERSION) {
-            throw new BadCipherTextException("Unknown cipher text format");
+            throw FormatVersion.unknownCipherText(header, STREAM_VERSION);
         }
         return header;
     }

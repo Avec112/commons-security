@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.FormatVersion;
 import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
@@ -125,7 +126,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
 
         String value = cipherText.getValue().strip();
         if (!value.startsWith(TEXT_HEADER) || value.length() == TEXT_HEADER.length()) {
-            throw new BadCipherTextException("Unknown cipher text format");
+            throw FormatVersion.unknownCipherText(value, VERSION);
         }
         byte[] data = EncryptedText.decode(value.substring(TEXT_HEADER.length()));
         return new PlainText(Utf8.decrypted(open(data, privateKey)));
@@ -161,7 +162,7 @@ public final class EciesCipher extends BouncyCastleProviderInitializer {
         Validate.nonNull(privateKey, "privateKey");
 
         if (ciphertext.length == 0 || ciphertext[0] != VERSION) {
-            throw new BadCipherTextException("Unknown cipher text format");
+            throw FormatVersion.unknownCipherText(ciphertext, VERSION);
         }
         return open(Arrays.copyOfRange(ciphertext, 1, ciphertext.length), privateKey);
     }

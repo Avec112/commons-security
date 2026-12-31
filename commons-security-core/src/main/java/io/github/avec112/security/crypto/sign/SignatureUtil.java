@@ -50,7 +50,9 @@ import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
  * a {@code KeyAlgorithm}, or check it with {@code KeyStorageUtil.getKeyMetadata()}.</p>
  *
  * <p>The {@code requireValid} methods throw {@link SignatureException} for a signature that is not valid. The
- * {@code verify} methods return false instead, so remember to check the result.</p>
+ * {@code verify} methods return false instead, so remember to check the result. An error in the provider, for example from
+ * hardware, cannot be told apart from a malformed signature, and gives the same answer. The exception from
+ * {@code requireValid} then has the one from the provider as its cause.</p>
  *
  * <p>Supports multiple signature algorithms:</p>
  * <ul>
@@ -75,6 +77,7 @@ import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
  */
 public class SignatureUtil extends BouncyCastleProviderInitializer {
 
+    private static final String NOT_VALID = "The signature is not valid";
     private static final String RSA_ALGORITHM = "RSASSA-PSS";
     private static final String ED25519_ALGORITHM = "Ed25519";
     private static final String POST_QUANTUM_ALGORITHM = KeyAlgorithm.ML_DSA_65_ED25519.getAlgorithmName();
@@ -163,13 +166,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
             throws GeneralSecurityException {
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        return switch (algorithmOf(publicKey)) {
-            case RSA -> verifyRsa(signatureBytes, data, publicKey);
-            case EC -> verifyEcdsa(signatureBytes, data, publicKey);
-            case ED25519 -> verifyEd25519(signatureBytes, data, publicKey);
-            case ML_DSA_65_ED25519 -> verifyPostQuantum(signatureBytes, data, publicKey);
-            case X_WING -> throw notForSignatures(publicKey);
-        };
+        return check(algorithmOf(publicKey), signatureBytes, data, publicKey) == null;
     }
 
     /**
@@ -185,7 +182,9 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValid(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verify(signatureBytes, data, publicKey));
+        Objects.requireNonNull(data, "data cannot be null");
+
+        requireValid(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -200,7 +199,9 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValid(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verify(signatureBytes, data, publicKey));
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
+
+        throwIfInvalid(check(algorithmOf(publicKey), signatureBytes, data, publicKey));
     }
 
     // ========== RSA Signatures (RSASSA-PSS) ==========
@@ -264,11 +265,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static boolean verifyRsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Objects.requireNonNull(data, "data cannot be null");
-        Objects.requireNonNull(publicKey, "publicKey cannot be null");
-
-        return verifyWith(rsaPssSignature(publicKey), signatureBytes, data, publicKey);
+        return check(KeyAlgorithm.RSA, signatureBytes, data, publicKey) == null;
     }
 
     /**
@@ -284,7 +281,9 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidRsa(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyRsa(signatureBytes, data, publicKey));
+        Objects.requireNonNull(data, "data cannot be null");
+
+        requireValidRsa(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -299,7 +298,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidRsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyRsa(signatureBytes, data, publicKey));
+        throwIfInvalid(check(KeyAlgorithm.RSA, signatureBytes, data, publicKey));
     }
 
     // ========== Ed25519 Signatures (ECC-based) ==========
@@ -366,11 +365,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static boolean verifyEd25519(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Objects.requireNonNull(data, "data cannot be null");
-        Objects.requireNonNull(publicKey, "publicKey cannot be null");
-
-        return verifyWith(Signature.getInstance(ED25519_ALGORITHM), signatureBytes, data, publicKey);
+        return check(KeyAlgorithm.ED25519, signatureBytes, data, publicKey) == null;
     }
 
     /**
@@ -386,7 +381,9 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidEd25519(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyEd25519(signatureBytes, data, publicKey));
+        Objects.requireNonNull(data, "data cannot be null");
+
+        requireValidEd25519(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -401,7 +398,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidEd25519(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyEd25519(signatureBytes, data, publicKey));
+        throwIfInvalid(check(KeyAlgorithm.ED25519, signatureBytes, data, publicKey));
     }
 
     // ========== ECDSA Signatures (ECC-based) ==========
@@ -468,11 +465,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static boolean verifyEcdsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Objects.requireNonNull(data, "data cannot be null");
-        Objects.requireNonNull(publicKey, "publicKey cannot be null");
-
-        return verifyWith(Signature.getInstance(determineEcdsaAlgorithm(publicKey)), signatureBytes, data, publicKey);
+        return check(KeyAlgorithm.EC, signatureBytes, data, publicKey) == null;
     }
 
     /**
@@ -488,7 +481,9 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidEcdsa(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyEcdsa(signatureBytes, data, publicKey));
+        Objects.requireNonNull(data, "data cannot be null");
+
+        requireValidEcdsa(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -503,7 +498,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidEcdsa(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyEcdsa(signatureBytes, data, publicKey));
+        throwIfInvalid(check(KeyAlgorithm.EC, signatureBytes, data, publicKey));
     }
 
     // ========== Post-Quantum Signatures (ML-DSA-65 with Ed25519) ==========
@@ -575,11 +570,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static boolean verifyPostQuantum(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
-        Objects.requireNonNull(data, "data cannot be null");
-        Objects.requireNonNull(publicKey, "publicKey cannot be null");
-
-        return verifyWith(Signature.getInstance(POST_QUANTUM_ALGORITHM), signatureBytes, data, publicKey);
+        return check(KeyAlgorithm.ML_DSA_65_ED25519, signatureBytes, data, publicKey) == null;
     }
 
     /**
@@ -597,7 +588,9 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidPostQuantum(byte[] signatureBytes, String data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyPostQuantum(signatureBytes, data, publicKey));
+        Objects.requireNonNull(data, "data cannot be null");
+
+        requireValidPostQuantum(signatureBytes, Utf8.encode(data), publicKey);
     }
 
     /**
@@ -614,14 +607,40 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     public static void requireValidPostQuantum(byte[] signatureBytes, byte[] data, PublicKey publicKey)
             throws GeneralSecurityException {
-        throwUnless(verifyPostQuantum(signatureBytes, data, publicKey));
+        throwIfInvalid(check(KeyAlgorithm.ML_DSA_65_ED25519, signatureBytes, data, publicKey));
     }
 
     // ========== Helper Methods ==========
 
-    private static void throwUnless(boolean valid) throws SignatureException {
-        if (!valid) {
-            throw new SignatureException("The signature is not valid");
+    private static void throwIfInvalid(SignatureException invalid) throws SignatureException {
+        if (invalid != null) {
+            throw invalid;
+        }
+    }
+
+    /** Returns the exception for a signature that is not valid, or null if it is valid. */
+    private static SignatureException check(
+            KeyAlgorithm algorithm, byte[] signatureBytes, byte[] data, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Objects.requireNonNull(signatureBytes, "signatureBytes cannot be null");
+        Objects.requireNonNull(data, "data cannot be null");
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
+
+        Signature signature =
+                switch (algorithm) {
+                    case RSA -> rsaPssSignature(publicKey);
+                    case EC -> Signature.getInstance(determineEcdsaAlgorithm(publicKey));
+                    case ED25519 -> Signature.getInstance(ED25519_ALGORITHM);
+                    case ML_DSA_65_ED25519 -> Signature.getInstance(POST_QUANTUM_ALGORITHM);
+                    case X_WING -> throw notForSignatures(publicKey);
+                };
+        signature.initVerify(publicKey);
+        signature.update(data);
+        try {
+            return signature.verify(signatureBytes) ? null : new SignatureException(NOT_VALID);
+        } catch (SignatureException e) {
+            // Not a signature at all, or an error in the provider, such as hardware. They cannot be told apart
+            return new SignatureException(NOT_VALID, e);
         }
     }
 
@@ -690,18 +709,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         signature.initSign(privateKey, RandomSource.get()); // without it, ML-DSA is deterministic
         signature.update(data);
         return signature.sign();
-    }
-
-    private static boolean verifyWith(Signature signature, byte[] signatureBytes, byte[] data, PublicKey publicKey)
-            throws GeneralSecurityException {
-        signature.initVerify(publicKey);
-        signature.update(data);
-        try {
-            return signature.verify(signatureBytes);
-        } catch (SignatureException e) {
-            // Not a signature at all. Only some of the algorithms report this with an exception
-            return false;
-        }
     }
 
     /**

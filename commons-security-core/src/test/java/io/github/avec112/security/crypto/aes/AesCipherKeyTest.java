@@ -73,7 +73,7 @@ class AesCipherKeyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"v1.key.", "v2.key.AAAA", "key"})
+    @ValueSource(strings = {"v1.key.", "v1.other.AAAA", "key"})
     void unknownFormatIsBadCipherText(String value) throws Exception {
         SecretKey key = KeyGeneratorUtil.generateAesKey();
 

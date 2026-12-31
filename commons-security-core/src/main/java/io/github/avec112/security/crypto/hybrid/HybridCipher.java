@@ -152,10 +152,8 @@ public final class HybridCipher {
             throws BadCipherConfigurationException, BadCipherTextException {
         Validate.nonNull(result, "result");
         Validate.nonNull(privateKey, "privateKey");
-        requireComplete(result);
-        if (!HybridEncryptionResult.VERSION.equals(result.getVersion())) {
-            throw new BadCipherTextException("Unknown version of the encrypted data: " + result.getVersion());
-        }
+        result.requireComplete();
+        result.requireSupportedVersion();
 
         SecretKey key = decryptKey(result, privateKey);
         byte[] data = EncryptedText.decode(result.getCipherText().getValue());
@@ -176,12 +174,5 @@ public final class HybridCipher {
     private byte[] header(AesKeySize keySize) {
         String header = "hybrid." + HybridEncryptionResult.VERSION + "." + keySize.getKeySize();
         return ArrayUtils.addAll(header.getBytes(StandardCharsets.US_ASCII), associatedData);
-    }
-
-    /** A result read from JSON may lack any of the fields. */
-    private static void requireComplete(HybridEncryptionResult result) throws BadCipherTextException {
-        if (!result.isComplete()) {
-            throw new BadCipherTextException("The encrypted data is incomplete");
-        }
     }
 }

@@ -1059,7 +1059,7 @@ HybridEncryptionResult restored = HybridEncryptionResult.fromJson(json);
 PlainText decrypted = CryptoUtil.hybridDecrypt(restored, keyPair.getPrivate());
 ----
 
-The JSON format includes a version field. Data with an unknown version is rejected:
+The JSON format includes a version field. Data with a version that is not supported is rejected:
 [source,json]
 ----
 {
@@ -1897,13 +1897,13 @@ The library throws an exception when something is wrong, instead of returning a 
 |Exception |Meaning
 
 |`BadCipherTextException`
-|The data cannot be decrypted. It is empty, corrupt, altered or in an unknown format, or the key, password or associated data is wrong. Also when bytes are decrypted with a method for text.
+|The data cannot be decrypted. It is empty, corrupt, altered or in an unknown format, or the key, password or associated data is wrong. Also when bytes are decrypted with a method for text. If the message says that a version is not supported, the data is probably from a newer version of the library. Upgrade to read it.
 
 |`BadCipherConfigurationException`
 |Encryption or decryption cannot be set up, for example because the key has the wrong type or is too weak.
 
 |`SignatureException`
-|The signature or HMAC is not valid. Only from the `requireValid` methods. The `verify` methods return `false` instead.
+|The signature or HMAC is not valid. Only from the `requireValid` methods. The `verify` methods return `false` instead. If the provider, such as a hardware module, failed while it verified a signature, its exception is the cause.
 
 |`InvalidKeyException`
 |The key has the wrong type, is for an algorithm or curve that is not supported, or is too weak for the signature or HMAC.

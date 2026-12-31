@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.crypto.error.PlainTextTooLongException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.EncryptedText;
+import io.github.avec112.security.internal.FormatVersion;
 import io.github.avec112.security.internal.RsaUtil;
 import io.github.avec112.security.internal.Utf8;
 import io.github.avec112.security.internal.Validate;
@@ -28,7 +29,8 @@ import java.security.PublicKey;
  */
 public final class RsaCipher {
 
-    private static final String HEADER = "v1.";
+    private static final int VERSION = 1;
+    private static final String HEADER = "v" + VERSION + ".";
 
     private static final RsaCipher DEFAULTS = new RsaCipher();
 
@@ -77,7 +79,7 @@ public final class RsaCipher {
 
         String value = cipherText.getValue().strip();
         if (!value.startsWith(HEADER) || value.length() == HEADER.length()) {
-            throw new BadCipherTextException("Unknown cipher text format");
+            throw FormatVersion.unknownCipherText(value, VERSION);
         }
         byte[] decrypted = RsaUtil.decrypt(EncryptedText.decode(value.substring(HEADER.length())), privateKey);
         return new PlainText(Utf8.decrypted(decrypted));

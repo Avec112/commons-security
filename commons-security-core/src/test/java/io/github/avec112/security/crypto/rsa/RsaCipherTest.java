@@ -140,7 +140,7 @@ public class RsaCipherTest extends BouncyCastleProviderInitializer {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"v1.", "v2.AAAA", "AAAA"})
+    @ValueSource(strings = {"v1.", "AAAA"})
     void unknownFormatIsReportedAsBadCipherText(String value) throws Exception {
         PrivateKey privateKey = KeyGeneratorUtil.generateRsaKeyPair2048().getPrivate();
 

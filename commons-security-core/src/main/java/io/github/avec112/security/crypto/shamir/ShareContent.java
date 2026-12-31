@@ -1,6 +1,7 @@
 package io.github.avec112.security.crypto.shamir;
 
 import io.github.avec112.security.encoding.EncodingUtil;
+import io.github.avec112.security.internal.FormatVersion;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -9,7 +10,8 @@ import java.util.Arrays;
  */
 final class ShareContent {
 
-    static final String HEADER = "v1.";
+    private static final int VERSION = 1;
+    static final String HEADER = "v" + VERSION + ".";
     static final int SPLIT_ID_LENGTH = 16;
 
     private static final int PREFIX_LENGTH = 2 + SPLIT_ID_LENGTH; // threshold and index are one byte each
@@ -29,7 +31,8 @@ final class ShareContent {
     static ShareContent decode(Share share) {
         String value = share.getValue().strip();
         if (!value.startsWith(HEADER)) {
-            throw new IllegalArgumentException("Invalid share format"); // must not include the share
+            // The message must not include the share
+            throw new IllegalArgumentException(FormatVersion.messageFor(value, VERSION, "Invalid share format"));
         }
         String encoded = value.substring(HEADER.length());
         byte[] data = encoded.isEmpty() ? new byte[0] : EncodingUtil.base64Decode(encoded);
