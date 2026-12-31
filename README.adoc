@@ -114,7 +114,7 @@ The library has no `module-info.java`, but from `0.11.0` it has the module name 
 
 === Supported Systems
 
-The library is written in Java only, and is tested with Java 17 on Linux, Windows and macOS for every change. The known differences between the systems are in how key files are stored:
+The library is written in Java only, and is tested with Java 17 on Linux, Windows and macOS, and with Java 25 on Linux, for every change. The known differences between the systems are in how key files are stored:
 
 [%unbreakable,cols="2,1,1,1",options="header"]
 |===

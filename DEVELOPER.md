@@ -42,6 +42,20 @@ mvn -pl commons-security-core test-compile surefire:test@bouncycastle-first -Dte
 
 In an IDE, BouncyCastle is last. Add `-Dtest.bouncyCastleFirst=true` to the VM options to have it first.
 
+## JDKs in CI
+
+CI runs the whole build with Temurin on these JDKs:
+
+| JDK | System | Its own ML-DSA | Why |
+|---|---|---|---|
+| 17, the newest build | Linux, Windows and macOS | Yes | The lowest version the library supports |
+| 17.0.13+11 | Linux | No | An older build of JDK 17, where BouncyCastle does ML-DSA |
+| 25 | Linux | Yes | A newer LTS version |
+
+The library often lets Java choose the provider, so that keys in hardware work. The JDK then decides whether an algorithm is done by the JDK or by BouncyCastle, and this differs between builds of JDK 17. ML-DSA is one example.
+
+17.0.13+11 is pinned in `.github/workflows/maven.yml`. Do not upgrade it to a build with its own ML-DSA, since nothing would then test the JDKs without it. The step `Show the JDK` in the log says which build was used, and `Own ML-DSA: true` or `false`.
+
 ## Test key files with two users
 
 Some of the protection of key files can only be tested with two users, which the JUnit tests cannot have. CI runs this after the build. To run it locally, you need Docker on Linux:
