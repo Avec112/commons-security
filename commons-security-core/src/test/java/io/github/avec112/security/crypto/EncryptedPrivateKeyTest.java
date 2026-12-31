@@ -219,6 +219,7 @@ class EncryptedPrivateKeyTest {
             case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
             case X_WING -> KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
             case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+            case ML_DSA_87 -> KeyGeneratorUtil.generateMlDsa87KeyPair();
         };
     }
 

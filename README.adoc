@@ -91,6 +91,7 @@ Check these before you upgrade from `0.12.0`. <<upgrading-from-0-12-0>> says wha
 These are new:
 
 * **Advice for new keys.** Use post-quantum keys, since NIST will end the use of older algorithms earlier than planned. <<moving-to-post-quantum-keys>> shows how to replace the keys you have.
+* **ML-DSA-87 signatures**, for when others require them, see <<post-quantum-keys-and-algorithms>>. `generatePostQuantumSigningKeyPair()` gives the same type of key as before.
 * **What you can depend on.** <<versions-and-compatibility>> says what each method can change in later versions.
 
 Everything that is encrypted, signed or stored with `0.10.0` or later can still be read, but signatures from the rejected keys must be verified in another way. If you upgrade from `0.11.0` or older, also read about `0.12.0` in the https://github.com/Avec112/commons-security/releases[release notes], which have all changes.
@@ -159,6 +160,11 @@ No format changes and no algorithm is removed, and P-256 keys keep working. Thes
 |Those who use keys of the type `RSASSA-PSS` made for, for example, SHA-512. Ordinary RSA keys are not affected
 |`InvalidKeyException` when signing and verifying
 |Sign with a supported key. Verify old signatures as shown below
+
+|`KeyAlgorithm` has a new constant, `ML_DSA_87`
+|Those who have a `switch` expression on it without `default`
+|The code does not compile. Code that is already compiled fails if it gets such a key
+|Add a `default` branch
 |===
 
 The name is not a part of the HMAC, so an HMAC that was made with the old key can be verified with the new one:
@@ -267,7 +273,7 @@ These are the general methods. Data and signatures never choose an algorithm tha
 |More types of keys. Each type keeps its algorithm
 
 |`signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` in `SignatureUtil`
-|By the type of the key. Today there is one, ML-DSA-65 with Ed25519
+|By the type of the key. Today there are two, ML-DSA-65 with Ed25519, and ML-DSA-87
 |More types of post-quantum keys. Each type keeps its algorithm
 
 |`postQuantumEncrypt()`, `postQuantumDecrypt()` and `PostQuantumCipher`
@@ -407,7 +413,7 @@ You do not have to remember these. Come back when you meet one of them.
 |Encrypts with a type of key pair that is made to resist future quantum computers. It is the first choice for encryption to others.
 
 |ML-DSA
-|Signs with a type of key pair that is made to resist future quantum computers. This library combines it with Ed25519, and it is the first choice for signatures.
+|Signs with a type of key pair that is made to resist future quantum computers. This library combines it with Ed25519, and it is the first choice for signatures. It can also be used alone, when others require that.
 
 |SHA-2
 |Makes digests, and is a part of HMAC. `SHA-256` and `SHA-512/256` are variants of it.
@@ -1260,6 +1266,7 @@ A signature is not unique for a message. ECDSA, RSA-PSS and post-quantum keys gi
 The key decides the algorithm. Choose ML-DSA-65 with Ed25519 for new keys. If those who check the signature do not support it, use ECDSA with a P-384 key, or RSA with at least 3072 bits, until they do:
 
 * **ML-DSA-65 with Ed25519** - Post-quantum signature (probabilistic, 3373 bytes), see <<post-quantum-signatures>>. Recommended for new keys
+* **ML-DSA-87** - Post-quantum signature (probabilistic, 4627 bytes), without a second algorithm. For when others require it
 * **ECDSA** - ECC signature (probabilistic), with a P-384 key from `generateEcKeyPair()`
 * **RSASSA-PSS** - RSA signature (probabilistic)
 * **Ed25519** - ECC signature (deterministic, 64 bytes). For existing keys, or when others require it
@@ -1387,7 +1394,7 @@ byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
 CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic());
 ----
 
-`SignatureUtil.signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` only accept post-quantum signing keys. Today that is one type, and a later version can accept more. Signing the same data twice gives different signatures.
+`SignatureUtil.signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` only accept post-quantum signing keys. Today that is two types, and a later version can accept more. Signing the same data twice gives different signatures.
 
 === Post-Quantum Keys and Algorithms
 
@@ -1404,7 +1411,26 @@ Encryption and signatures need separate key pairs. `generatePostQuantumEncryptio
 |Signature
 |ML-DSA-65 and Ed25519
 |3373 bytes, compared to 64 for Ed25519 alone
+
+|Signature, when others require it
+|ML-DSA-87
+|4627 bytes
 |===
+
+**When to use ML-DSA-87:** Only when someone requires it, such as a customer or a standard you must follow. It is a stronger variant of ML-DSA, but it is used alone. ML-DSA is new, and if an error is found in it, the recommended type is still protected by Ed25519. ML-DSA-87 is not.
+
+[source,java]
+.Sign with ML-DSA-87
+----
+KeyPair keyPair = KeyGeneratorUtil.generateMlDsa87KeyPair();
+
+byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
+CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic());
+----
+
+It follows the standard __FIPS 204__footnote:[https://csrc.nist.gov/pubs/fips/204/final]. This is the ordinary variant, and not HashML-DSA. The public key is 2.6 kB. ML-DSA-44 and ML-DSA-65 keys are not accepted.
+
+A private ML-DSA key can be stored in three forms: as a _seed_, which is a short value that the key is computed from, as an _expanded key_, which is the result, or as both. New keys only have the seed, which is the form that the standard for key files, __RFC 9881__footnote:[https://www.rfc-editor.org/rfc/rfc9881], recommends. `KeyStorageUtil` reads all three, and saves a key in the form that it has. If another program cannot read the file, check that it supports the seed.
 
 NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. They contain ML-DSA and ML-KEM, which NIST has standardized. That does not mean that NIST has approved the combinations.
 
@@ -1579,7 +1605,7 @@ PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("their_key.pem"));
 
 KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(publicKey);
 boolean strongEnough = switch (metadata.getAlgorithm()) {
-    case X_WING, ML_DSA_65_ED25519 -> true; // post-quantum keys have only one strength, and no size
+    case X_WING, ML_DSA_65_ED25519, ML_DSA_87 -> true; // post-quantum keys have only one strength, and no size
     case EC -> metadata.getKeySize().orElse(0) >= 384;
     case RSA -> metadata.getKeySize().orElse(0) >= 3072;
     default -> false; // such as Ed25519. Accept it if you must support existing keys
@@ -1880,7 +1906,7 @@ Weak keys::
 RSA keys with less than 2048 bits are rejected when encrypting and signing. They are accepted when decrypting and verifying, but only so that old data can be read. Use at least 3072 bits for new RSA keys. EC keys with less than 256 bits are not supported at all, and neither are other curves than secp256r1, secp384r1 and secp521r1. If you verify signatures with keys from others, check that you trust the key, and use `KeyStorageUtil.getKeyMetadata()` to check that it is strong enough.
 
 Keys in hardware::
-ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key.
+ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key. An ML-DSA-87 key in hardware must say `ML-DSA-87` in `getAlgorithm()`, since `ML-DSA` alone does not say which variant it is.
 
 Secrets in memory::
 The library clears the copies it makes of passwords, derived keys, and keys that are saved or loaded, but Java can have other copies. `Password`, `PlainText` and `Secret` hold text that cannot be erased. Someone who can read the memory of the application can find the secrets.

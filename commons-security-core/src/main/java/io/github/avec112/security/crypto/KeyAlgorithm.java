@@ -11,7 +11,9 @@ public enum KeyAlgorithm {
     /** Post-quantum encryption keys, which combine ML-KEM-768 and X25519. */
     X_WING("X-WING"),
     /** Post-quantum signature keys, which combine ML-DSA-65 and Ed25519 (RFC 10073). */
-    ML_DSA_65_ED25519("MLDSA65-Ed25519-SHA512");
+    ML_DSA_65_ED25519("MLDSA65-Ed25519-SHA512"),
+    /** Post-quantum signature keys for ML-DSA-87 alone (FIPS 204), without a traditional algorithm. */
+    ML_DSA_87("ML-DSA-87");
 
     private final String algorithmName;
 

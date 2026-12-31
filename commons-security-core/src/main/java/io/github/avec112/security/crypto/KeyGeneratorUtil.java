@@ -17,6 +17,8 @@ import java.security.spec.RSAKeyGenParameterSpec;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.bouncycastle.jcajce.interfaces.MLDSAPrivateKey;
+import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
 
 /**
  * A unified utility class for generating cryptographic key pairs.
@@ -32,7 +34,7 @@ import javax.crypto.spec.SecretKeySpec;
  *   <li><b>Ed25519</b> - EdDSA signature curve (about 128-bit security). No longer recommended for new keys</li>
  *   <li><b>ECC (Elliptic Curve)</b> - secp256r1, secp384r1, secp521r1 for ECDSA and ECIES</li>
  *   <li><b>Post-quantum</b> - X-Wing for encryption, and ML-DSA-65 with Ed25519 for signatures. Recommended for new
- *       keys</li>
+ *       keys. ML-DSA-87 for signatures when others require it</li>
  * </ul>
  *
  * <p><b>Example usage:</b></p>
@@ -235,6 +237,24 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      */
     public static KeyPair generateMlDsa65Ed25519KeyPair() {
         return generateKeyPair(KeyAlgorithm.ML_DSA_65_ED25519);
+    }
+
+    /**
+     * Generates an ML-DSA-87 key pair (FIPS 204, {@link KeyAlgorithm#ML_DSA_87}) for post-quantum signatures. The keys
+     * cannot be used for encryption.
+     *
+     * <p>Use it when others require ML-DSA-87. Otherwise, prefer {@link #generatePostQuantumSigningKeyPair()}, where
+     * Ed25519 still protects the signatures if an error is found in ML-DSA.</p>
+     *
+     * <p>The private key only holds the seed, which the rest of the key is computed from. It is 54 bytes when encoded, and
+     * is the form that RFC 9881 recommends.</p>
+     *
+     * @return the key pair, of the same type in every version
+     */
+    public static KeyPair generateMlDsa87KeyPair() {
+        KeyPair keys = generateKeyPair(KeyAlgorithm.ML_DSA_87.getAlgorithmName(), MLDSAParameterSpec.ml_dsa_87);
+        // BouncyCastle otherwise encodes both the seed and the expanded key
+        return new KeyPair(keys.getPublic(), ((MLDSAPrivateKey) keys.getPrivate()).getPrivateKey(true));
     }
 
     private static KeyPair generateKeyPair(KeyAlgorithm algorithm) {

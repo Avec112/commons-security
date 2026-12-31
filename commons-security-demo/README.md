@@ -124,7 +124,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar
 | `crypto aes-encrypt`      | Encrypts text or a file using AES-GCM and a password or AES keys.      |
 | `crypto aes-decrypt`      | Decrypts text or a file using AES-GCM and a password or AES keys.      |
 | `crypto aes-key-id`       | Prints which key of a key ring text is encrypted with.                 |
-| `crypto keygen`           | Generates an RSA, EC, Ed25519 or post-quantum key pair as PEM files.   |
+| `crypto keygen`           | Generates an RSA, EC, Ed25519 or post-quantum key pair, such as ML-DSA-87, as PEM files. |
 | `crypto secret-keygen`    | Generates an AES or HMAC key and saves it to a file.                   |
 | `crypto hybrid-encrypt`   | Encrypts text of any size with AES and an RSA public key. Prints JSON. |
 | `crypto hybrid-decrypt`   | Decrypts the JSON from `hybrid-encrypt`.                               |
@@ -148,7 +148,7 @@ java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar
 
 The commands that encrypt and decrypt with AES, hybrid encryption, ECIES and post-quantum encryption have the option `--associated-data`, which binds the data to a text, such as a user id.
 
-`keygen` always gives the type of key that `--algorithm` names, also in later versions. The post-quantum ones are `x_wing` for encryption, and `ml_dsa_65_ed25519` for signatures.
+`keygen` always gives the type of key that `--algorithm` names, also in later versions. The post-quantum ones are `x_wing` for encryption, and `ml_dsa_65_ed25519` for signatures. `ml_dsa_87` is also for signatures, for when others require ML-DSA-87.
 
 The curve of an EC key is not covered by this. Without `--curve` it is secp384r1 (P-384), which can change in a later version. Use `--curve` to always get the same curve.
 

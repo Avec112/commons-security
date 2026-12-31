@@ -31,7 +31,7 @@ public class KeygenCommand implements Callable<Integer> {
             names = {"--algorithm", "-a"},
             required = true,
             description =
-                    "Valid values: ${COMPLETION-CANDIDATES}. RSA is used for rsa and hybrid encryption, EC for ecies, X_WING for pq (post-quantum) encryption, and all of them except X_WING for signatures. ML_DSA_65_ED25519 is for post-quantum signatures. X_WING and ML_DSA_65_ED25519 are recommended for new keys.")
+                    "Valid values: ${COMPLETION-CANDIDATES}. RSA is used for rsa and hybrid encryption, EC for ecies, X_WING for pq (post-quantum) encryption, and all of them except X_WING for signatures. ML_DSA_65_ED25519 and ML_DSA_87 are for post-quantum signatures. X_WING and ML_DSA_65_ED25519 are recommended for new keys.")
     private KeyAlgorithm algorithm;
 
     @Option(
@@ -126,6 +126,7 @@ public class KeygenCommand implements Callable<Integer> {
             case ED25519 -> KeyGeneratorUtil.generateEd25519KeyPair();
             case X_WING -> KeyGeneratorUtil.generateXWingKeyPair();
             case ML_DSA_65_ED25519 -> KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair();
+            case ML_DSA_87 -> KeyGeneratorUtil.generateMlDsa87KeyPair();
         };
     }
 }

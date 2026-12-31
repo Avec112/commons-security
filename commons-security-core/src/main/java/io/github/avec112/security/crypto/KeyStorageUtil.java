@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
 import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import io.github.avec112.security.internal.MlDsa87;
 import io.github.avec112.security.internal.PemBlock;
 import io.github.avec112.security.internal.TemporaryFile;
 import io.github.avec112.security.internal.Validate;
@@ -49,6 +50,9 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
  * storage, loading, and format conversion.
  *
  * Supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
+ *
+ * ML-DSA-87 private keys are written in the form that the key has: a seed, an expanded key or both. All three can be read.
+ * Keys from {@link KeyGeneratorUtil#generateMlDsa87KeyPair()} only have the seed.
  *
  * Files with private keys and AES keys, encrypted or not, are only accessible to the owner. On file systems without
  * POSIX permissions, such as on Windows, the permissions are inherited from the directory. On macOS, ACLs that the
@@ -683,6 +687,9 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         if (isEd25519(key)) {
             return Optional.of(KeyAlgorithm.ED25519);
         }
+        if (MlDsa87.isKey(key)) {
+            return Optional.of(KeyAlgorithm.ML_DSA_87);
+        }
         for (KeyAlgorithm algorithm : KeyAlgorithm.values()) {
             if (algorithm.getAlgorithmName().equalsIgnoreCase(name)) {
                 return Optional.of(algorithm);
@@ -708,7 +715,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
             case EC -> OptionalInt.of(((ECKey) key).getParams().getOrder().bitLength());
             case ED25519 -> OptionalInt.of(ED25519_BITS);
             // A number of bits does not describe the strength of post-quantum keys
-            case X_WING, ML_DSA_65_ED25519 -> OptionalInt.empty();
+            case X_WING, ML_DSA_65_ED25519, ML_DSA_87 -> OptionalInt.empty();
         };
     }
 
@@ -894,6 +901,9 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
         }
         if (ML_DSA_65_ED25519_ID.equals(id)) {
             return KeyAlgorithm.ML_DSA_65_ED25519;
+        }
+        if (MlDsa87.ID.equals(id)) {
+            return KeyAlgorithm.ML_DSA_87;
         }
         throw new InvalidKeySpecException("The key is for an unsupported algorithm: " + id);
     }

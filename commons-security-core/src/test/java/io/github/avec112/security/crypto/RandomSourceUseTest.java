@@ -15,9 +15,9 @@ import org.bouncycastle.crypto.CryptoServicesRegistrar;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** Any code in the JVM can replace the source of BouncyCastle, so the library must not depend on it for its keys. */
@@ -42,7 +42,8 @@ class RandomSourceUseTest {
                 Named.of("EC", privateKey(() -> KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP256R1))),
                 Named.of("Ed25519", privateKey(KeyGeneratorUtil::generateEd25519KeyPair)),
                 Named.of("X-Wing", privateKey(KeyGeneratorUtil::generatePostQuantumEncryptionKeyPair)),
-                Named.of("ML-DSA-65 with Ed25519", privateKey(KeyGeneratorUtil::generatePostQuantumSigningKeyPair)));
+                Named.of("ML-DSA-65 with Ed25519", privateKey(KeyGeneratorUtil::generatePostQuantumSigningKeyPair)),
+                Named.of("ML-DSA-87", privateKey(KeyGeneratorUtil::generateMlDsa87KeyPair)));
     }
 
     private static Supplier<Key> privateKey(Supplier<KeyPair> generator) {
@@ -60,9 +61,12 @@ class RandomSourceUseTest {
     }
 
     /** FIPS 204 recommends randomness when signing, which protects the key against side channels. */
-    @Test
-    void postQuantumSignaturesAreRandomized() throws Exception {
-        KeyPair keys = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+    @ParameterizedTest
+    @EnumSource(names = {"ML_DSA_65_ED25519", "ML_DSA_87"})
+    void postQuantumSignaturesAreRandomized(KeyAlgorithm algorithm) throws Exception {
+        KeyPair keys = algorithm == KeyAlgorithm.ML_DSA_87
+                ? KeyGeneratorUtil.generateMlDsa87KeyPair()
+                : KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair();
 
         byte[] first = SignatureUtil.signPostQuantum("data", keys.getPrivate());
         byte[] second = SignatureUtil.signPostQuantum("data", keys.getPrivate());

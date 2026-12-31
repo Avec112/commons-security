@@ -56,7 +56,7 @@ class KeygenCommandTest {
     @ParameterizedTest
     @EnumSource(
             value = KeyAlgorithm.class,
-            names = {"X_WING", "ML_DSA_65_ED25519"})
+            names = {"X_WING", "ML_DSA_65_ED25519", "ML_DSA_87"})
     void generatesThePostQuantumAlgorithmThatIsNamed(KeyAlgorithm algorithm) {
         assertThat(keygen("--algorithm", algorithm.name(), "--password", "pass").out())
                 .isEqualTo("Generated: " + algorithm.getAlgorithmName());

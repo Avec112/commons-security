@@ -116,6 +116,7 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertAlgorithm(KeyAlgorithm.ED25519, 256, KeyGeneratorUtil.generateEd25519KeyPair());
         assertAlgorithm(KeyAlgorithm.X_WING, null, KeyGeneratorUtil.generateXWingKeyPair());
         assertAlgorithm(KeyAlgorithm.ML_DSA_65_ED25519, null, KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair());
+        assertAlgorithm(KeyAlgorithm.ML_DSA_87, null, KeyGeneratorUtil.generateMlDsa87KeyPair());
     }
 
     /** Post-quantum keys have no size. */

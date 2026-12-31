@@ -40,6 +40,7 @@ class KeyAndDataMixUpTest {
         KEYS.put("Ed25519", KeyGeneratorUtil.generateEd25519KeyPair());
         KEYS.put("X-Wing", KeyGeneratorUtil.generateXWingKeyPair());
         KEYS.put("ML-DSA", KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair());
+        KEYS.put("ML-DSA-87", KeyGeneratorUtil.generateMlDsa87KeyPair());
     }
 
     enum Method {

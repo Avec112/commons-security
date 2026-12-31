@@ -28,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.security.SignatureException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.Arrays;
 import java.util.Base64;
@@ -67,8 +69,11 @@ class DamagedDataTest {
 
     @BeforeAll
     static void loadSamples() throws IOException {
-        try (InputStream input = DamagedDataTest.class.getResourceAsStream("/compatibility/0.10.0.properties")) {
-            SAMPLES.load(input);
+        for (String version : List.of("0.10.0", "0.13.0")) {
+            try (InputStream input =
+                    DamagedDataTest.class.getResourceAsStream("/compatibility/" + version + ".properties")) {
+                SAMPLES.load(input);
+            }
         }
     }
 
@@ -206,7 +211,7 @@ class DamagedDataTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rsa", "secp256r1", "secp384r1", "secp521r1", "ed25519", "pq", "pqSign"})
+    @ValueSource(strings = {"rsa", "secp256r1", "secp384r1", "secp521r1", "ed25519", "pq", "pqSign", "mlDsa87"})
     void privateAndPublicKeys(String name) throws Exception {
         String privatePem = sample(name + ".privateKey");
         String publicPem = sample(name + ".publicKey");
@@ -227,7 +232,7 @@ class DamagedDataTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rsa", "secp256r1", "ed25519", "pq", "pqSign"})
+    @ValueSource(strings = {"rsa", "secp256r1", "ed25519", "pq", "pqSign", "mlDsa87"})
     void keysForOneAlgorithm(String name) throws Exception {
         KeyAlgorithm algorithm =
                 switch (name) {
@@ -235,6 +240,7 @@ class DamagedDataTest {
                     case "ed25519" -> KeyAlgorithm.ED25519;
                     case "pq" -> KeyAlgorithm.X_WING;
                     case "pqSign" -> KeyAlgorithm.ML_DSA_65_ED25519;
+                    case "mlDsa87" -> KeyAlgorithm.ML_DSA_87;
                     default -> KeyAlgorithm.EC;
                 };
         Path file = directory.resolve("key.pem");
@@ -249,6 +255,22 @@ class DamagedDataTest {
                 SLOW_ROUNDS,
                 data -> KeyStorageUtil.publicKeyFromBase64(base64(data), algorithm),
                 GeneralSecurityException.class);
+    }
+
+    /** Whoever makes the signature, the JDK or BouncyCastle, a changed one is not valid. It is never another exception. */
+    @ParameterizedTest
+    @ValueSource(strings = {"pqSign", "mlDsa87"})
+    void postQuantumSignatures(String name) throws Exception {
+        PublicKey key = KeyStorageUtil.publicKeyFromPem(sample(name + ".publicKey"));
+        byte[] signature = EncodingUtil.base64Decode(sample(name + ".signature"));
+        assertThat(CryptoUtil.verify(signature, "Compatible æøå", key)).isTrue();
+
+        forChangesTo(
+                signature,
+                SLOW_ROUNDS,
+                data -> assertThat(CryptoUtil.verify(data, "Compatible æøå", key))
+                        .isEqualTo(Arrays.equals(data, signature)),
+                SignatureException.class);
     }
 
     @Test

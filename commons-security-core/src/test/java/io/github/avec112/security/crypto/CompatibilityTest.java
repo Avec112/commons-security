@@ -57,7 +57,7 @@ class CompatibilityTest {
 
     @BeforeAll
     static void loadSamples() throws IOException {
-        for (String version : List.of("0.10.0", "0.12.0", "0.12.0-large-shares", "old-uses")) {
+        for (String version : List.of("0.10.0", "0.12.0", "0.12.0-large-shares", "0.13.0", "old-uses")) {
             try (InputStream input =
                     CompatibilityTest.class.getResourceAsStream("/compatibility/" + version + ".properties")) {
                 SAMPLES.load(input);
@@ -303,6 +303,19 @@ class CompatibilityTest {
     void postQuantumSignature() throws Exception {
         assertThat(CryptoUtil.verify(signature("pqSign"), TEXT, publicKey("pqSign", KeyAlgorithm.ML_DSA_65_ED25519)))
                 .isTrue();
+    }
+
+    @Test
+    void mlDsa87() throws Exception {
+        PublicKey publicKey = publicKey("mlDsa87", KeyAlgorithm.ML_DSA_87);
+        PrivateKey privateKey = privateKey("mlDsa87", KeyAlgorithm.ML_DSA_87);
+
+        assertThat(CryptoUtil.verify(signature("mlDsa87"), TEXT, publicKey)).isTrue();
+        assertThat(CryptoUtil.verify(CryptoUtil.sign(TEXT, privateKey), TEXT, publicKey))
+                .isTrue();
+        assertThat(KeyStorageUtil.loadPrivateKeyEncrypted(
+                        file("mlDsa87.encryptedPrivateKey"), PASSWORD, KeyAlgorithm.ML_DSA_87))
+                .isEqualTo(privateKey);
     }
 
     /** The private key and public key files must still belong together. */

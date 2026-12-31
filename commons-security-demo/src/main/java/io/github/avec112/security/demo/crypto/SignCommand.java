@@ -13,7 +13,8 @@ import picocli.CommandLine.Spec;
 /** Demonstrates digital signatures from commons-security-core. */
 @Command(
         name = "sign",
-        description = "Signs text with RSASSA-PSS, ECDSA, Ed25519 or ML-DSA-65 with Ed25519, depending on the key.",
+        description =
+                "Signs text with RSASSA-PSS, ECDSA, Ed25519, ML-DSA-65 with Ed25519 or ML-DSA-87, depending on the key.",
         mixinStandardHelpOptions = true)
 public class SignCommand implements Callable<Integer> {
     @Spec
