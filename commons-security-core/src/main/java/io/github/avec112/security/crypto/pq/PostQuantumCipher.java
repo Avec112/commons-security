@@ -28,8 +28,8 @@ import org.bouncycastle.pqc.crypto.xwing.XWingPublicKeyParameters;
  * Encryption that also protects against quantum computers, implemented with HPKE (RFC 9180).
  *
  * <p>A new key is agreed for every message with X-Wing, and the data is encrypted with AES-256-GCM, which also detects
- * altered data. X-Wing combines ML-KEM-768 and X25519. Both have to be broken to read the data, so it is never weaker
- * than X25519 alone.</p>
+ * altered data. X-Wing combines ML-KEM-768 and X25519. Both have to be broken to read the data, so it is
+ * still protected by ML-KEM-768 if X25519 is broken, and the other way around.</p>
  *
  * <p>The text variant has the format {@code v1.<data>}, where the data is Base64 encoded. The byte variant has the
  * version as its first byte, followed by the same data. The data is the encapsulated key (1120 bytes) and the encrypted

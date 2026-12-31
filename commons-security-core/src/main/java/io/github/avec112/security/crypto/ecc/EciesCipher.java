@@ -50,7 +50,7 @@ import org.bouncycastle.crypto.util.PublicKeyFactory;
  *
  * <p><b>Example usage:</b></p>
  * <pre>{@code
- * KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
+ * KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair();
  *
  * CipherText cipherText = EciesCipher.withDefaults().encrypt(new PlainText("Secret message"), keyPair.getPublic());
  * PlainText plainText = EciesCipher.withDefaults().decrypt(cipherText, keyPair.getPrivate());

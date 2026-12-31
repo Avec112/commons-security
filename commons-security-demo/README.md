@@ -60,15 +60,15 @@ java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar
 java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto hybrid-decrypt --in message.json --private-key rsa.pem --password
 ```
 
-Sign and verify with Ed25519:
+Sign and verify with ML-DSA-65 and Ed25519, the recommended type of key for new signatures. The signature is long, 3373 bytes. With `ec` or `rsa` as the algorithm, the same commands sign for those who do not support it:
 
 ```bash
-java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto keygen --algorithm ed25519 --private-key ed.pem --public-key ed.pub.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto sign --text "A message" --private-key ed.pem --password
-java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto verify --text "A message" --signature "<signature>" --public-key ed.pub.pem
+java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto keygen --algorithm ml_dsa_65_ed25519 --private-key sign.pem --public-key sign.pub.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto sign --text "A message" --private-key sign.pem --password
+java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto verify --text "A message" --signature "<signature>" --public-key sign.pub.pem
 ```
 
-Encrypt so that the text is also protected against quantum computers. Use `ml_dsa_65_ed25519` for post-quantum signatures:
+Encrypt so that the text is also protected against quantum computers. This is the recommended way to encrypt for someone else:
 
 ```bash
 java -jar commons-security-demo/target/commons-security-demo-0.13.0-SNAPSHOT.jar crypto keygen --algorithm x_wing --private-key pq.pem --public-key pq.pub.pem --password

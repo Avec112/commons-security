@@ -288,22 +288,22 @@ You do not have to remember these. Come back when you meet one of them.
 |The oldest type of key pair that is still common, with large keys. It can be used for encryption or for signatures. Use it when others require it.
 
 |ECC
-|A newer type of key pair, with small and fast keys. An _EC key_ can be used for encryption or for signatures.
+|A type of key pair with small and fast keys. An _EC key_ can be used for encryption or for signatures. The _curve_, such as P-256 or P-384, decides how strong it is.
 
 |ECIES
-|Encrypts with an EC key. Use it when you make the keys yourself.
+|Encrypts with an EC key. Use it when the other side does not support X-Wing.
 
 |Ed25519
-|Signs with its own type of ECC key, which cannot encrypt. It is the first choice for signatures.
+|Signs with its own type of ECC key, which cannot encrypt. It is no longer recommended for new keys, unless others require it.
 
 |ECDSA
 |Signs with an EC key. Use it when others require it.
 
 |X-Wing
-|Encrypts with a type of key pair that is made to resist future quantum computers.
+|Encrypts with a type of key pair that is made to resist future quantum computers. It is the first choice for encryption to others.
 
 |ML-DSA
-|Signs with a type of key pair that is made to resist future quantum computers.
+|Signs with a type of key pair that is made to resist future quantum computers. This library combines it with Ed25519, and it is the first choice for signatures.
 
 |SHA-2
 |Makes digests, and is a part of HMAC. `SHA-256` and `SHA-512/256` are variants of it.
@@ -344,16 +344,13 @@ Find what you want to do. The words are explained in <<the-basics>>.
 |`AesCipher.encryptFile()`, see <<large-files-and-streams>>
 
 |Encrypt for someone else, with their public key
-|`eciesEncrypt()` for an EC key, `hybridEncrypt()` for an RSA key, see <<asymmetric-encryption>>
-
-|Encrypt for someone else, and keep it secret for many years
-|`postQuantumEncrypt()`, see <<post-quantum-cryptography>>
+|`postQuantumEncrypt()`, see <<post-quantum-cryptography>>. If the other side does not support it, `eciesEncrypt()` for an EC key or `hybridEncrypt()` for an RSA key, see <<asymmetric-encryption>>
 
 |Store the passwords of my users
 |`encodePassword()`
 
 |Let others verify that the data comes from me
-|`sign()` and `requireValidSignature()`
+|`sign()` and `requireValidSignature()`, with a key pair from `generatePostQuantumSigningKeyPair()`
 
 |Detect altered data within my own application
 |`hmac()` and `requireValidHmac()`
@@ -572,18 +569,20 @@ To encrypt a large file for the owner of a public key, encrypt the file with a n
 ----
 SecretKey fileKey = KeyGeneratorUtil.generateAesKey();
 AesCipher.withDefaults().encryptFile(Path.of("backup.zip"), Path.of("backup.zip.enc"), fileKey);
-byte[] encryptedKey = EciesCipher.withDefaults().encrypt(fileKey.getEncoded(), publicKey);
+byte[] encryptedKey = PostQuantumCipher.withDefaults().encrypt(fileKey.getEncoded(), publicKey);
 
 // The recipient gets the key back, and decrypts the file with it
-byte[] keyBytes = EciesCipher.withDefaults().decryptToBytes(encryptedKey, privateKey);
+byte[] keyBytes = PostQuantumCipher.withDefaults().decryptToBytes(encryptedKey, privateKey);
 SecretKey restoredKey = new SecretKeySpec(keyBytes, "AES");
 ----
+
+The key pair is from `generatePostQuantumEncryptionKeyPair()`. If the recipient has an EC key, use `EciesCipher` in the same way.
 
 The data is divided into chunks of 64 KiB, and altered, moved or missing chunks are detected. Files and streams have the same format, which the methods for `byte[]` cannot read, and the other way around.
 
 ==== One File for Several Recipients
 
-Use this when several people are to read the same file, and each of them has a key pair. The file is encrypted once, with a new AES key, the _file key_. The file key is then encrypted for each recipient. A new recipient gets a copy of the file key, without the file being encrypted again. The recipients need EC key pairs, see <<ecies-encryption>>.
+Use this when several people are to read the same file, and each of them has a key pair. The file is encrypted once, with a new AES key, the _file key_. The file key is then encrypted for each recipient. A new recipient gets a copy of the file key, without the file being encrypted again. The recipients need key pairs for post-quantum encryption, see <<post-quantum-encryption>>. If they have EC keys, use `EciesCipher` instead of `PostQuantumCipher`.
 
 Encryption alone does not show that the file and the keys come from the owner, or that they belong together. The examples therefore do two more things:
 
@@ -609,7 +608,7 @@ static String signedText(String documentId, String recipientId, byte[] encrypted
 [source,java]
 .Encrypt a file once for several recipients
 ----
-// The owner has an EC key pair for encryption and an Ed25519 key pair for signing.
+// The owner has one key pair for encryption and one for signing, both post-quantum.
 // The owner is also a recipient, so that it can add recipients later
 String documentId = "contract-17";
 Map<String, PublicKey> recipients = Map.of("owner", ownerKeys.getPublic(), "alice", alicePublicKey, "bob", bobPublicKey);
@@ -626,7 +625,7 @@ try (InputStream in = Files.newInputStream(Path.of("contract.pdf.enc"))) {
 
 for (Map.Entry<String, PublicKey> recipient : recipients.entrySet()) {
     String recipientId = recipient.getKey();
-    byte[] encryptedKey = EciesCipher.withDefaults()
+    byte[] encryptedKey = PostQuantumCipher.withDefaults()
             .withAssociatedData(keyContext(documentId, recipientId))
             .encrypt(fileKey.getEncoded(), recipient.getValue());
     byte[] signature = CryptoUtil.sign(signedText(documentId, recipientId, encryptedKey, fileDigest),
@@ -648,7 +647,7 @@ try (InputStream in = Files.newInputStream(Path.of("contract.pdf.enc"))) {
 CryptoUtil.requireValidSignature(signature, signedText(documentId, "alice", encryptedKey, fileDigest),
         ownerSigningPublicKey);
 
-byte[] keyBytes = EciesCipher.withDefaults()
+byte[] keyBytes = PostQuantumCipher.withDefaults()
         .withAssociatedData(keyContext(documentId, "alice"))
         .decryptToBytes(encryptedKey, alicePrivateKey);
 AesCipher.withDefaults()
@@ -660,12 +659,12 @@ AesCipher.withDefaults()
 .Add a recipient without encrypting the file again
 ----
 // The owner checks and decrypts its own copy of the file key, in the same way as Alice
-byte[] keyBytes = EciesCipher.withDefaults()
+byte[] keyBytes = PostQuantumCipher.withDefaults()
         .withAssociatedData(keyContext(documentId, "owner"))
         .decryptToBytes(ownerEncryptedKey, ownerKeys.getPrivate());
 
 // and encrypts it for the new recipient
-byte[] carolEncryptedKey = EciesCipher.withDefaults()
+byte[] carolEncryptedKey = PostQuantumCipher.withDefaults()
         .withAssociatedData(keyContext(documentId, "carol"))
         .encrypt(keyBytes, carolPublicKey);
 byte[] carolSignature = CryptoUtil.sign(signedText(documentId, "carol", carolEncryptedKey, fileDigest),
@@ -792,17 +791,19 @@ The format is `v1.keyid.<id>.<data>`, where the data is the Base64 encoded IV an
 
 **What it does not do:** It does not tell you who sent the message, since anyone can have the public key. Use a signature for that, see <<signature-and-verification>>.
 
-**If you are unsure:** Use `eciesEncrypt()`. If your own application both encrypts and decrypts, you do not need this chapter. Use an AES key, see <<aes-encryption-with-a-key>>.
+**If you are unsure:** Use `postQuantumEncrypt()`, see <<post-quantum-cryptography>>. If your own application both encrypts and decrypts, you do not need this chapter. Use an AES key, see <<aes-encryption-with-a-key>>.
 
 The key of the one who receives the data decides which method to use:
 
-* **You can choose the keys yourself:** Use ECIES with an EC key, see <<ecies-encryption>>.
-* **The recipient has an RSA key:** Use hybrid encryption, see <<hybrid-encryption>>.
-* **The data must stay secret for many years:** Use post-quantum encryption, see <<post-quantum-cryptography>>.
+* **You can choose the keys yourself, and both sides use this library:** Use post-quantum encryption, see <<post-quantum-cryptography>>.
+* **The other side does not support it, but supports EC keys:** Use ECIES with a P-384 key, see <<ecies-encryption>>.
+* **The recipient has an RSA key:** Use hybrid encryption, see <<hybrid-encryption>>. A new RSA key should have at least 3072 bits.
+
+The last two are for the time until the other side supports post-quantum encryption. <<security-model>> says how long NIST accepts them.
 
 === ECC (Elliptic Curve Cryptography)
 
-ECC is the type of key pair to choose when you make the keys yourself. The keys are small and fast, and a key pair is called an _EC key pair_.
+ECC is a type of key pair with small and fast keys, and many other tools support it. Choose it when the other side does not support <<post-quantum-cryptography>>. A key pair is called an _EC key pair_.
 
 ==== ECIES Encryption
 
@@ -829,7 +830,7 @@ ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption schem
 
 ==== ECC Key Generation
 
-`generateEcKeyPair()` gives the right key for most applications. It uses the _curve_ secp384r1. The curve decides the size and the strength of an EC key. The default curve can change in a later version, so name the curve if it must stay the same.
+`generateEcKeyPair()` gives the EC key to use unless others require another one. It uses the _curve_ secp384r1, also called P-384. The curve decides the size and the strength of an EC key. The default curve can change in a later version, so name the curve if it must stay the same.
 
 [source,java]
 .Generate secp384r1 keypair for ECDSA or ECIES
@@ -843,7 +844,7 @@ KeyPair ecKeys = KeyGeneratorUtil.generateSecp384r1KeyPair();
 KeyPair ecKeys = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP521R1);
 ----
 
-Ed25519 keys are also ECC keys, but they can only sign:
+Ed25519 keys are also ECC keys, but they can only sign. They are no longer recommended for new keys, so only make them when others require it:
 
 [source,java]
 .Generate Ed25519 keypair for signatures
@@ -855,10 +856,12 @@ IMPORTANT: The same EC or RSA key pair works for both signatures and encryption,
 
 ==== Supported ECC Curves
 
-* **secp256r1 (P-256)** - NIST curve for ECDSA and ECIES (approx. 128-bit security)
+* **secp256r1 (P-256)** - NIST curve for ECDSA and ECIES (approx. 128-bit security). For existing keys, or when others require it
 * **secp384r1 (P-384)** - NIST curve for higher security (approx. 192-bit security). The default
 * **secp521r1 (P-521)** - NIST curve for maximum security (approx. 256-bit security)
-* **Ed25519** - Modern signature curve (approx. 128-bit security)
+* **Ed25519** - Signature curve (approx. 128-bit security). For existing keys, or when others require it
+
+NIST no longer recommends P-256 and Ed25519 for new keys, see <<security-model>>. Keys that you already have keep working in this library.
 
 ==== Key Size Comparison
 
@@ -988,7 +991,7 @@ The format is `v1.<data>`, where the data is Base64 encoded. Text that is too lo
 __RSA__footnote:[https://en.wikipedia.org/wiki/RSA_(cryptosystem)] (Rivest–Shamir–Adleman) requires a _private key_ and a matching _public key_. Supported key sizes (encryption strength) are `2048`, `3072` (default)
 and `4096`.
 
-NOTE: A key size of `3072` bit or higher is recommended for strong security. Keys with less than `2048` bits are rejected when encrypting and signing. A `2048` bit key gives 112 bits of security, which NIST does not accept for new encryption after 2030. See <<security-model>> for data that must stay secret after that.
+NOTE: A key size of `3072` bit or higher is recommended for strong security. Keys with less than `2048` bits are rejected when encrypting and signing. A `2048` bit key gives 112 bits of security. See <<security-model>> for how long NIST accepts RSA.
 
 [source,java]
 .Using `KeyGeneratorUtil` to generate a `4096` bit `KeyPair`
@@ -1109,7 +1112,7 @@ Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `
 
 **What it does not do:** It does not hide the data, and it does not say when or why it was signed. Whoever checks it must know that the public key is yours.
 
-**If you are unsure:** Use `sign()` and `requireValidSignature()` with a key pair from `KeyGeneratorUtil.generateEd25519KeyPair()`. If only your own application checks the data, an HMAC is enough, see <<hmac>>.
+**If you are unsure:** Use `sign()` and `requireValidSignature()` with a key pair from `KeyGeneratorUtil.generatePostQuantumSigningKeyPair()`. The signature is larger than others, 3373 bytes compared to 64 for Ed25519. If only your own application checks the data, an HMAC is enough, see <<hmac>>.
 
 === Signing with Any Key
 
@@ -1118,7 +1121,7 @@ Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `
 [source,java]
 .Using `CryptoUtil` (recommended for simple use cases)
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair(); // or an RSA, EC or post-quantum key
+KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumSigningKeyPair(); // or an RSA, EC or Ed25519 key
 
 byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
 CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic()); // throws SignatureException if it is not valid
@@ -1148,12 +1151,12 @@ A signature is not unique for a message. ECDSA and RSA-PSS give a new signature 
 
 === Signature Algorithms
 
-The key decides the algorithm. Choose Ed25519 for new keys, unless others require another one:
+The key decides the algorithm. Choose ML-DSA-65 with Ed25519 for new keys. If those who check the signature do not support it, use ECDSA with a P-384 key, or RSA with at least 3072 bits, until they do:
 
-* **Ed25519** - Modern ECC signature (deterministic). Recommended for new keys
-* **ECDSA** - Standards-compliant ECC signature (probabilistic)
-* **RSASSA-PSS** - Modern RSA signature scheme with probabilistic padding
-* **ML-DSA-65 with Ed25519** - Post-quantum signature, see <<post-quantum-cryptography>>
+* **ML-DSA-65 with Ed25519** - Post-quantum signature (probabilistic, 3373 bytes), see <<post-quantum-signatures>>. Recommended for new keys
+* **ECDSA** - ECC signature (probabilistic), with a P-384 key from `generateEcKeyPair()`
+* **RSASSA-PSS** - RSA signature (probabilistic)
+* **Ed25519** - ECC signature (deterministic, 64 bytes). For existing keys, or when others require it
 
 A _deterministic_ algorithm always gives the same signature for the same data and key. A _probabilistic_ one gives a new signature each time. Both are safe.
 
@@ -1161,10 +1164,10 @@ The methods in the next sections only accept keys for one algorithm.
 
 === Ed25519 Signatures (ECC-based)
 
-Ed25519 is a modern signature algorithm providing:
+Ed25519 is no longer recommended for new keys, see <<security-model>>. Use it for keys that you already have, or when others require it. It has:
 
 * **High performance** - Signs much faster than RSA
-* **Strong security** - 128-bit security (equivalent to RSA-3072)
+* **Security** - 128-bit security (equivalent to RSA-3072)
 * **Deterministic** - Same input always produces same signature
 * **Small signatures** - Only 64 bytes per signature
 * **Small keys** - 32-byte public keys, 32-byte private keys
@@ -1181,16 +1184,14 @@ byte[] signature = SignatureUtil.signEd25519("My data", keyPair.getPrivate());
 SignatureUtil.requireValidEd25519(signature, "My data", keyPair.getPublic());
 ----
 
-TIP: Ed25519 is used in modern protocols like SSH, Signal, and TLS 1.3.
-
 === ECDSA Signatures (ECC-based)
 
-ECDSA provides standards-compliant ECC signatures. Use it when others require it, with an EC key.
+ECDSA signs with an EC key, and many other tools support it. Use it when others do not support post-quantum signatures.
 
 [source,java]
 .ECDSA signatures using `SignatureUtil`
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateSecp256r1KeyPair();
+KeyPair keyPair = KeyGeneratorUtil.generateEcKeyPair();
 
 // Sign data (hash algorithm auto-selected based on curve)
 byte[] signature = SignatureUtil.signEcdsa("My data", keyPair.getPrivate());
@@ -1205,12 +1206,12 @@ TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing 
 
 === RSA Signatures (RSASSA-PSS)
 
-Use RSA signatures when others require RSA keys. Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern and recommended RSA signature scheme replacing legacy `SHA256withRSA`.
+Use RSA signatures when others require RSA keys. Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern RSA signature scheme that replaces the legacy `SHA256withRSA`.
 
 [source,java]
 .RSA signatures using `SignatureUtil`
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
 
 // Sign data
 byte[] signature = SignatureUtil.signRsa("My data", keyPair.getPrivate());
@@ -1223,13 +1224,13 @@ TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the t
 
 == Post-Quantum Cryptography
 
-**What it is for:** Data that is encrypted for someone else and must stay secret for many years. A large enough quantum computer could break RSA and ECC, including Ed25519. No such computer is known to exist, but encrypted data that is copied today can be stored and decrypted later.
+**What it is for:** Encrypting for someone else, and signing, with new key pairs. A large enough quantum computer could break RSA and ECC, including Ed25519. No such computer is known to exist, but encrypted data that is copied today can be stored and decrypted later. New mathematical findings are also a risk to some of these older algorithms, see <<security-model>>.
 
 **How it works:** You use a key pair in the same way as in <<asymmetric-encryption>> and <<signature-and-verification>>, but of a type that is made to resist quantum computers. These algorithms are new, so they are combined with a well-known one. Both have to be broken before the data or the signature is.
 
 **What it does not do:** Few other tools support these algorithms yet, so both sides will usually need this library. As with other encryption with a public key, it does not show who the sender is.
 
-**If you are unsure:** Use `postQuantumEncrypt()` for data that must stay secret after 2030, see <<security-model>>. Encryption is more urgent than signatures, since a signature cannot be forged before such a computer exists. AES-256, HMAC, digests and Shamir's Secret Sharing are not affected in the same way, and need no replacement.
+**If you are unsure:** Use `postQuantumEncrypt()` to encrypt for others, and `sign()` with a key pair from `generatePostQuantumSigningKeyPair()` for signatures. When the other side does not support them, use a P-384 key or an RSA key with at least 3072 bits until it does. AES-256, HMAC, digests and Shamir's Secret Sharing are not affected in the same way, and need no replacement.
 
 === Post-Quantum Encryption
 
@@ -1265,7 +1266,7 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("pq_priva
 byte[] data = PostQuantumCipher.withDefaults().decryptToBytes(encrypted, privateKey);
 ----
 
-All the data is kept in memory. For a large file, encrypt the file with a new AES key, and the key with `PostQuantumCipher`, as with `EciesCipher` in <<large-files-and-streams>>.
+All the data is kept in memory. For a large file, encrypt the file with a new AES key, and the key with `PostQuantumCipher`, as in <<large-files-and-streams>>.
 
 === Post-Quantum Signatures
 
@@ -1297,7 +1298,7 @@ Encryption and signatures need separate key pairs. `generatePostQuantumEncryptio
 |3373 bytes, compared to 64 for Ed25519 alone
 |===
 
-NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable.
+NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. They contain ML-DSA and ML-KEM, which NIST has standardized. That does not mean that NIST has approved the combinations.
 
 == Key Storage and Management
 
@@ -1364,7 +1365,7 @@ PrivateKey privateKey = KeyStorageUtil.loadPrivateKeyEncrypted(Path.of("private_
 [source,java]
 .Keys as text, for example from a secret manager
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
+KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
 Password password = new Password("plank-ozone-ferry-sixty-mural-quiet");
 
 String pem = KeyStorageUtil.privateKeyToPem(keyPair.getPrivate(), password);
@@ -1409,7 +1410,7 @@ Base64 is useful for sharing public keys via APIs, configuration files, or datab
 [source,java]
 .Export and import public keys as Base64
 ----
-KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair2048();
+KeyPair keyPair = KeyGeneratorUtil.generateRsaKeyPair3072();
 
 // Export as Base64 string (convenient for sharing)
 String base64PublicKey = KeyStorageUtil.publicKeyToBase64(keyPair.getPublic());
@@ -1708,13 +1709,19 @@ Encrypted private keys::
 Files from `savePrivateKeyEncrypted()` use a standard format with `AES-256-CBC`, so that tools like OpenSSL can read them. The format does not guarantee that altered data is detected, so an altered file can in some cases be loaded as a different key. Protect the files against changes, also when they are encrypted. Encrypted AES and HMAC keys use `AES-GCM`, where changes are always detected.
 
 Passwords::
-Data and key files that are encrypted with a password are only as strong as the password. Anyone who has a copy can try passwords without any limit. The 600 000 iterations add about as much work as 19 random bits, while an RSA-3072 or P-256 key has 128 bits. Use a long, random passphrase, or protect the data with an AES key or a secret manager.
+Data and key files that are encrypted with a password are only as strong as the password. Anyone who has a copy can try passwords without any limit. The 600 000 iterations add about as much work as 19 random bits, while an RSA-3072 key has 128 bits. Use a long, random passphrase, or protect the data with an AES key or a secret manager.
 
 One key, one purpose::
 Use separate key pairs for signatures and for encryption, and give each signing key one purpose. The library cannot tell what a key is meant for.
 
-Data that must stay secret for a long time::
-NIST does not accept RSA keys with `2048` bits for new encryption after 2030 (SP 800-57). RSA and ECC, and so RSA, ECIES and hybrid encryption, are deprecated after 2030 and disallowed after 2035 (NIST IR 8547). Data that is encrypted now and must stay secret after that should use post-quantum encryption.
+RSA and ECC keys::
+Use post-quantum keys for new key pairs, see <<post-quantum-cryptography>>. On December 30, 2026, US authorities warned that new mathematical findings are a risk to some of the older algorithms, and NIST moved its dates forward. The details are not public. _Deprecated_ means that the algorithm can still be used, but with a risk. After an algorithm is disallowed, NIST still accepts that old signatures are verified and that old data is decrypted. NIST will update __the dates__footnote:[https://csrc.nist.gov/projects/crypto-transitions], so check them there:
+
+* **P-256 and Ed25519:** Deprecated now, and disallowed after 2027.
+* **P-384, P-521, and RSA with at least 2048 bits:** Acceptable through 2028 and then deprecated. Planned to be disallowed after 2032.
+
+Requirements such as FIPS 140 and CNSA 2.0::
+The library is not validated for FIPS 140, and does not make an application compliant with FIPS 140 or CNSA 2.0, also when it uses algorithms that they accept.
 
 Weak keys::
 RSA keys with less than 2048 bits and EC keys with less than 256 are rejected when encrypting and signing. They are accepted when decrypting and verifying, so that existing data can be read. If you verify signatures with keys from others, check that you trust the key, and use `KeyStorageUtil.getKeyMetadata()` to check that it is strong enough.
@@ -1811,7 +1818,7 @@ SecretKey key = KeyGeneratorUtil.generateAesKey();
 byte[] encrypted = CryptoUtil.aesEncrypt(bytes, key);
 byte[] decrypted = CryptoUtil.aesDecryptToBytes(encrypted, key);
 
-KeyPair keyPair = KeyGeneratorUtil.generateEd25519KeyPair();
+KeyPair keyPair = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
 byte[] signature = CryptoUtil.sign(bytes, keyPair.getPrivate());
 CryptoUtil.requireValidSignature(signature, bytes, keyPair.getPublic());
 ----
@@ -1821,13 +1828,13 @@ CryptoUtil.requireValidSignature(signature, bytes, keyPair.getPublic());
 ----
 byte[] bytes = RandomUtil.randomBytes(32);
 
-KeyPair signingKeys = KeyGeneratorUtil.generateEd25519KeyPair();
-byte[] signature = SignatureUtil.signEd25519(bytes, signingKeys.getPrivate());
-SignatureUtil.requireValidEd25519(signature, bytes, signingKeys.getPublic());
+KeyPair signingKeys = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+byte[] signature = SignatureUtil.signPostQuantum(bytes, signingKeys.getPrivate());
+SignatureUtil.requireValidPostQuantum(signature, bytes, signingKeys.getPublic());
 
-KeyPair encryptionKeys = KeyGeneratorUtil.generateSecp256r1KeyPair();
-byte[] encrypted = EciesCipher.withDefaults().encrypt(bytes, encryptionKeys.getPublic());
-byte[] decrypted = EciesCipher.withDefaults().decryptToBytes(encrypted, encryptionKeys.getPrivate());
+KeyPair encryptionKeys = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+byte[] encrypted = PostQuantumCipher.withDefaults().encrypt(bytes, encryptionKeys.getPublic());
+byte[] decrypted = PostQuantumCipher.withDefaults().decryptToBytes(encrypted, encryptionKeys.getPrivate());
 ----
 
 [source,java]

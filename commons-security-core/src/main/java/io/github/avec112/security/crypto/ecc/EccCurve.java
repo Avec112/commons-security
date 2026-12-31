@@ -12,17 +12,21 @@ package io.github.avec112.security.crypto.ecc;
  *
  * <p><b>Recommended curves:</b></p>
  * <ul>
- *   <li>Ed25519 for signatures (fastest, most modern), which is not an EC curve</li>
- *   <li>secp256r1 for general-purpose ECDSA and ECIES</li>
- *   <li>secp384r1 or secp521r1 for higher security requirements</li>
+ *   <li>secp384r1 for new EC keys. This is the default</li>
+ *   <li>secp521r1 when others require it</li>
+ *   <li>secp256r1 only for existing keys, or when others require it. NIST no longer recommends it for new keys</li>
  * </ul>
+ *
+ * <p>Prefer post-quantum keys to EC keys when the other side supports them, see
+ * {@code KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair()} and
+ * {@code KeyGeneratorUtil.generatePostQuantumSigningKeyPair()}.</p>
  */
 public enum EccCurve {
 
     /**
      * secp256r1 (also known as P-256 or prime256v1) - NIST standardized curve.
      * Provides approximately 128-bit security, equivalent to RSA-3072.
-     * Widely supported for ECDSA signatures and ECIES encryption.
+     * Widely supported for ECDSA signatures and ECIES encryption, but no longer recommended for new keys.
      */
     SECP256R1("secp256r1", 256),
 

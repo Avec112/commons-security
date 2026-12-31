@@ -30,15 +30,17 @@ import java.util.Objects;
  * <p>Supports multiple signature algorithms:</p>
  * <ul>
  *   <li><b>RSASSA-PSS</b> - Modern RSA signature scheme with probabilistic padding</li>
- *   <li><b>Ed25519</b> - Modern ECC signature (fastest, deterministic, 64-byte signatures)</li>
+ *   <li><b>Ed25519</b> - ECC signature (fastest, deterministic, 64-byte signatures). No longer recommended for new
+ *       keys</li>
  *   <li><b>ECDSA</b> - Standards-compliant ECC signature (probabilistic)</li>
- *   <li><b>ML-DSA-65 with Ed25519</b> - Post-quantum signature (RFC 10073, probabilistic, 3373-byte signatures)</li>
+ *   <li><b>ML-DSA-65 with Ed25519</b> - Post-quantum signature (RFC 10073, probabilistic, 3373-byte signatures).
+ *       Recommended for new keys</li>
  * </ul>
  *
  * <p><b>Example usage:</b></p>
  * <pre>{@code
  * // The key decides the algorithm
- * KeyPair keys = KeyGeneratorUtil.generateEd25519KeyPair(); // recommended for new applications
+ * KeyPair keys = KeyGeneratorUtil.generatePostQuantumSigningKeyPair(); // recommended for new keys
  * byte[] signature = SignatureUtil.sign("data", keys.getPrivate());
  * SignatureUtil.requireValid(signature, "data", keys.getPublic()); // throws SignatureException if it is not valid
  *

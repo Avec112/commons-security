@@ -25,21 +25,21 @@ import javax.crypto.spec.SecretKeySpec;
  * <p>Supports key generation for:</p>
  * <ul>
  *   <li><b>RSA</b> - 2048, 3072 (default), and 4096 bit keys</li>
- *   <li><b>Ed25519</b> - Modern EdDSA signature curve (about 128-bit security)</li>
+ *   <li><b>Ed25519</b> - EdDSA signature curve (about 128-bit security). No longer recommended for new keys</li>
  *   <li><b>ECC (Elliptic Curve)</b> - secp256r1, secp384r1, secp521r1 for ECDSA and ECIES</li>
- *   <li><b>Post-quantum</b> - X-Wing for encryption, and ML-DSA-65 with Ed25519 for signatures</li>
+ *   <li><b>Post-quantum</b> - X-Wing for encryption, and ML-DSA-65 with Ed25519 for signatures. Recommended for new
+ *       keys</li>
  * </ul>
  *
  * <p><b>Example usage:</b></p>
  * <pre>{@code
- * // RSA keys
+ * // Post-quantum keys, one key pair for encryption and one for signatures
+ * KeyPair encryptionKeys = KeyGeneratorUtil.generatePostQuantumEncryptionKeyPair();
+ * KeyPair signingKeys = KeyGeneratorUtil.generatePostQuantumSigningKeyPair();
+ *
+ * // EC keys for ECDSA or ECIES, or RSA keys, when the other side does not support post-quantum keys
+ * KeyPair ecKeys = KeyGeneratorUtil.generateEcKeyPair();
  * KeyPair rsaKeys = KeyGeneratorUtil.generateRsaKeyPair();
- *
- * // Ed25519 keys for signatures
- * KeyPair ed25519Keys = KeyGeneratorUtil.generateEd25519KeyPair();
- *
- * // EC keys for ECDSA or ECIES
- * KeyPair ecKeys = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP256R1);
  * }</pre>
  */
 public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
@@ -152,10 +152,11 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     /**
      * Generates an Ed25519 key pair for EdDSA signatures.
      *
-     * <p>Ed25519 is a modern signature algorithm that provides:</p>
+     * <p>Ed25519 is no longer recommended for new keys, unless others require it. Prefer
+     * {@link #generatePostQuantumSigningKeyPair()}. Ed25519 provides:</p>
      * <ul>
      *   <li>High performance (faster than ECDSA and RSA)</li>
-     *   <li>Strong security (128-bit, equivalent to RSA-3072)</li>
+     *   <li>Security (128-bit, equivalent to RSA-3072)</li>
      *   <li>Deterministic signatures (same input always produces same signature)</li>
      *   <li>Small keys (32 bytes for public key, 32 bytes for private key)</li>
      * </ul>
@@ -236,7 +237,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Generates a secp256r1 (P-256) key pair.
-     * Equivalent to 3072-bit RSA security.
+     * Equivalent to 3072-bit RSA security. No longer recommended for new keys, unless others require it.
      *
      * @return a {@link KeyPair} for secp256r1 curve
      */
