@@ -154,7 +154,6 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      *
      * @param curve the elliptic curve to use (secp256r1, secp384r1, or secp521r1)
      * @return a {@link KeyPair} containing the public and private ECC keys
-     * @throws IllegalArgumentException if Ed25519 curve is specified (use generateEd25519KeyPair instead)
      */
     public static KeyPair generateEcKeyPair(EccCurve curve) {
         return generateKeyPair("EC", new ECGenParameterSpec(curve.getCurveName()));

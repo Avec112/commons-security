@@ -87,6 +87,7 @@ Check these before you upgrade from `0.12.0`. <<upgrading-from-0-12-0>> says wha
 * **HMAC keys that name another algorithm are rejected**, such as a key made for `HmacSHA512`. The library always used HMAC-SHA256 for them, without saying so.
 * **EC keys on other curves are rejected**, such as secp256k1. Only secp256r1, secp384r1 and secp521r1 are supported. The same applies to RSASSA-PSS keys that require something else than SHA-256.
 * **`verify()` throws `InvalidKeyException` for these keys**, instead of answering `false`.
+* **`KeyAlgorithm` has a new constant, `ML_DSA_87`.** A `switch` expression on it without `default` no longer compiles.
 
 These are new:
 
@@ -1341,7 +1342,7 @@ TIP: RSASSA-PSS provides probabilistic padding, making it more secure than the t
 
 **What it is for:** Encrypting for someone else, and signing, with new key pairs. A large enough quantum computer could break RSA and ECC, including Ed25519. No such computer is known to exist, but encrypted data that is copied today can be stored and decrypted later. New mathematical findings are also a risk to some of these older algorithms, see <<security-model>>.
 
-**How it works:** You use a key pair in the same way as in <<asymmetric-encryption>> and <<signature-and-verification>>, but of a type that is made to resist quantum computers. These algorithms are new, so they are combined with a well-known one. Both have to be broken before the data or the signature is.
+**How it works:** You use a key pair in the same way as in <<asymmetric-encryption>> and <<signature-and-verification>>, but of a type that is made to resist quantum computers. These algorithms are new, so the recommended types of keys combine them with a well-known one. Both have to be broken before the data or the signature is. The exception is ML-DSA-87, which is used alone, see <<post-quantum-keys-and-algorithms>>.
 
 **What it does not do:** Few other tools support these algorithms yet, so both sides will usually need this library. As with other encryption with a public key, it does not show who the sender is.
 

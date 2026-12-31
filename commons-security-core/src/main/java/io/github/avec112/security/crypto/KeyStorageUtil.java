@@ -46,8 +46,8 @@ import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 
 /**
- * Utility class for managing cryptographic keys, including generation,
- * storage, loading, and format conversion.
+ * Utility class for storing and loading cryptographic keys, and converting them between formats. Use
+ * {@link KeyGeneratorUtil} to generate keys.
  *
  * Supports RSA, EC (ECDSA/ECIES), Ed25519, post-quantum, and symmetric AES and HMAC keys.
  *
