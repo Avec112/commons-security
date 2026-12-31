@@ -185,7 +185,11 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * </ul>
      *
      * @return a {@link KeyPair} containing the Ed25519 public and private keys, of the same type in every version
+     * @deprecated NIST has deprecated Ed25519, and disallows it for new signatures after 2027. Use
+     *     {@link #generatePostQuantumSigningKeyPair()}, or {@link #generateSecp384r1KeyPair()} if the other side does not
+     *     support it. This method is not planned to be removed, and existing keys keep working.
      */
+    @Deprecated(since = "0.13.0", forRemoval = false)
     public static KeyPair generateEd25519KeyPair() {
         return generateKeyPair("Ed25519", NamedParameterSpec.ED25519);
     }
@@ -281,7 +285,12 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Equivalent to 3072-bit RSA security. No longer recommended for new keys, unless others require it.
      *
      * @return a {@link KeyPair} for secp256r1 curve, of the same type in every version
+     * @deprecated NIST has deprecated P-256, and disallows it for new signatures and encryption after 2027. Use
+     *     {@link #generatePostQuantumSigningKeyPair()} or {@link #generatePostQuantumEncryptionKeyPair()}, or
+     *     {@link #generateSecp384r1KeyPair()} if the other side does not support them. This method is not planned to be
+     *     removed, and existing keys keep working.
      */
+    @Deprecated(since = "0.13.0", forRemoval = false)
     public static KeyPair generateSecp256r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP256R1);
     }

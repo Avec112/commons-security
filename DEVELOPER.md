@@ -103,7 +103,8 @@ The README describes what `x.y.z` means for those who use the library. What deci
 * After a release, `master` gets the next `z`, such as `0.11.1-SNAPSHOT`. Change it to the next `y` with the first commit that requires it.
 * Changes are collected for a release. Only urgent fixes are released at once.
 * If `master` already has changes for a new `y`, make an urgent fix on a branch from the tag of the latest release, and also add it to `master`.
-* From 1.0, a method is deprecated in a `y` version before it is removed in the next `x`.
+* `@Deprecated(since = "<version>", forRemoval = false)` means that something is not recommended, but is not planned to be removed, such as making keys that NIST has deprecated. The Javadoc says why, and what to use instead. Only mark what makes new keys or data, not what reads or verifies existing ones.
+* From 1.0, a method is deprecated with `forRemoval = true` in a `y` version before it is removed in the next `x`.
 * Data formats from 0.10.0 or later can always be read, regardless of the version number.
 
 ## Format versions

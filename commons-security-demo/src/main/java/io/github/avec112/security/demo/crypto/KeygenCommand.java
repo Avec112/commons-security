@@ -116,6 +116,7 @@ public class KeygenCommand implements Callable<Integer> {
         }
     }
 
+    @SuppressWarnings("deprecation") // Ed25519 is for those who require it
     private KeyPair generate() throws Exception {
         return switch (algorithm) {
             case RSA ->

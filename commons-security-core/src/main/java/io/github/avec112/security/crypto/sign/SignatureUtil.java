@@ -741,6 +741,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * @return the signature algorithm name (e.g., "SHA256withECDSA")
      * @throws InvalidKeyException if the key is not an EC key on a supported curve
      */
+    @SuppressWarnings("deprecation") // existing P-256 keys keep working
     private static String determineEcdsaAlgorithm(Key key) throws InvalidKeyException {
         String algorithm = key.getAlgorithm();
         if (!"EC".equals(algorithm) || !(key instanceof ECKey)) {

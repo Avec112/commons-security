@@ -27,7 +27,12 @@ public enum EccCurve {
      * secp256r1 (also known as P-256 or prime256v1) - NIST standardized curve.
      * Provides approximately 128-bit security, equivalent to RSA-3072.
      * Widely supported for ECDSA signatures and ECIES encryption, but no longer recommended for new keys.
+     *
+     * @deprecated NIST has deprecated P-256, and disallows it for new signatures and encryption after 2027. Use post-quantum
+     *     keys, or {@link #SECP384R1} if the other side does not support them. The curve is not planned to be removed, and
+     *     existing keys keep working.
      */
+    @Deprecated(since = "0.13.0", forRemoval = false)
     SECP256R1("secp256r1", 256),
 
     /**

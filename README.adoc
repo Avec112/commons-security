@@ -88,6 +88,7 @@ Check these before you upgrade from `0.12.0`. <<upgrading-from-0-12-0>> says wha
 * **EC keys on other curves are rejected**, such as secp256k1. Only secp256r1, secp384r1 and secp521r1 are supported. The same applies to RSASSA-PSS keys that require something else than SHA-256.
 * **`verify()` throws `InvalidKeyException` for these keys**, instead of answering `false`.
 * **`KeyAlgorithm` has a new constant, `ML_DSA_87`.** A `switch` expression on it without `default` no longer compiles.
+* **Making new P-256 and Ed25519 keys gives a compiler warning**, since the methods are deprecated. They still work, and are not planned to be removed.
 
 These are new:
 
@@ -140,7 +141,7 @@ No format changes and no algorithm is removed, and P-256 keys keep working. Thes
 |`generateEcKeyPair()` gives P-384
 |Those who send the public key to someone who only supports P-256
 |The other side rejects the key
-|Call `generateSecp256r1KeyPair()`, or let the other side upgrade
+|Call `generateSecp256r1KeyPair()`, which gives a compiler warning, or let the other side upgrade
 
 |HMAC keys that name another algorithm are rejected
 |Those who make a key in memory with a name such as `HmacSHA512`
@@ -166,6 +167,11 @@ No format changes and no algorithm is removed, and P-256 keys keep working. Thes
 |Those who have a `switch` expression on it without `default`
 |The code does not compile. Code that is already compiled fails if it gets such a key
 |Add a `default` branch
+
+|`generateSecp256r1KeyPair()`, `generateEd25519KeyPair()` and `EccCurve.SECP256R1` are deprecated
+|Those who make new P-256 or Ed25519 keys
+|A compiler warning. The build fails if warnings are errors, such as with `-Xlint:deprecation -Werror`
+|Use another type of key, see <<moving-to-post-quantum-keys>>. If others require these keys, add `@SuppressWarnings("deprecation")`
 |===
 
 The name is not a part of the HMAC, so an HMAC that was made with the old key can be verified with the new one:
@@ -258,6 +264,7 @@ From `1.0.0`, code can depend on this within the same `x`:
 * Output without a version keeps its algorithm, since it does not say which algorithm made it: `digest()` uses SHA-512/256, `hmac()` uses HMAC-SHA256, and `sign()` uses RSASSA-PSS with SHA-256 for RSA keys. Other algorithms will come as new methods or key types.
 * Enums such as `KeyAlgorithm`, `DigestAlgorithm` and `PasswordEncoderType` can get new constants in a new `y`. Use a `default` branch in a `switch` on them.
 * A name with an algorithm, a size or a curve means the same in every version. `generateXWingKeyPair()`, `generateSecp384r1KeyPair()`, `generateRsaKeyPair3072()` and `SignatureUtil.signEd25519()` never change to something else.
+* A method that is marked with `@Deprecated` is not recommended for new code. It is only planned to be removed if it says `forRemoval = true`. Keys and data that already exist are not affected.
 * A general name follows the current recommendation. The keys from `generateRsaKeyPair()`, `generateEcKeyPair()`, `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` can change in a new `y`. Keys that already exist are not affected.
 * A general method accepts every key that the general generators have made for its purpose. It can accept more types of keys in a new `y`, but never fewer. See the table below.
 * Encryption and `Shamir.splitSecret()` can start to write a newer format in a new `y`, and the release notes will say so. Older versions of the library cannot read the new format, so first upgrade every application that reads the data. Data in the older formats can still be read.
@@ -955,7 +962,7 @@ KeyPair ecKeys = KeyGeneratorUtil.generateSecp384r1KeyPair();
 KeyPair ecKeys = KeyGeneratorUtil.generateEcKeyPair(EccCurve.SECP521R1);
 ----
 
-Ed25519 keys are also ECC keys, but they can only sign. They are no longer recommended for new keys, so only make them when others require it:
+Ed25519 keys are also ECC keys, but they can only sign. They are no longer recommended for new keys, so only make them when others require it. `generateEd25519KeyPair()` and `generateSecp256r1KeyPair()` are therefore deprecated and give a compiler warning, but they are not planned to be removed:
 
 [source,java]
 .Generate Ed25519 keypair for signatures
