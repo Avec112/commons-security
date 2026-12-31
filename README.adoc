@@ -1102,7 +1102,7 @@ if (!CryptoUtil.verifyHmac(hmac, "My data", key)) {
 
 The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. All the methods also accept `byte[]`. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
 
-Keys with less than 128 bits give `InvalidKeyException`. So do keys that are made for another HMAC algorithm, such as `HmacSHA512`, since the library always uses `HMAC-SHA256`. To use the value of such a key, also for HMACs that earlier versions made with it, make a key with the right name: `new SecretKeySpec(key.getEncoded(), "HmacSHA256")`.
+Keys with less than 128 bits give `InvalidKeyException`. So do keys that are made for another HMAC algorithm, such as `HmacSHA512`, since the library always uses `HMAC-SHA256`. To use the value of such a key, also for HMACs that earlier versions made with it, make a key with the right name: `new SecretKeySpec(key.getEncoded(), "HmacSHA256")`. The value of a key in hardware cannot be read, so such a key must get the right name where it is stored.
 
 NOTE: `hmac()` rejects AES keys. `requireValidHmac()` and `verifyHmac()` accept them, but only so that old HMACs from `0.10.x` can be verified. Use a key from `generateHmacKey()` for new data.
 

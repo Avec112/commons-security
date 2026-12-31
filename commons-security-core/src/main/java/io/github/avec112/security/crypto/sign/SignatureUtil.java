@@ -21,6 +21,14 @@ import java.security.spec.PSSParameterSpec;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import org.bouncycastle.asn1.ASN1Encodable;
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.pkcs.RSASSAPSSparams;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 
 /**
  * Unified utility class for creating and verifying digital signatures.
@@ -216,7 +224,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signWith(rsaPssSignature(), data, privateKey);
+        return signWith(rsaPssSignature(privateKey), data, privateKey);
     }
 
     /**
@@ -252,7 +260,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
-        return verifyWith(rsaPssSignature(), signatureBytes, data, publicKey);
+        return verifyWith(rsaPssSignature(publicKey), signatureBytes, data, publicKey);
     }
 
     /**
@@ -612,10 +620,48 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         return new InvalidKeyException("The key cannot be used for signatures: " + key.getAlgorithm());
     }
 
-    private static Signature rsaPssSignature() throws GeneralSecurityException {
+    private static Signature rsaPssSignature(Key key) throws GeneralSecurityException {
+        requireSha256Pss(key);
         Signature signature = Signature.getInstance(RSA_ALGORITHM);
         signature.setParameter(PSS_SHA256_PARAMS);
         return signature;
+    }
+
+    /**
+     * An RSASSA-PSS key can say which parameters it must be used with. They are read here, since BouncyCastle ignores
+     * them. Ordinary RSA keys have none.
+     */
+    private static void requireSha256Pss(Key key) throws InvalidKeyException {
+        byte[] encoded = "RSASSA-PSS".equals(key.getAlgorithm()) ? key.getEncoded() : null;
+        if (encoded == null) { // also when the key is stored in hardware
+            return;
+        }
+        boolean supported;
+        try {
+            AlgorithmIdentifier algorithm = key instanceof PrivateKey
+                    ? PrivateKeyInfo.getInstance(encoded).getPrivateKeyAlgorithm()
+                    : SubjectPublicKeyInfo.getInstance(encoded).getAlgorithm();
+            ASN1Encodable parameters = algorithm.getParameters();
+            supported = parameters == null || DERNull.INSTANCE.equals(parameters) || isSha256Pss(parameters);
+        } catch (IllegalArgumentException | ArithmeticException e) {
+            throw new InvalidKeyException("The parameters of the RSASSA-PSS key are not valid", e);
+        }
+        if (!supported) {
+            throw new InvalidKeyException(
+                    "The RSASSA-PSS key is for other parameters than those the library uses: SHA-256,"
+                            + " MGF1 with SHA-256 and 32 bytes of salt");
+        }
+    }
+
+    private static boolean isSha256Pss(ASN1Encodable parameters) {
+        RSASSAPSSparams pss = RSASSAPSSparams.getInstance(parameters);
+        AlgorithmIdentifier mask = pss.getMaskGenAlgorithm();
+        return NISTObjectIdentifiers.id_sha256.equals(pss.getHashAlgorithm().getAlgorithm())
+                && PKCSObjectIdentifiers.id_mgf1.equals(mask.getAlgorithm())
+                && NISTObjectIdentifiers.id_sha256.equals(
+                        AlgorithmIdentifier.getInstance(mask.getParameters()).getAlgorithm())
+                && pss.getSaltLength().intValueExact() <= PSS_SHA256_PARAMS.getSaltLength() // the key gives the minimum
+                && pss.getTrailerField().intValueExact() == PSS_SHA256_PARAMS.getTrailerField();
     }
 
     private static byte[] signWith(Signature signature, byte[] data, PrivateKey privateKey)

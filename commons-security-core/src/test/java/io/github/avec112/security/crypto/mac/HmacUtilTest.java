@@ -140,7 +140,10 @@ class HmacUtilTest {
                 "hmacsha512",
                 "HmacSHA3-256",
                 "HmacSHA512/256",
-                "HmacMD5"
+                "HmacMD5",
+                "SHA512HMAC",
+                "HS512",
+                "1.2.840.113549.2.11"
             })
     void keysForOtherHmacAlgorithmsAreRejected(String algorithm) throws Exception {
         SecretKey key = new SecretKeySpec(new byte[64], algorithm);
@@ -168,7 +171,21 @@ class HmacUtilTest {
 
     /** Other ways to write HMAC-SHA256, and names that are not HMAC algorithms. */
     @ParameterizedTest
-    @ValueSource(strings = {"HmacSHA256", "HMACSHA256", "HMAC-SHA256", "HMAC/SHA256", "Hmac", "RAW", "Generic"})
+    @ValueSource(
+            strings = {
+                "HmacSHA256",
+                "HMACSHA256",
+                "HMAC-SHA256",
+                "HMAC/SHA256",
+                "HMAC-SHA2-256",
+                "HmacWithSHA256",
+                "SHA256HMAC",
+                "HS256",
+                "1.2.840.113549.2.9",
+                "Hmac",
+                "RAW",
+                "Generic"
+            })
     void otherNamesAreAccepted(String algorithm) throws Exception {
         SecretKey key = new SecretKeySpec(new byte[32], algorithm);
         byte[] expected = CryptoUtil.hmac(DATA, new SecretKeySpec(new byte[32], "HmacSHA256"));

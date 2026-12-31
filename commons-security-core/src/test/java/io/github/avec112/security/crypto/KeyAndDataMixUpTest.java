@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.domain.CipherText;
+import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.error.BadCipherTextException;
@@ -17,6 +18,7 @@ import java.security.SignatureException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -135,6 +137,39 @@ class KeyAndDataMixUpTest {
                 }
             }
         }
+    }
+
+    @Test
+    void aesDataIsNotMixedUpWithOtherData() throws Exception {
+        SecretKey aesKey = KeyGeneratorUtil.generateAesKey();
+        Password password = new Password("password");
+        List<String> aesData = List.of(
+                CryptoUtil.aesEncrypt(new PlainText(TEXT), aesKey).getValue(),
+                CryptoUtil.aesEncrypt(new PlainText(TEXT), password).getValue());
+
+        for (Method method : Method.values()) {
+            for (Map.Entry<String, KeyPair> key : KEYS.entrySet()) {
+                for (String data : aesData) {
+                    assertThatThrownBy(() -> method.decrypt(data, key.getValue().getPrivate()))
+                            .as("AES data decrypted by %s with %s", method, key.getKey())
+                            .isInstanceOfAny(BadCipherTextException.class, BadCipherConfigurationException.class);
+                }
+                if (key.getKey().startsWith(method.keyType)) {
+                    CipherText other =
+                            new CipherText(method.encrypt(key.getValue().getPublic()));
+                    assertThatThrownBy(() -> CryptoUtil.aesDecrypt(other, aesKey))
+                            .as("%s data", method)
+                            .isInstanceOf(BadCipherTextException.class);
+                    assertThatThrownBy(() -> CryptoUtil.aesDecrypt(other, password))
+                            .as("%s data", method)
+                            .isInstanceOf(BadCipherTextException.class);
+                }
+            }
+        }
+        assertThatThrownBy(() -> CryptoUtil.aesDecrypt(new CipherText(aesData.get(0)), password))
+                .isInstanceOf(BadCipherTextException.class);
+        assertThatThrownBy(() -> CryptoUtil.aesDecrypt(new CipherText(aesData.get(1)), aesKey))
+                .isInstanceOf(BadCipherTextException.class);
     }
 
     /** A signature from another type of key is an invalid signature, since the key itself is supported. */

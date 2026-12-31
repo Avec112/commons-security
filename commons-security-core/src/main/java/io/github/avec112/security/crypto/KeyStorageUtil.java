@@ -652,7 +652,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Tells which algorithm a public or private key is for, and its size. Use it to check a key from someone else before it
-     * is trusted, since weak keys are accepted when decrypting and verifying.
+     * is trusted, since weak RSA keys are accepted when decrypting and verifying.
      *
      * @param key a public or private key
      * @return the algorithm and the size

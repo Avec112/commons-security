@@ -14,6 +14,11 @@ public class Validate {
 
     private static final int MINIMUM_RSA_BITS = 2048;
 
+    // The names are written in many ways, such as HmacSHA256, HMAC-SHA2-256 and SHA256HMAC. HS256 is from JSON Web
+    // Tokens, and the digits are the object identifier 1.2.840.113549.2.9. All are in lower case, without punctuation
+    private static final String HMAC_SHA256 = "hmac|hmac(with)?sha2?256|sha256hmac|hs256|1284011354929";
+    private static final String ANY_HMAC = "hmac.*|.*hmac|hs\\d+|128401135492\\d+";
+
     private Validate() {}
 
     public static void nonBlank(String argument, Supplier<? extends IllegalArgumentException> exceptionSupplier) {
@@ -66,10 +71,8 @@ public class Validate {
         if (algorithm == null) {
             return;
         }
-        String name = algorithm
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]", ""); // HMAC-SHA256 is also written HmacSHA256
-        if (name.startsWith("hmac") && !name.equals("hmac") && !name.equals("hmacsha256")) {
+        String name = algorithm.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        if (name.matches(ANY_HMAC) && !name.matches(HMAC_SHA256)) {
             throw new InvalidKeyException("The library uses HMAC-SHA256, but the key is for " + algorithm
                     + ". To use its value with HMAC-SHA256, make the key with"
                     + " new SecretKeySpec(key.getEncoded(), \"HmacSHA256\")");
