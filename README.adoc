@@ -79,21 +79,21 @@ See <<security-model>> for what the library does not protect against.
 The library is for `Java 17` and higher, and is built on top of __Java Cryptography Architecture__ (JCA)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Architecture] and __Java Cryptography Extension__ (JCE)footnote:[https://en.wikipedia.org/wiki/Java_Cryptography_Extension] with __Bouncy Castle__footnote:[https://www.bouncycastle.org/] as provider. The library hides the implementation behind a simple and easy to use API. The defaults are chosen for you: algorithm, key size, IV, salt and iterations. When you need other settings, use the classes behind it directly.
 
 [[whats-new]]
-== What's New in 0.12.0
+== What's New in 0.13.0
 
-Check these two before you upgrade from `0.11.0`:
+Check these before you upgrade from `0.12.0`. <<upgrading-from-0-12-0>> says what to do:
 
-* **Catch `PasswordTooLongException` if you upgrade password hashes at login.** `upgradePassword()` now rejects a password of more than 72 bytes when the old hash is `BCRYPT`. Without the `catch`, users with such passwords can no longer log in. See <<upgrading-passwords>>.
-* **Check password hashes that come from other systems, and the memory if you use `SCRYPT`.** Hashes that cost too much to check no longer match, see <<matching>>. A new `SCRYPT` hash needs 128 MiB of memory, twice as much as before. The default, `ARGON2`, is unchanged.
+* **`generateEcKeyPair()` gives a P-384 key instead of P-256.** Someone who receives the public key, and only supports P-256, will reject it.
+* **HMAC keys that name another algorithm are rejected**, such as a key made for `HmacSHA512`. The library always used HMAC-SHA256 for them, without saying so.
+* **EC keys on other curves are rejected**, such as secp256k1. Only secp256r1, secp384r1 and secp521r1 are supported. The same applies to RSASSA-PSS keys that require something else than SHA-256.
+* **`verify()` throws `InvalidKeyException` for these keys**, instead of answering `false`.
 
 These are new:
 
-* **Bind encrypted text to the place it belongs.** Give the methods in `CryptoUtil` a text such as `"customer/email/42"` as the last argument. The encrypted text can then not be moved to another customer without being detected. See <<associated-data>>.
-* **A forgotten check no longer accepts everything.** `requireValidSignature()` and `requireValidHmac()` throw an exception when a signature or an HMAC is not valid. The methods that return a `boolean` are still there. See <<signing-with-any-key>> and <<hmac>>.
-* **See which key encrypted data needs.** `KeyRing.keyIdOf()` tells it without any key, for example to count what is left for an old key. See <<replacing-keys>>.
-* **A short code on paper as a reserve.** `RecoveryCode` makes codes such as `7KQM-X4RT-9HWB-C2PN-V6DJ`, which open a share of a secret if the usual way fails. `Shamir.getShareMetadata()` tells which share it is. See <<recovery-codes-on-paper>>.
+* **Advice for new keys.** Use post-quantum keys, since NIST will end the use of older algorithms earlier than planned. <<moving-to-post-quantum-keys>> shows how to replace the keys you have.
+* **What you can depend on.** <<versions-and-compatibility>> says what each method can change in later versions.
 
-Everything that is encrypted, signed or stored with `0.10.0` or later can still be read. All changes, also in older versions, are in the https://github.com/Avec112/commons-security/releases[release notes].
+Everything that is encrypted, signed or stored with `0.10.0` or later can still be read, but signatures from the rejected keys must be verified in another way. If you upgrade from `0.11.0` or older, also read about `0.12.0` in the https://github.com/Avec112/commons-security/releases[release notes], which have all changes.
 
 == Installation
 
@@ -125,6 +125,74 @@ The library is written in Java only, and is tested with Java 17 on Linux, Window
 |===
 
 On Windows, store secret keys in a directory that only the user of the application has access to. See <<how-key-files-are-written>>.
+
+[[upgrading-from-0-12-0]]
+=== Upgrading from 0.12.0
+
+No format changes and no algorithm is removed, and P-256 keys keep working. These changes can stop existing code from working:
+
+[cols="2,2,2,3",options="header"]
+|===
+|Change |Who is affected |What they see |What to do
+
+|`generateEcKeyPair()` gives P-384
+|Those who send the public key to someone who only supports P-256
+|The other side rejects the key
+|Call `generateSecp256r1KeyPair()`, or let the other side upgrade
+
+|HMAC keys that name another algorithm are rejected
+|Those who make a key in memory with a name such as `HmacSHA512`
+|`InvalidKeyException`, also when verifying. `IllegalArgumentException` when saving the key
+|Use the name `HmacSHA256`, see below. The HMACs stay the same. Saved key files need nothing
+
+|EC keys on other curves are rejected
+|Those who registered BouncyCastle as the first provider, and use for example secp256k1
+|`InvalidKeyException` instead of a signature or an answer
+|Verify old signatures with `Signature` in Java, see below, and sign with a supported key
+
+|`verify()` throws for a key that is not supported, instead of answering `false`
+|Those who verify with keys from others
+|`InvalidKeyException`
+|Treat it as a key that is not accepted
+
+|RSASSA-PSS keys that require other parameters than SHA-256, MGF1 with SHA-256 and at most 32 bytes of salt are rejected
+|Those who use keys of the type `RSASSA-PSS` made for, for example, SHA-512. Ordinary RSA keys are not affected
+|`InvalidKeyException` when signing and verifying
+|Sign with a supported key. Verify old signatures as shown below
+|===
+
+The name is not a part of the HMAC, so an HMAC that was made with the old key can be verified with the new one:
+
+[source,java]
+.Give an HMAC key the right name
+----
+SecretKey key = new SecretKeySpec(oldKey.getEncoded(), "HmacSHA256");
+CryptoUtil.requireValidHmac(hmac, "My data", key);
+----
+
+The value of a key in hardware cannot be read, so such a key must get the right name where it is stored, or be used with `Mac` in Java.
+
+Signatures on other curves are ordinary ECDSA. The library used `SHA256withECDSA` for curves of 256 bits, `SHA384withECDSA` up to 384 bits and `SHA512withECDSA` for larger ones:
+
+[source,java]
+.Verify an old signature on another curve, here secp256k1
+----
+Signature verifier = Signature.getInstance("SHA256withECDSA", new BouncyCastleProvider());
+verifier.initVerify(publicKey);
+verifier.update("My data".getBytes(StandardCharsets.UTF_8));
+boolean valid = verifier.verify(signature); // check the result
+----
+
+With an RSASSA-PSS key for other parameters, this library still signed with SHA-256. Such signatures can be verified with an ordinary RSA key that has the same numbers. Signatures from other tools follow the parameters of the key, and must be verified with `Signature` in Java and those parameters.
+
+[source,java]
+.Verify an old signature that this library made with an RSASSA-PSS key for other parameters
+----
+RSAPublicKey pssKey = (RSAPublicKey) publicKey;
+PublicKey rsaKey = KeyFactory.getInstance("RSA")
+        .generatePublic(new RSAPublicKeySpec(pssKey.getModulus(), pssKey.getPublicExponent()));
+CryptoUtil.requireValidSignature(signature, "My data", rsaKey);
+----
 
 === Upgrading from 0.10.x
 
@@ -1339,6 +1407,47 @@ Encryption and signatures need separate key pairs. `generatePostQuantumEncryptio
 |===
 
 NOTE: The signature follows the standard __RFC 10073__footnote:[https://www.rfc-editor.org/rfc/rfc10073]. __X-Wing__footnote:[https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/] is still a draft. If it changes, the new variant gets a new version, and existing data remains readable. They contain ML-DSA and ML-KEM, which NIST has standardized. That does not mean that NIST has approved the combinations.
+
+=== Moving to Post-Quantum Keys
+
+Keys and data that you already have keep working, so you can move in steps:
+
+. **Upgrade first, and then use new types of keys.** Upgrade every application that reads or verifies before any of them starts to use a new type of key. An older version of the library cannot use a type that it does not know.
+. **Find the keys to replace.** `getKeyMetadata()` tells the algorithm and the size. Start with `ED25519`, and `EC` with 256 bits, since NIST ends the use of them first, see <<security-model>>.
+. **Replace the signing keys.** Make a new key pair with `generatePostQuantumSigningKeyPair()`, and sign new data with it. Those who verify must know that the new public key is yours. Do not only sign it with the old key, but also confirm it in another way, as in <<encrypting-for-a-partner>>. A signature is 3373 bytes, compared to 64 for Ed25519, so check that there is room for it.
+. **Sign old data again if it must be trusted for years.** If a signature algorithm is broken, a valid signature no longer proves who made it, or when. Verify the old signatures now, and sign the data together with the old signature, using the new key.
+. **Encrypt old data again.** Decrypt it, and encrypt it for a new key from `generatePostQuantumEncryptionKeyPair()`. If ECIES or RSA only encrypts an AES key, it is enough to do this for the AES key. It does not help for copies that someone else already has.
+. **Replace keys that are no longer accepted.** <<upgrading-from-0-12-0>> says what to do with HMAC keys that name another algorithm, and with signatures on other curves.
+. **Leave the rest.** AES, other HMAC keys, digests, password hashes and Shamir shares need nothing, unless their keys or shares were sent or stored with RSA or EC encryption. Then do as in step 5, and consider a new key, since someone can have a copy.
+
+[source,java]
+.Find keys that should be replaced first
+----
+KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(publicKey);
+boolean replaceFirst = metadata.getAlgorithm() == KeyAlgorithm.ED25519
+        || metadata.getAlgorithm() == KeyAlgorithm.EC && metadata.getKeySize().orElse(0) <= 256;
+----
+
+[source,java]
+.Sign old data again, together with the old signature
+----
+CryptoUtil.requireValidSignature(oldSignature, data, oldPublicKey); // stops here if it is not valid
+
+// Both parts have a fixed length, so the text can only be read in one way
+String renewal = "signature renewal\n"
+        + EncodingUtil.hexEncode(CryptoUtil.digest(data)) + "\n"
+        + EncodingUtil.hexEncode(CryptoUtil.digest(oldSignature));
+byte[] newSignature = CryptoUtil.sign(renewal, newKeys.getPrivate());
+----
+
+Keep the data, the old signature, the old public key and the new signature. To verify, make the same text again, and check it with the new public key.
+
+[source,java]
+.Encrypt an AES key again, when it was encrypted with ECIES
+----
+byte[] aesKey = EciesCipher.withDefaults().decryptToBytes(encryptedKey, oldPrivateKey);
+byte[] newEncryptedKey = PostQuantumCipher.withDefaults().encrypt(aesKey, newPublicKey); // save this instead
+----
 
 == Key Storage and Management
 
