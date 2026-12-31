@@ -148,7 +148,9 @@ java -jar commons-security-demo/target/commons-security-demo-0.12.1-SNAPSHOT.jar
 
 The commands that encrypt and decrypt with AES, hybrid encryption, ECIES and post-quantum encryption have the option `--associated-data`, which binds the data to a text, such as a user id.
 
-`keygen` always gives the type of key that `--algorithm` names, also in later versions. This does not cover the curve of an EC key: without `--curve` it is secp384r1 (P-384), which can change in a later version. Use `--curve` to always get the same curve. The post-quantum ones are `x_wing` for encryption, and `ml_dsa_65_ed25519` for signatures.
+`keygen` always gives the type of key that `--algorithm` names, also in later versions. The post-quantum ones are `x_wing` for encryption, and `ml_dsa_65_ed25519` for signatures.
+
+The curve of an EC key is not covered by this. Without `--curve` it is secp384r1 (P-384), which can change in a later version. Use `--curve` to always get the same curve.
 
 To view all commands:
 
