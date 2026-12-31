@@ -45,7 +45,7 @@ import javax.crypto.spec.SecretKeySpec;
 public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
 
     private static final RsaKeySize DEFAULT_RSA_KEY_SIZE = RsaKeySize.BIT_3072;
-    private static final EccCurve DEFAULT_EC_CURVE = EccCurve.SECP256R1;
+    private static final EccCurve DEFAULT_EC_CURVE = EccCurve.SECP384R1;
 
     private static final int HMAC_KEY_BYTES = 32;
 
@@ -137,8 +137,11 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Generates an ECC key pair using the default curve (secp256r1).
-     * Provides about 128-bit security, equivalent to RSA-3072.
+     * Generates an ECC key pair using the default curve (secp384r1).
+     * Provides about 192-bit security, equivalent to RSA-7680.
+     *
+     * <p>The default curve can change in a later version. Use {@link #generateEcKeyPair(EccCurve)} or a method with the
+     * curve in the name to always get the same curve.</p>
      *
      * @return a {@link KeyPair} containing the public and private ECC keys
      */

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.avec112.security.crypto.KeyAlgorithm;
 import io.github.avec112.security.crypto.KeyStorageUtil;
 import io.github.avec112.security.crypto.domain.Password;
+import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.demo.CliResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -78,12 +79,19 @@ class KeygenCommandTest {
         assertThat(key.getModulus().bitLength()).isEqualTo(2048);
     }
 
-    @Test
-    void usesTheGivenCurve() throws Exception {
-        keygen("--algorithm", "ec", "--curve", "secp384r1", "--password", "pass");
+    @ParameterizedTest
+    @EnumSource(EccCurve.class)
+    void usesTheGivenCurve(EccCurve curve) throws Exception {
+        keygen("--algorithm", "ec", "--curve", curve.name(), "--password", "pass");
 
-        ECPublicKey key = (ECPublicKey) KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.EC);
-        assertThat(key.getParams().getOrder().bitLength()).isEqualTo(384);
+        assertThat(curveSize()).isEqualTo(curve.getKeySize());
+    }
+
+    @Test
+    void usesP384WhenTheCurveIsNotGiven() throws Exception {
+        keygen("--algorithm", "ec", "--password", "pass");
+
+        assertThat(curveSize()).isEqualTo(384);
     }
 
     @Test
@@ -152,6 +160,11 @@ class KeygenCommandTest {
 
         assertThat(result.exitCode()).isEqualTo(1);
         assertThat(target).doesNotExist();
+    }
+
+    private int curveSize() throws Exception {
+        ECPublicKey key = (ECPublicKey) KeyStorageUtil.loadPublicKey(publicKey, KeyAlgorithm.EC);
+        return key.getParams().getOrder().bitLength();
     }
 
     private CliResult keygen(String... options) {

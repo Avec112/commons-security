@@ -7,6 +7,7 @@ import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import java.security.KeyPair;
+import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import javax.crypto.SecretKey;
@@ -136,6 +137,7 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertNotNull(keyPair.getPrivate());
         assertEquals("EC", keyPair.getPublic().getAlgorithm());
         assertEquals("EC", keyPair.getPrivate().getAlgorithm());
+        assertEquals(256, curveSize(keyPair));
     }
 
     @Test
@@ -168,6 +170,7 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertNotNull(keyPair.getPublic());
         assertNotNull(keyPair.getPrivate());
         assertEquals("EC", keyPair.getPublic().getAlgorithm());
+        assertEquals(384, curveSize(keyPair));
     }
 
     @Test
@@ -178,5 +181,9 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertNotNull(keyPair.getPublic());
         assertNotNull(keyPair.getPrivate());
         assertEquals("EC", keyPair.getPublic().getAlgorithm());
+    }
+
+    private static int curveSize(KeyPair keyPair) {
+        return ((ECPublicKey) keyPair.getPublic()).getParams().getOrder().bitLength();
     }
 }

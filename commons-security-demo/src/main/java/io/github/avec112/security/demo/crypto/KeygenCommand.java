@@ -41,7 +41,8 @@ public class KeygenCommand implements Callable<Integer> {
 
     @Option(
             names = {"--curve"},
-            description = "EC curve: secp256r1 (default), secp384r1 or secp521r1.")
+            description =
+                    "EC curve: secp256r1, secp384r1 (default) or secp521r1. The default can change in a later version.")
     private EccCurve curve;
 
     @Option(
