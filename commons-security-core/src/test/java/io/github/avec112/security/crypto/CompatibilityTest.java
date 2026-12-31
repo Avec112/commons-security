@@ -1,6 +1,7 @@
 package io.github.avec112.security.crypto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.avec112.security.crypto.aes.AesCipher;
 import io.github.avec112.security.crypto.aes.KeyRing;
@@ -9,6 +10,7 @@ import io.github.avec112.security.crypto.domain.Password;
 import io.github.avec112.security.crypto.domain.PlainText;
 import io.github.avec112.security.crypto.domain.RecoveryCode;
 import io.github.avec112.security.crypto.ecc.EciesCipher;
+import io.github.avec112.security.crypto.error.BadCipherConfigurationException;
 import io.github.avec112.security.crypto.hybrid.HybridCipher;
 import io.github.avec112.security.crypto.hybrid.HybridEncryptionResult;
 import io.github.avec112.security.crypto.pq.PostQuantumCipher;
@@ -22,12 +24,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
+import java.security.InvalidKeyException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.util.Base64;
 import java.util.List;
 import java.util.Properties;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,7 +57,7 @@ class CompatibilityTest {
 
     @BeforeAll
     static void loadSamples() throws IOException {
-        for (String version : List.of("0.10.0", "0.12.0", "0.12.0-large-shares")) {
+        for (String version : List.of("0.10.0", "0.12.0", "0.12.0-large-shares", "old-uses")) {
             try (InputStream input =
                     CompatibilityTest.class.getResourceAsStream("/compatibility/" + version + ".properties")) {
                 SAMPLES.load(input);
@@ -316,6 +320,41 @@ class CompatibilityTest {
     @Test
     void hmac() throws Exception {
         assertThat(CryptoUtil.verifyHmac(bytes("hmac"), TEXT, aesKey())).isTrue();
+        SecretKey aesKey = aesKey();
+        assertThatThrownBy(() -> CryptoUtil.hmac(TEXT, aesKey)).isInstanceOf(InvalidKeyException.class);
+    }
+
+    /** Such keys can only be used for data that already exists. */
+    @Test
+    void weakRsaKeysOnlyVerifyAndDecrypt() throws Exception {
+        PrivateKey privateKey = privateKey("rsa1024", KeyAlgorithm.RSA);
+        PublicKey publicKey = publicKey("rsa1024", KeyAlgorithm.RSA);
+
+        assertThat(CryptoUtil.verify(signature("rsa1024"), TEXT, publicKey)).isTrue();
+        assertThat(CryptoUtil.verify(signature("rsa1024"), "other", publicKey)).isFalse();
+        assertThat(CryptoUtil.rsaDecrypt(new CipherText(sample("rsa1024.encrypted")), privateKey))
+                .isEqualTo(PLAIN_TEXT);
+        assertThatThrownBy(() -> CryptoUtil.sign(TEXT, privateKey)).isInstanceOf(InvalidKeyException.class);
+        assertThatThrownBy(() -> CryptoUtil.rsaEncrypt(PLAIN_TEXT, publicKey))
+                .isInstanceOf(BadCipherConfigurationException.class);
+        assertThatThrownBy(() -> CryptoUtil.hybridEncrypt(PLAIN_TEXT, publicKey))
+                .isInstanceOf(BadCipherConfigurationException.class);
+    }
+
+    /** 0.10.0 accepted a key named HmacSHA512, but used HMAC-SHA256. The name is not in the files. */
+    @Test
+    void hmacFromAKeyWithAnotherName() throws Exception {
+        byte[] hmac = bytes("hmacSha512Key.hmac");
+        SecretKey plain = KeyStorageUtil.loadHmacKey(file("hmacSha512Key.plain"));
+        SecretKey encrypted = KeyStorageUtil.loadHmacKeyEncrypted(file("hmacSha512Key.encrypted"), PASSWORD);
+        SecretKey oldKey = new SecretKeySpec(plain.getEncoded(), "HmacSHA512");
+        SecretKey renamedKey = new SecretKeySpec(oldKey.getEncoded(), "HmacSHA256");
+
+        assertThat(plain.getAlgorithm()).isEqualTo("HmacSHA256");
+        assertThat(CryptoUtil.verifyHmac(hmac, TEXT, plain)).isTrue();
+        assertThat(CryptoUtil.verifyHmac(hmac, TEXT, encrypted)).isTrue();
+        assertThat(CryptoUtil.verifyHmac(hmac, TEXT, renamedKey)).isTrue();
+        assertThatThrownBy(() -> CryptoUtil.verifyHmac(hmac, TEXT, oldKey)).isInstanceOf(InvalidKeyException.class);
     }
 
     private SecretKey aesKey() throws IOException, GeneralSecurityException {

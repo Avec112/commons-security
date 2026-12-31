@@ -1102,7 +1102,9 @@ if (!CryptoUtil.verifyHmac(hmac, "My data", key)) {
 
 The HMAC is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. All the methods also accept `byte[]`. Store the key with `KeyStorageUtil.saveHmacKeyEncrypted()` or `saveHmacKey()`.
 
-Keys with less than 128 bits are rejected. `hmac()` also rejects AES keys, but `requireValidHmac()` and `verifyHmac()` accept them, since HMACs made with them by `0.10.x` must still be verified.
+Keys with less than 128 bits give `InvalidKeyException`. So do keys that are made for another HMAC algorithm, such as `HmacSHA512`, since the library always uses `HMAC-SHA256`. To use the value of such a key, also for HMACs that earlier versions made with it, make a key with the right name: `new SecretKeySpec(key.getEncoded(), "HmacSHA256")`.
+
+NOTE: `hmac()` rejects AES keys. `requireValidHmac()` and `verifyHmac()` accept them, but only so that old HMACs from `0.10.x` can be verified. Use a key from `generateHmacKey()` for new data.
 
 == Signature and verification
 
@@ -1139,7 +1141,7 @@ if (!CryptoUtil.verify(signature, "My data", keyPair.getPublic())) {
 }
 ----
 
-The `requireValid` methods throw `SignatureException` for any signature that is not valid, also when it is malformed. The `verify` methods return `false` instead. Prefer the first ones, since a result that nobody checks accepts every signature. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits and EC keys at least `256`.
+The `requireValid` methods throw `SignatureException` for any signature that is not valid, also when it is malformed. The `verify` methods return `false` instead. Prefer the first ones, since a result that nobody checks accepts every signature. Keys that are too weak are rejected when signing: RSA keys need at least `2048` bits. EC keys must be on the curve secp256r1, secp384r1 or secp521r1. Keys on other curves, and other keys that are not supported, give `InvalidKeyException` both when signing and when verifying, never the answer that the signature is not valid.
 
 The signature is bytes. Store or send it as text with `EncodingUtil`, see <<random-values-and-encoding>>. Base64 that is not valid gives `IllegalArgumentException` from `base64Decode()`, before the signature is checked.
 
@@ -1345,7 +1347,7 @@ SecretKey loadedKey = KeyStorageUtil.loadAesKey(Path.of("aes_key.txt"));
 
 WARNING: `saveAesKey()` stores the key in Base64 format without encryption. Use `saveAesKeyEncrypted()` unless the file is protected in another way.
 
-NOTE: `saveAesKey()` only accepts AES keys, and `saveHmacKey()` only HMAC keys with at least 128 bits, since the file does not say which kind of key it holds. All load methods throw an `IOException` only if the file cannot be read. Wrong content, also a file that is not text, gives an `InvalidKeySpecException`, or a `BadCipherTextException` for encrypted keys. For `loadAesKey()` and `loadHmacKey()`, that includes empty files, encrypted files, PEM files and files that are not valid Base64.
+NOTE: `saveAesKey()` only accepts AES keys, and `saveHmacKey()` only keys for `HMAC-SHA256` with at least 128 bits, since the file does not say which kind of key it holds. All load methods throw an `IOException` only if the file cannot be read. Wrong content, also a file that is not text, gives an `InvalidKeySpecException`, or a `BadCipherTextException` for encrypted keys. For `loadAesKey()` and `loadHmacKey()`, that includes empty files, encrypted files, PEM files and files that are not valid Base64.
 
 NOTE: `saveAesKey()` and `saveAesKeyEncrypted()` throw an `IllegalArgumentException` for keys that are not 128, 192 or 256 bits.
 
@@ -1730,7 +1732,7 @@ Requirements such as FIPS 140 and CNSA 2.0::
 Neither the library nor the BouncyCastle provider it uses is a FIPS 140 validated module. Using the library does not make an application compliant with FIPS 140 or CNSA 2.0, even with algorithms that they accept.
 
 Weak keys::
-RSA keys with less than 2048 bits and EC keys with less than 256 are rejected when encrypting and signing. They are accepted when decrypting and verifying, so that existing data can be read. If you verify signatures with keys from others, check that you trust the key, and use `KeyStorageUtil.getKeyMetadata()` to check that it is strong enough.
+RSA keys with less than 2048 bits are rejected when encrypting and signing. They are accepted when decrypting and verifying, but only so that old data can be read. Use at least 3072 bits for new RSA keys. EC keys with less than 256 bits are not supported at all, and neither are other curves than secp256r1, secp384r1 and secp521r1. If you verify signatures with keys from others, check that you trust the key, and use `KeyStorageUtil.getKeyMetadata()` to check that it is strong enough.
 
 Keys in hardware::
 ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key.
@@ -1759,7 +1761,7 @@ The library throws an exception when something is wrong, instead of returning a 
 |The signature or HMAC is not valid. Only from the `requireValid` methods. The `verify` methods return `false` instead.
 
 |`InvalidKeyException`
-|The key has the wrong type or is too weak for the signature or HMAC.
+|The key has the wrong type, is for an algorithm or curve that is not supported, or is too weak for the signature or HMAC.
 
 |`IllegalArgumentException`
 |An argument is not valid, such as a blank password, text that is not valid Unicode, an encoded password without prefix or a damaged Shamir share. `PlainTextTooLongException` means that the text is too long for the RSA key, and `PasswordTooLongException` that the password is too long for BCrypt.

@@ -14,11 +14,14 @@ import java.security.InvalidKeyException;
 import java.security.SignatureException;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class HmacUtilTest {
 
@@ -125,6 +128,53 @@ class HmacUtilTest {
                 .isInstanceOf(InvalidKeyException.class);
         assertThat(HmacUtil.verify(old, DATA, aesKey)).isTrue();
         assertThat(CryptoUtil.verifyHmac(old, DATA, aesKey)).isTrue();
+    }
+
+    /** The key says that it is for another algorithm, so it must not silently give HMAC-SHA256. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "HmacSHA512",
+                "HmacSHA384",
+                "HMAC-SHA512",
+                "hmacsha512",
+                "HmacSHA3-256",
+                "HmacSHA512/256",
+                "HmacMD5"
+            })
+    void keysForOtherHmacAlgorithmsAreRejected(String algorithm) throws Exception {
+        SecretKey key = new SecretKeySpec(new byte[64], algorithm);
+        byte[] valid = CryptoUtil.hmac(DATA, new SecretKeySpec(new byte[64], "HmacSHA256"));
+
+        for (ThrowingCallable use : List.<ThrowingCallable>of(
+                () -> CryptoUtil.hmac(DATA, key),
+                () -> CryptoUtil.verifyHmac(valid, DATA, key),
+                () -> CryptoUtil.requireValidHmac(valid, DATA, key))) {
+            assertThatThrownBy(use)
+                    .isInstanceOf(InvalidKeyException.class)
+                    .hasMessageContaining("HMAC-SHA256")
+                    .hasMessageContaining(algorithm)
+                    .hasMessageContaining("new SecretKeySpec(");
+        }
+        assertThatThrownBy(() -> KeyStorageUtil.saveHmacKey(key, directory.resolve("key")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(algorithm);
+        assertThatThrownBy(() ->
+                        KeyStorageUtil.saveHmacKeyEncrypted(key, new Password("password"), directory.resolve("key")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(algorithm);
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    /** Other ways to write HMAC-SHA256, and names that are not HMAC algorithms. */
+    @ParameterizedTest
+    @ValueSource(strings = {"HmacSHA256", "HMACSHA256", "HMAC-SHA256", "HMAC/SHA256", "Hmac", "RAW", "Generic"})
+    void otherNamesAreAccepted(String algorithm) throws Exception {
+        SecretKey key = new SecretKeySpec(new byte[32], algorithm);
+        byte[] expected = CryptoUtil.hmac(DATA, new SecretKeySpec(new byte[32], "HmacSHA256"));
+
+        assertThat(CryptoUtil.hmac(DATA, key)).isEqualTo(expected);
+        assertThat(CryptoUtil.verifyHmac(expected, DATA, key)).isTrue();
     }
 
     @Test

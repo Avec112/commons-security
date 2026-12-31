@@ -197,7 +197,7 @@ class KeyFileSafetyTest {
 
         assertThatThrownBy(() -> KeyStorageUtil.saveHmacKey(new SecretKeySpec(new byte[15], "HmacSHA256"), file))
                 .isInstanceOf(IllegalArgumentException.class);
-        KeyStorageUtil.saveHmacKey(new SecretKeySpec(new byte[16], "HmacSHA512"), file);
+        KeyStorageUtil.saveHmacKey(new SecretKeySpec(new byte[16], "HmacSHA256"), file);
         assertThat(KeyStorageUtil.loadHmacKey(file).getEncoded()).hasSize(16);
     }
 

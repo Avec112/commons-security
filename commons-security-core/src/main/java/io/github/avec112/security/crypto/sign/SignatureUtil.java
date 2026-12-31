@@ -1,9 +1,11 @@
 package io.github.avec112.security.crypto.sign;
 
 import io.github.avec112.security.crypto.KeyAlgorithm;
+import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import io.github.avec112.security.internal.RandomSource;
 import io.github.avec112.security.internal.Utf8;
+import java.security.AlgorithmParameters;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.Key;
@@ -12,8 +14,12 @@ import java.security.PublicKey;
 import java.security.Signature;
 import java.security.SignatureException;
 import java.security.interfaces.ECKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECParameterSpec;
 import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.PSSParameterSpec;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -23,6 +29,9 @@ import java.util.Objects;
  *
  * <p>A key that is too weak also gives {@link InvalidKeyException} when signing, but not when verifying, so that existing
  * signatures can be verified. Check the strength of keys from others before trusting them.</p>
+ *
+ * <p>A key that is not supported, such as an EC key on another curve than secp256r1, secp384r1 or secp521r1, gives
+ * {@link InvalidKeyException} both when signing and verifying. It is never reported as an invalid signature.</p>
  *
  * <p>The {@code requireValid} methods throw {@link SignatureException} for a signature that is not valid. The
  * {@code verify} methods return false instead, so remember to check the result.</p>
@@ -62,6 +71,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
             32, // salt length in bytes
             1 // trailer field (always 1)
             );
+
+    private static final Map<EccCurve, ECParameterSpec> CURVES = curves();
 
     private SignatureUtil() {}
 
@@ -400,7 +411,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * Signs the given byte array using ECDSA with the appropriate hash algorithm for the key.
      *
      * @param data       the data to sign
-     * @param privateKey the ECDSA private key
+     * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
      * @return the signature bytes
      * @throws GeneralSecurityException if signing fails
      */
@@ -416,7 +427,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      *
      * @param signatureBytes the signature to verify
      * @param data           the original string
-     * @param publicKey      the ECDSA public key
+     * @param publicKey      the ECDSA public key (secp256r1, secp384r1, or secp521r1)
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
      * @throws IllegalArgumentException if the text is not valid Unicode
@@ -435,7 +446,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      *
      * @param signatureBytes the signature to verify
      * @param data           the original data
-     * @param publicKey      the ECDSA public key
+     * @param publicKey      the ECDSA public key (secp256r1, secp384r1, or secp521r1)
      * @return true if the signature is valid, false otherwise
      * @throws GeneralSecurityException if verification fails
      */
@@ -628,22 +639,52 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     }
 
     /**
-     * Determines the appropriate ECDSA signature algorithm based on the key.
-     * The hash strength follows the size of the curve.
+     * Determines the ECDSA signature algorithm from the curve of the key. The curve is checked here, and not by the
+     * provider, since the providers support different curves, and some report another curve as an invalid signature.
      *
      * @param key the EC key (public or private)
      * @return the signature algorithm name (e.g., "SHA256withECDSA")
-     * @throws InvalidKeyException if the key is not an EC key
+     * @throws InvalidKeyException if the key is not an EC key on a supported curve
      */
     private static String determineEcdsaAlgorithm(Key key) throws InvalidKeyException {
         String algorithm = key.getAlgorithm();
         if (!"EC".equals(algorithm) || !(key instanceof ECKey)) {
             throw new InvalidKeyException("Key must be an EC key, but was: " + algorithm);
         }
-        int curveSize = ((ECKey) key).getParams().getOrder().bitLength();
-        if (curveSize <= 256) {
-            return "SHA256withECDSA";
+        ECParameterSpec parameters = ((ECKey) key).getParams();
+        for (EccCurve curve : EccCurve.values()) {
+            if (isSameCurve(parameters, CURVES.get(curve))) {
+                return switch (curve) {
+                    case SECP256R1 -> "SHA256withECDSA";
+                    case SECP384R1 -> "SHA384withECDSA";
+                    case SECP521R1 -> "SHA512withECDSA";
+                };
+            }
         }
-        return curveSize <= 384 ? "SHA384withECDSA" : "SHA512withECDSA";
+        throw new InvalidKeyException(
+                "The curve of the EC key is not supported. It must be secp256r1, secp384r1 or secp521r1");
+    }
+
+    /** The specs are from different providers, and have no {@code equals}. */
+    private static boolean isSameCurve(ECParameterSpec a, ECParameterSpec b) {
+        return a != null
+                && a.getCurve().equals(b.getCurve())
+                && a.getGenerator().equals(b.getGenerator())
+                && a.getOrder().equals(b.getOrder())
+                && a.getCofactor() == b.getCofactor();
+    }
+
+    private static Map<EccCurve, ECParameterSpec> curves() {
+        Map<EccCurve, ECParameterSpec> curves = new EnumMap<>(EccCurve.class);
+        try {
+            for (EccCurve curve : EccCurve.values()) {
+                AlgorithmParameters parameters = AlgorithmParameters.getInstance("EC", PROVIDER);
+                parameters.init(new ECGenParameterSpec(curve.getCurveName()));
+                curves.put(curve, parameters.getParameterSpec(ECParameterSpec.class));
+            }
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("BouncyCastle does not support the curves", e);
+        }
+        return curves;
     }
 }

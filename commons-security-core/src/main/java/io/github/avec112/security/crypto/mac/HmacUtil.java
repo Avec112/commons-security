@@ -2,6 +2,7 @@ package io.github.avec112.security.crypto.mac;
 
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import io.github.avec112.security.internal.Utf8;
+import io.github.avec112.security.internal.Validate;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
@@ -13,6 +14,9 @@ import javax.crypto.SecretKey;
 /**
  * HMAC-SHA256, which shows that data has not been altered by anyone without the key. Unlike with a digital signature, the
  * one that verifies has the same key, and could have made the HMAC as well.
+ *
+ * <p>A key that names another HMAC algorithm, such as {@code HmacSHA512}, gives {@link InvalidKeyException}, also when
+ * verifying.</p>
  *
  * <pre>{@code
  * SecretKey key = KeyGeneratorUtil.generateHmacKey();
@@ -61,6 +65,7 @@ public final class HmacUtil extends BouncyCastleProviderInitializer {
     private static byte[] compute(byte[] data, SecretKey key) throws GeneralSecurityException {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(key, "key cannot be null");
+        Validate.notForOtherHmac(key);
 
         byte[] encoded = key.getEncoded(); // null when the key is stored in hardware
         if (encoded != null && encoded.length < MINIMUM_KEY_BYTES) {
@@ -92,7 +97,8 @@ public final class HmacUtil extends BouncyCastleProviderInitializer {
      *
      * @param hmac the HMAC to verify
      * @param data the data, can be empty
-     * @param key  the secret key. AES keys are also accepted, since 0.10.0 could make HMACs with them
+     * @param key  the secret key. AES keys are also accepted, but only for HMACs that 0.10.x made with them. Use
+     *             {@code KeyGeneratorUtil.generateHmacKey()} for new data
      * @return true if the HMAC is valid, false otherwise
      * @throws GeneralSecurityException if the key cannot be used
      */
@@ -122,7 +128,8 @@ public final class HmacUtil extends BouncyCastleProviderInitializer {
      *
      * @param hmac the HMAC to verify
      * @param data the data, can be empty
-     * @param key  the secret key. AES keys are also accepted, since 0.10.0 could make HMACs with them
+     * @param key  the secret key. AES keys are also accepted, but only for HMACs that 0.10.x made with them. Use
+     *             {@code KeyGeneratorUtil.generateHmacKey()} for new data
      * @throws SignatureException if the HMAC is not valid
      * @throws GeneralSecurityException if the key cannot be used
      */

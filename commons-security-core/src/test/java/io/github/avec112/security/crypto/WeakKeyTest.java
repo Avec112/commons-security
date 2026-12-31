@@ -52,7 +52,7 @@ class WeakKeyTest extends BouncyCastleProviderInitializer {
 
         assertThatThrownBy(() -> SignatureUtil.signEcdsa("data", weak.getPrivate()))
                 .isInstanceOf(InvalidKeyException.class)
-                .hasMessageContaining("at least 256 bits");
+                .hasMessageContaining("secp256r1, secp384r1 or secp521r1");
     }
 
     private static KeyPair rsa1024() throws Exception {

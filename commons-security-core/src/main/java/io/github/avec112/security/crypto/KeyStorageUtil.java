@@ -9,6 +9,7 @@ import io.github.avec112.security.encoding.EncodingUtil;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
 import io.github.avec112.security.internal.PemBlock;
 import io.github.avec112.security.internal.TemporaryFile;
+import io.github.avec112.security.internal.Validate;
 import java.io.IOException;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
@@ -325,7 +326,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @param options {@link StandardCopyOption#REPLACE_EXISTING} to replace an existing file. No other option is allowed
      * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
-     * @throws IllegalArgumentException if the key is not an HMAC key of at least 128 bits, or cannot be exported
+     * @throws IllegalArgumentException if the key is not an HMAC-SHA256 key of at least 128 bits, or cannot be exported
      */
     public static void saveHmacKey(SecretKey secretKey, Path filePath, CopyOption... options) throws IOException {
         saveSecretKey(requireHmacKey(secretKey), filePath, options);
@@ -341,7 +342,7 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
      * @throws FileAlreadyExistsException if the file exists, and {@code REPLACE_EXISTING} is not given
      * @throws IOException if the file cannot be written
      * @throws BadCipherConfigurationException if encryption fails
-     * @throws IllegalArgumentException if the key is not an HMAC key of at least 128 bits, or cannot be exported
+     * @throws IllegalArgumentException if the key is not an HMAC-SHA256 key of at least 128 bits, or cannot be exported
      */
     public static void saveHmacKeyEncrypted(
             SecretKey secretKey, Password password, Path filePath, CopyOption... options)
@@ -391,6 +392,11 @@ public class KeyStorageUtil extends BouncyCastleProviderInitializer {
 
     private static byte[] requireHmacKey(SecretKey secretKey) {
         String algorithm = secretKey.getAlgorithm();
+        try {
+            Validate.notForOtherHmac(secretKey);
+        } catch (InvalidKeyException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
+        }
         byte[] encoded = requireValue(
                 secretKey, algorithm != null && algorithm.regionMatches(true, 0, "Hmac", 0, 4), "an HMAC key");
         if (encoded.length < MINIMUM_HMAC_KEY_BYTES) {
