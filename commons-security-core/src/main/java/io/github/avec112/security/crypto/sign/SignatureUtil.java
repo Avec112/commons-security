@@ -41,6 +41,14 @@ import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
  * <p>A key that is not supported, such as an EC key on another curve than secp256r1, secp384r1 or secp521r1, gives
  * {@link InvalidKeyException} both when signing and verifying. It is never reported as an invalid signature.</p>
  *
+ * <p>The general methods, {@code sign}, {@code verify} and {@code requireValid}, accept every type of signing key that
+ * the library supports, and a later version can accept more. Each type of key keeps its algorithm. The methods with an
+ * algorithm in the name only accept keys for that algorithm, in every version.</p>
+ *
+ * <p>The {@code PostQuantum} methods accept every type of post-quantum signing key that the library supports. That is only
+ * {@link KeyAlgorithm#ML_DSA_65_ED25519} today, but a later version can accept more. To only accept one, load the key with
+ * a {@code KeyAlgorithm}, or check it with {@code KeyStorageUtil.getKeyMetadata()}.</p>
+ *
  * <p>The {@code requireValid} methods throw {@link SignatureException} for a signature that is not valid. The
  * {@code verify} methods return false instead, so remember to check the result.</p>
  *
@@ -504,9 +512,11 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * Signs the given text using ML-DSA-65 combined with Ed25519 (RFC 10073). Both have to be broken to forge a
      * signature, so it also protects against quantum computers.
      *
+     * <p>A later version can accept more types of post-quantum keys, see {@link SignatureUtil}.</p>
+     *
      * @param data       the string to sign
      * @param privateKey the post-quantum signing key
-     * @return the signature bytes (3373 bytes)
+     * @return the signature bytes (3373 bytes for ML-DSA-65 with Ed25519)
      * @throws GeneralSecurityException if signing fails
      * @throws IllegalArgumentException if the text is not valid Unicode
      */
@@ -519,9 +529,11 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     /**
      * Signs the given byte array using ML-DSA-65 combined with Ed25519 (RFC 10073).
      *
+     * <p>A later version can accept more types of post-quantum keys, see {@link SignatureUtil}.</p>
+     *
      * @param data       the data to sign
      * @param privateKey the post-quantum signing key
-     * @return the signature bytes (3373 bytes)
+     * @return the signature bytes (3373 bytes for ML-DSA-65 with Ed25519)
      * @throws GeneralSecurityException if signing fails
      */
     public static byte[] signPostQuantum(byte[] data, PrivateKey privateKey) throws GeneralSecurityException {
@@ -533,6 +545,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Verifies a post-quantum signature for the given text. Both the ML-DSA-65 and the Ed25519 part must be valid.
+     *
+     * <p>A later version can accept more types of post-quantum keys, see {@link SignatureUtil}.</p>
      *
      * @param signatureBytes the signature to verify
      * @param data           the original string
@@ -550,6 +564,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
 
     /**
      * Verifies a post-quantum signature for the given byte array. Both the ML-DSA-65 and the Ed25519 part must be valid.
+     *
+     * <p>A later version can accept more types of post-quantum keys, see {@link SignatureUtil}.</p>
      *
      * @param signatureBytes the signature to verify
      * @param data           the original data
@@ -570,6 +586,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      * Requires that a signature is valid for the given text, using ML-DSA-65 with Ed25519. Does the same as
      * {@link #verifyPostQuantum(byte[], String, PublicKey)}, but the result cannot be ignored by mistake.
      *
+     * <p>A later version can accept more types of post-quantum keys, see {@link SignatureUtil}.</p>
+     *
      * @param signatureBytes the signature to verify
      * @param data           the original string
      * @param publicKey      the post-quantum public key
@@ -585,6 +603,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
     /**
      * Requires that a signature is valid for the given byte array, using ML-DSA-65 with Ed25519. Does the same as
      * {@link #verifyPostQuantum(byte[], byte[], PublicKey)}, but the result cannot be ignored by mistake.
+     *
+     * <p>A later version can accept more types of post-quantum keys, see {@link SignatureUtil}.</p>
      *
      * @param signatureBytes the signature to verify
      * @param data           the original data

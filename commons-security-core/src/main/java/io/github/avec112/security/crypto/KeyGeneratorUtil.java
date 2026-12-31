@@ -22,6 +22,10 @@ import javax.crypto.spec.SecretKeySpec;
  * A unified utility class for generating cryptographic key pairs.
  * The keys are generated with BouncyCastle, whatever the default security provider is.
  *
+ * <p>A method with an algorithm, a size or a curve in the name gives keys of the same type in every version. The methods
+ * with a general name follow the current recommendation, which can change in a later version. Their keys always work with
+ * the general methods for the same purpose.</p>
+ *
  * <p>Supports key generation for:</p>
  * <ul>
  *   <li><b>RSA</b> - 2048, 3072 (default), and 4096 bit keys</li>
@@ -104,20 +108,38 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
     /**
      * Generates an RSA key pair using the default key size 3072 bits.
      *
+     * <p>The default size can change in a later version. Use {@link #generateRsaKeyPair(RsaKeySize)} or a method with the
+     * size in the name to always get the same size.</p>
+     *
      * @return a {@link KeyPair} containing the public and private RSA keys generated using the default key size.
      */
     public static KeyPair generateRsaKeyPair() {
         return generateRsaKeyPair(DEFAULT_RSA_KEY_SIZE);
     }
 
+    /**
+     * Generates an RSA key pair with 4096 bits.
+     *
+     * @return the key pair, of the same type in every version
+     */
     public static KeyPair generateRsaKeyPair4096() {
         return generateRsaKeyPair(RsaKeySize.BIT_4096);
     }
 
+    /**
+     * Generates an RSA key pair with 3072 bits.
+     *
+     * @return the key pair, of the same type in every version
+     */
     public static KeyPair generateRsaKeyPair3072() {
         return generateRsaKeyPair(RsaKeySize.BIT_3072);
     }
 
+    /**
+     * Generates an RSA key pair with 2048 bits, which gives 112 bits of security. Prefer at least 3072 bits for new keys.
+     *
+     * @return the key pair, of the same type in every version
+     */
     public static KeyPair generateRsaKeyPair2048() {
         return generateRsaKeyPair(RsaKeySize.BIT_2048);
     }
@@ -161,7 +183,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      *   <li>Small keys (32 bytes for public key, 32 bytes for private key)</li>
      * </ul>
      *
-     * @return a {@link KeyPair} containing the Ed25519 public and private keys
+     * @return a {@link KeyPair} containing the Ed25519 public and private keys, of the same type in every version
      */
     public static KeyPair generateEd25519KeyPair() {
         return generateKeyPair("Ed25519", NamedParameterSpec.ED25519);
@@ -239,7 +261,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates a secp256r1 (P-256) key pair.
      * Equivalent to 3072-bit RSA security. No longer recommended for new keys, unless others require it.
      *
-     * @return a {@link KeyPair} for secp256r1 curve
+     * @return a {@link KeyPair} for secp256r1 curve, of the same type in every version
      */
     public static KeyPair generateSecp256r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP256R1);
@@ -249,7 +271,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates a secp384r1 (P-384) key pair.
      * Equivalent to 7680-bit RSA security.
      *
-     * @return a {@link KeyPair} for secp384r1 curve
+     * @return a {@link KeyPair} for secp384r1 curve, of the same type in every version
      */
     public static KeyPair generateSecp384r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP384R1);
@@ -259,7 +281,7 @@ public class KeyGeneratorUtil extends BouncyCastleProviderInitializer {
      * Generates a secp521r1 (P-521) key pair.
      * Equivalent to 15360-bit RSA security.
      *
-     * @return a {@link KeyPair} for secp521r1 curve
+     * @return a {@link KeyPair} for secp521r1 curve, of the same type in every version
      */
     public static KeyPair generateSecp521r1KeyPair() {
         return generateEcKeyPair(EccCurve.SECP521R1);

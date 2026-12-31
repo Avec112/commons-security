@@ -6,10 +6,13 @@ import io.github.avec112.security.crypto.aes.AesKeySize;
 import io.github.avec112.security.crypto.ecc.EccCurve;
 import io.github.avec112.security.crypto.rsa.RsaKeySize;
 import io.github.avec112.security.internal.BouncyCastleProviderInitializer;
+import java.security.Key;
 import java.security.KeyPair;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.List;
+import java.util.OptionalInt;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
@@ -99,20 +102,29 @@ class KeyGeneratorUtilTest extends BouncyCastleProviderInitializer {
         assertEquals(bitLength, privateBits);
     }
 
-    // ========== Post-Quantum Key Generation Tests ==========
+    // ========== Methods With the Algorithm in the Name ==========
 
     /** The methods with the algorithm in the name must give the same type of keys in every version. */
     @Test
     void methodsWithTheAlgorithmInTheNameGiveThatAlgorithm() {
-        assertAlgorithm(KeyAlgorithm.X_WING, KeyGeneratorUtil.generateXWingKeyPair());
-        assertAlgorithm(KeyAlgorithm.ML_DSA_65_ED25519, KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair());
+        assertAlgorithm(KeyAlgorithm.RSA, 2048, KeyGeneratorUtil.generateRsaKeyPair2048());
+        assertAlgorithm(KeyAlgorithm.RSA, 3072, KeyGeneratorUtil.generateRsaKeyPair3072());
+        assertAlgorithm(KeyAlgorithm.RSA, 4096, KeyGeneratorUtil.generateRsaKeyPair4096());
+        assertAlgorithm(KeyAlgorithm.EC, 256, KeyGeneratorUtil.generateSecp256r1KeyPair());
+        assertAlgorithm(KeyAlgorithm.EC, 384, KeyGeneratorUtil.generateSecp384r1KeyPair());
+        assertAlgorithm(KeyAlgorithm.EC, 521, KeyGeneratorUtil.generateSecp521r1KeyPair());
+        assertAlgorithm(KeyAlgorithm.ED25519, 256, KeyGeneratorUtil.generateEd25519KeyPair());
+        assertAlgorithm(KeyAlgorithm.X_WING, null, KeyGeneratorUtil.generateXWingKeyPair());
+        assertAlgorithm(KeyAlgorithm.ML_DSA_65_ED25519, null, KeyGeneratorUtil.generateMlDsa65Ed25519KeyPair());
     }
 
-    private static void assertAlgorithm(KeyAlgorithm expected, KeyPair keyPair) {
-        assertEquals(
-                expected, KeyStorageUtil.getKeyMetadata(keyPair.getPublic()).getAlgorithm());
-        assertEquals(
-                expected, KeyStorageUtil.getKeyMetadata(keyPair.getPrivate()).getAlgorithm());
+    /** Post-quantum keys have no size. */
+    private static void assertAlgorithm(KeyAlgorithm expected, Integer expectedSize, KeyPair keyPair) {
+        OptionalInt size = expectedSize == null ? OptionalInt.empty() : OptionalInt.of(expectedSize);
+        for (Key key : List.of(keyPair.getPublic(), keyPair.getPrivate())) {
+            assertEquals(expected, KeyStorageUtil.getKeyMetadata(key).getAlgorithm());
+            assertEquals(size, KeyStorageUtil.getKeyMetadata(key).getKeySize());
+        }
     }
 
     // ========== ECC Key Generation Tests ==========

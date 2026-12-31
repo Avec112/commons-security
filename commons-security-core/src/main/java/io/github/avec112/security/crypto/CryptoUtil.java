@@ -464,6 +464,10 @@ public class CryptoUtil {
      * Encrypts plain text so that it is also protected against quantum computers. A key is agreed with X-Wing, which
      * combines ML-KEM-768 and X25519, and the data is encrypted with AES-256-GCM.
      *
+     * <p>Accepts every type of post-quantum encryption key that the library supports. That is only
+     * {@link KeyAlgorithm#X_WING} today, but a later version can accept more. To only accept one, load the key with a
+     * {@code KeyAlgorithm}, or check it with {@code KeyStorageUtil.getKeyMetadata()}.</p>
+     *
      * @param plainText the plain text to encrypt, can be empty
      * @param publicKey the recipient's public key, see {@link KeyGeneratorUtil#generatePostQuantumEncryptionKeyPair()}
      * @return the encrypted data

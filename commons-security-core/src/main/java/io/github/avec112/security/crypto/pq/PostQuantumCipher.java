@@ -35,6 +35,11 @@ import org.bouncycastle.pqc.crypto.xwing.XWingPublicKeyParameters;
  * version as its first byte, followed by the same data. The data is the encapsulated key (1120 bytes) and the encrypted
  * text. The version is part of the key derivation, so it cannot be altered unnoticed.</p>
  *
+ * <p>The cipher accepts every type of post-quantum encryption key that the library supports. That is only X-Wing
+ * ({@link io.github.avec112.security.crypto.KeyAlgorithm#X_WING}) today, but a later version can accept more. To only
+ * accept one, load the key with a {@code KeyAlgorithm}, or check it with {@code KeyStorageUtil.getKeyMetadata()}. A later
+ * version can also write a newer format, which older versions cannot read.</p>
+ *
  * <p>The encrypted data does not show who the sender is. Sign it as well if that matters. If the private key is
  * stolen, all data that has been encrypted for it can be read. The value of the private key must be available, so it
  * cannot be stored in hardware.</p>
@@ -90,7 +95,7 @@ public final class PostQuantumCipher extends BouncyCastleProviderInitializer {
      * Encrypts plain text with the recipient's public key.
      *
      * @param plainText the text to encrypt, can be empty
-     * @param publicKey the recipient's X-Wing public key
+     * @param publicKey the recipient's post-quantum public key, such as an X-Wing key
      * @return the encrypted data
      * @throws BadCipherConfigurationException if encryption fails, for example because of the key type
      */
@@ -105,7 +110,7 @@ public final class PostQuantumCipher extends BouncyCastleProviderInitializer {
      * Decrypts cipher text with the recipient's private key.
      *
      * @param cipherText the encrypted data
-     * @param privateKey the recipient's X-Wing private key
+     * @param privateKey the recipient's post-quantum private key, such as an X-Wing key
      * @return the decrypted text
      * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      * @throws BadCipherTextException if the data is corrupt, has an unknown version, or the key is wrong
@@ -128,7 +133,7 @@ public final class PostQuantumCipher extends BouncyCastleProviderInitializer {
      * Encrypts bytes with the recipient's public key.
      *
      * @param plaintext the data to encrypt
-     * @param publicKey the recipient's X-Wing public key
+     * @param publicKey the recipient's post-quantum public key, such as an X-Wing key
      * @return the encrypted data
      * @throws BadCipherConfigurationException if encryption fails, for example because of the key type
      */
@@ -143,7 +148,7 @@ public final class PostQuantumCipher extends BouncyCastleProviderInitializer {
      * Decrypts bytes with the recipient's private key.
      *
      * @param ciphertext the encrypted data
-     * @param privateKey the recipient's X-Wing private key
+     * @param privateKey the recipient's post-quantum private key, such as an X-Wing key
      * @return the decrypted data
      * @throws BadCipherConfigurationException if the cipher cannot be set up, for example because of the key type
      * @throws BadCipherTextException if the data is corrupt, has an unknown version, or the key is wrong

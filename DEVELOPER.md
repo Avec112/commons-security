@@ -92,6 +92,35 @@ The README describes what `x.y.z` means for those who use the library. What deci
 * From 1.0, a method is deprecated in a `y` version before it is removed in the next `x`.
 * Data formats from 0.10.0 or later can always be read, regardless of the version number.
 
+## Format versions
+
+The version of a format is not the version of the library. The rules:
+
+* **A version never gets a new meaning.** The version alone decides which algorithms and parameters are used, or says exactly where in the header they are named. ECIES also depends on the curve of the key, and post-quantum encryption on the type of the key.
+* **What a header names is authenticated**, and a name or value that is not supported is an error. There is no fallback to another algorithm.
+* **Old uses are one way.** What is only kept for old data can be read or verified, never created.
+* A new format gets the next free version, and the old ones can still be read. Encryption can start to write it in a new `y`, and the release notes must say so. Add samples to `CompatibilityTest` in a new file, add the version to the table, and change `FormatVersionTest` to the version after it.
+
+What says which algorithm was used, and which versions are taken:
+
+| Data | What says it | Taken | Next |
+|---|---|---|---|
+| AES text | `v1.<key size>.` with a password, `v1.key.` with a key, `v1.keyid.<id>.` with a key ring | 1 | 3 |
+| AES bytes | `01 <key size>` with a password, `01 00` with a key, `01 01 <length> <id>` with a key ring | 1, and 2 for streams | 3 |
+| AES streams and files | `02`, and then the same as for bytes | 2, and 1 for bytes | 3 |
+| RSA | `v1.` | 1 | 2 |
+| ECIES | `v1.` or the byte `01`, and the curve of the key | 1 | 2 |
+| Post-quantum encryption | `v1.` or the byte `01`, and the type of the key | 1 | 2 |
+| Hybrid encryption | `version` and `aesKeySize` in the JSON | 1.0 (from 0.9.0, cannot be read) and 2.0 | 3.0 |
+| Shamir shares | `v1.` | 1 | 2 |
+| Password hashes | The prefix, such as `{argon2}` | | |
+| Files with private and public keys | The object identifier in PKCS#8 and X.509 | | |
+| Files with AES and HMAC keys | Nothing. The method that loads the key decides. An encrypted file is AES text with a password | | |
+| Signatures | Nothing. The key decides | | |
+| HMAC and digest | Nothing. One fixed algorithm for each method | | |
+
+AES bytes and streams share their numbers, so that one is never taken for the other. AES text skips 2, so that `v3` and `03` will mean the same.
+
 ## API compatibility
 
 `mvn verify` compares the public API of `commons-security-core` with the release in `api.baseline.version` in `commons-security-core/pom.xml`, using [japicmp](https://siom79.github.io/japicmp/). The build fails if a change can break code that uses the library, at compile time or at run time. The package `io.github.avec112.security.internal` is not part of the API and is not checked. The report is in `commons-security-core/target/japicmp/`.

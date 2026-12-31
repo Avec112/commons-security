@@ -182,8 +182,44 @@ From `1.0.0`, code can depend on this within the same `x`:
 
 * Output without a version keeps its algorithm, since it does not say which algorithm made it: `digest()` uses SHA-512/256, `hmac()` uses HMAC-SHA256, and `sign()` uses RSASSA-PSS with SHA-256 for RSA keys. Other algorithms will come as new methods or key types.
 * Enums such as `KeyAlgorithm`, `DigestAlgorithm` and `PasswordEncoderType` can get new constants in a new `y`. Use a `default` branch in a `switch` on them.
-* The keys from `generateRsaKeyPair()`, `generateEcKeyPair()`, `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` can change in a new `y`. Use the methods with a size, a curve or an algorithm in the name to always get the same type of key, such as `generateRsaKeyPair3072()`, `generateSecp384r1KeyPair()`, `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()`. Keys that already exist are not affected.
+* A name with an algorithm, a size or a curve means the same in every version. `generateXWingKeyPair()`, `generateSecp384r1KeyPair()`, `generateRsaKeyPair3072()` and `SignatureUtil.signEd25519()` never change to something else.
+* A general name follows the current recommendation. The keys from `generateRsaKeyPair()`, `generateEcKeyPair()`, `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` can change in a new `y`. Keys that already exist are not affected.
+* A general method accepts every key that the general generators have made for its purpose. It can accept more types of keys in a new `y`, but never fewer. See the table below.
+* Encryption and `Shamir.splitSecret()` can start to write a newer format in a new `y`, and the release notes will say so. Older versions of the library cannot read the new format, so first upgrade every application that reads the data. Data in the older formats can still be read.
 * Passwords are not normalized. The letter `é` written as one or two code points gives two different passwords. Normalize them in the application if they can come from different systems, and always in the same way, since changing it later makes existing data unreadable. NIST recommends NFC (`Normalizer.normalize(text, Normalizer.Form.NFC)`).
+
+These are the general methods. Data and signatures never choose an algorithm that the key is not for:
+
+[cols="3,3,3",options="header"]
+|===
+|Method |How the algorithm is chosen |What can change in a new `y`
+
+|`sign()`, `requireValidSignature()` and `verify()`
+|By the type of the key, and the curve of an EC key
+|More types of keys. Each type keeps its algorithm
+
+|`signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` in `SignatureUtil`
+|By the type of the key. Today there is one, ML-DSA-65 with Ed25519
+|More types of post-quantum keys. Each type keeps its algorithm
+
+|`postQuantumEncrypt()`, `postQuantumDecrypt()` and `PostQuantumCipher`
+|By the type of the key. Today there is one, X-Wing
+|More types of post-quantum keys, and a newer format
+
+|`eciesEncrypt()`, `rsaEncrypt()`, `hybridEncrypt()` and `aesEncrypt()`, the methods that decrypt, and `Shamir.splitSecret()`
+|By the method and the format, and the curve of an EC key
+|A newer format, which can use other algorithms
+
+|`encodePassword()` and `matchesPassword()`
+|New hashes use the recommended algorithm, today `ARGON2`. The prefix of a hash says how to match it
+|Another algorithm or stronger parameters for new hashes. Existing hashes still match
+
+|`digest()` and `hmac()`
+|Always the same
+|Nothing
+|===
+
+To only accept one algorithm, load the key with a `KeyAlgorithm`, such as `KeyStorageUtil.loadPublicKey(path, KeyAlgorithm.X_WING)`, or check it with `getKeyMetadata()`, see <<key-information>>. Then a new version of the library cannot make your application accept other keys.
 
 NOTE: If a security problem cannot be fixed in another way, any version can reject something that was accepted before. The release notes will say so.
 
@@ -830,7 +866,7 @@ ECIES (Elliptic Curve Integrated Encryption Scheme) is a hybrid encryption schem
 
 ==== ECC Key Generation
 
-`generateEcKeyPair()` gives the EC key to use unless others require another one. It uses the _curve_ secp384r1, also called P-384. The curve decides the size and the strength of an EC key. The default curve can change in a later version, so name the curve if it must stay the same.
+`generateEcKeyPair()` gives the EC key to use unless others require another one. It uses the _curve_ secp384r1, also called P-384. The curve decides the size and the strength of an EC key. The default curve can change in a later version, so name the curve if it must stay the same, see <<versions-and-compatibility>>.
 
 [source,java]
 .Generate secp384r1 keypair for ECDSA or ECIES
@@ -1283,11 +1319,11 @@ byte[] signature = CryptoUtil.sign("My data", keyPair.getPrivate());
 CryptoUtil.requireValidSignature(signature, "My data", keyPair.getPublic());
 ----
 
-`SignatureUtil.signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` only accept these keys. Signing the same data twice gives different signatures.
+`SignatureUtil.signPostQuantum()`, `requireValidPostQuantum()` and `verifyPostQuantum()` only accept post-quantum signing keys. Today that is one type, and a later version can accept more. Signing the same data twice gives different signatures.
 
 === Post-Quantum Keys and Algorithms
 
-Encryption and signatures need separate key pairs. `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` give the recommended algorithm, which can change in a later version. Use `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` if the type of key must stay the same, for example because others must support it. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
+Encryption and signatures need separate key pairs. `generatePostQuantumEncryptionKeyPair()` and `generatePostQuantumSigningKeyPair()` give the recommended algorithm, which can change in a later version. Use `generateXWingKeyPair()` and `generateMlDsa65Ed25519KeyPair()` if the type of key must stay the same, for example because others must support it. The methods that use the keys can also accept more types later, see <<versions-and-compatibility>> for how to only accept one. The public keys are 1.2 and 2 kB. They are stored and loaded like other keys, see <<key-storage-and-management>>.
 
 [cols="1,2,3"]
 |===
