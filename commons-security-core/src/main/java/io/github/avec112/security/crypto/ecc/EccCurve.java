@@ -6,7 +6,7 @@ package io.github.avec112.security.crypto.ecc;
  *
  * <ul>
  *   <li><b>secp256r1 (P-256)</b> - NIST curve for ECDSA signatures and ECIES encryption</li>
- *   <li><b>secp384r1 (P-384)</b> - NIST curve for higher security requirements</li>
+ *   <li><b>secp384r1 (P-384)</b> - NIST curve for new EC keys, and the default</li>
  *   <li><b>secp521r1 (P-521)</b> - NIST curve for maximum security</li>
  * </ul>
  *
@@ -33,7 +33,7 @@ public enum EccCurve {
     /**
      * secp384r1 (also known as P-384) - NIST standardized curve.
      * Provides approximately 192-bit security, equivalent to RSA-7680.
-     * Suitable for high-security applications.
+     * The default for new EC keys.
      */
     SECP384R1("secp384r1", 384),
 

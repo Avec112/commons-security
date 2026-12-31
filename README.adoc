@@ -288,7 +288,7 @@ You do not have to remember these. Come back when you meet one of them.
 |The oldest type of key pair that is still common, with large keys. It can be used for encryption or for signatures. Use it when others require it.
 
 |ECC
-|A type of key pair with small and fast keys. An _EC key_ can be used for encryption or for signatures. The _curve_, such as P-256 or P-384, decides how strong it is.
+|A type of key pair with small and fast keys. An _EC key_ can be used for encryption or for signatures. The _curve_, such as P-384, decides how strong it is.
 
 |ECIES
 |Encrypts with an EC key. Use it when the other side does not support X-Wing.
@@ -297,7 +297,7 @@ You do not have to remember these. Come back when you meet one of them.
 |Signs with its own type of ECC key, which cannot encrypt. It is no longer recommended for new keys, unless others require it.
 
 |ECDSA
-|Signs with an EC key. Use it when others require it.
+|Signs with an EC key. Use it when the other side does not support ML-DSA.
 
 |X-Wing
 |Encrypts with a type of key pair that is made to resist future quantum computers. It is the first choice for encryption to others.
@@ -1147,7 +1147,7 @@ The signature is bytes. Store or send it as text with `EncodingUtil`, see <<rand
 
 Give each signing key one purpose. A signature only shows that the key signed these bytes, not why. If the same key signs several kinds of messages, such as invoices and login challenges, a signature can be moved from one kind to another when the bytes can be read both ways. Start the signed text with a fixed string for the purpose, and put each value on its own line, as in <<one-file-for-several-recipients>>.
 
-A signature is not unique for a message. ECDSA and RSA-PSS give a new signature each time, and anyone can change a valid ECDSA signature into another valid one for the same data. Do not use signatures as an id, for example to find duplicates or to stop the same message from being used twice. Use a digest of the message for that.
+A signature is not unique for a message. ECDSA, RSA-PSS and post-quantum keys give a new signature each time, and anyone can change a valid ECDSA signature into another valid one for the same data. Do not use signatures as an id, for example to find duplicates or to stop the same message from being used twice. Use a digest of the message for that.
 
 === Signature Algorithms
 
@@ -1157,6 +1157,8 @@ The key decides the algorithm. Choose ML-DSA-65 with Ed25519 for new keys. If th
 * **ECDSA** - ECC signature (probabilistic), with a P-384 key from `generateEcKeyPair()`
 * **RSASSA-PSS** - RSA signature (probabilistic)
 * **Ed25519** - ECC signature (deterministic, 64 bytes). For existing keys, or when others require it
+
+Ed25519 alone is no longer recommended. Together with ML-DSA-65 it is an extra protection, since both must be broken to forge a signature.
 
 A _deterministic_ algorithm always gives the same signature for the same data and key. A _probabilistic_ one gives a new signature each time. Both are safe.
 
@@ -1429,8 +1431,12 @@ Check a key from someone else before you use it, since it can be of the wrong ty
 PublicKey publicKey = KeyStorageUtil.loadPublicKey(Path.of("their_key.pem"));
 
 KeyStorageUtil.KeyMetadata metadata = KeyStorageUtil.getKeyMetadata(publicKey);
-KeyAlgorithm algorithm = metadata.getAlgorithm();            // KeyAlgorithm.RSA
-boolean strongEnough = metadata.getKeySize().orElse(0) >= 3072;
+boolean strongEnough = switch (metadata.getAlgorithm()) {
+    case X_WING, ML_DSA_65_ED25519 -> true; // post-quantum keys have only one strength, and no size
+    case EC -> metadata.getKeySize().orElse(0) >= 384;
+    case RSA -> metadata.getKeySize().orElse(0) >= 3072;
+    default -> false; // such as Ed25519. Accept it if you must support existing keys
+};
 ----
 
 `getKeyMetadata()` accepts public and private keys. The size is empty for post-quantum keys, since a number of bits does not describe their strength. Other keys give `IllegalArgumentException`.
@@ -1715,13 +1721,13 @@ One key, one purpose::
 Use separate key pairs for signatures and for encryption, and give each signing key one purpose. The library cannot tell what a key is meant for.
 
 RSA and ECC keys::
-Use post-quantum keys for new key pairs, see <<post-quantum-cryptography>>. On December 30, 2026, US authorities warned that new mathematical findings are a risk to some of the older algorithms, and NIST moved its dates forward. The details are not public. _Deprecated_ means that the algorithm can still be used, but with a risk. After an algorithm is disallowed, NIST still accepts that old signatures are verified and that old data is decrypted. NIST will update __the dates__footnote:[https://csrc.nist.gov/projects/crypto-transitions], so check them there:
+Use post-quantum keys for new key pairs, see <<post-quantum-cryptography>>. On December 30, 2026, US authorities warned that new mathematical findings are a risk to some of the older algorithms, and NIST decided to end the use of them earlier than planned. The details are not public. _Deprecated_ means that the algorithm can still be used, but with a risk. After an algorithm is disallowed, NIST still accepts that old signatures are verified and that old data is decrypted. NIST will update __the dates__footnote:[https://csrc.nist.gov/projects/crypto-transitions/timelines], so check them there:
 
 * **P-256 and Ed25519:** Deprecated now, and disallowed after 2027.
 * **P-384, P-521, and RSA with at least 2048 bits:** Acceptable through 2028 and then deprecated. Planned to be disallowed after 2032.
 
 Requirements such as FIPS 140 and CNSA 2.0::
-The library is not validated for FIPS 140, and does not make an application compliant with FIPS 140 or CNSA 2.0, also when it uses algorithms that they accept.
+Neither the library nor the BouncyCastle provider it uses is a FIPS 140 validated module. Using the library does not make an application compliant with FIPS 140 or CNSA 2.0, even with algorithms that they accept.
 
 Weak keys::
 RSA keys with less than 2048 bits and EC keys with less than 256 are rejected when encrypting and signing. They are accepted when decrypting and verifying, so that existing data can be read. If you verify signatures with keys from others, check that you trust the key, and use `KeyStorageUtil.getKeyMetadata()` to check that it is strong enough.
