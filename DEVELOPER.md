@@ -65,6 +65,17 @@ mvn verify
 commons-security-demo/src/test/container/two-users.sh
 ```
 
+## Test signatures with keys in an HSM
+
+CI also signs with keys that cannot leave SoftHSM, an HSM in software, with the HSM provider and BouncyCastle each registered last and first. To run it locally, you need Docker on Linux, and network to install SoftHSM:
+
+```bash
+mvn verify
+commons-security-demo/src/test/container/hsm.sh
+```
+
+`JDK_IMAGE=eclipse-temurin:25-jdk` before the command runs it with another JDK.
+
 ## Fuzz tests
 
 `DamagedDataTest` makes random changes to valid cipher texts, shares, keys and JSON, and checks that they give the documented exceptions and never other data. Each build tests new changes. A failure says which seed to use to repeat it:

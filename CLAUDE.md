@@ -9,6 +9,7 @@ Cryptography library for Java, published on Maven Central (`io.github.avec112`).
 
 - Full check, same phases as CI: `mvn -B verify`
 - Key files with two users, after `verify`: `commons-security-demo/src/test/container/two-users.sh` (needs Docker on Linux, also run in CI). Run it when the writing of files in `KeyStorageUtil` or `TemporaryFile` changes.
+- Signatures with keys in an HSM, after `verify`: `commons-security-demo/src/test/container/hsm.sh` (needs Docker on Linux and network, also run in CI). Run it when `SignatureUtil` changes.
 - One test class: `mvn -B -pl commons-security-core test -Dtest=AesUtilTest`
 - One test method: `-Dtest=AesUtilTest#methodName`
 - The unit tests run twice, in separate JVMs: with BouncyCastle as the last provider (`default-test`) and as the first (`bouncycastle-first`). To run a test in only one of them: `mvn -B -pl commons-security-core test-compile surefire:test@bouncycastle-first -Dtest=AesUtilTest`

@@ -15,6 +15,7 @@ import java.security.PublicKey;
 import java.security.Signature;
 import java.security.SignatureException;
 import java.security.interfaces.ECKey;
+import java.security.spec.AlgorithmParameterSpec;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.MGF1ParameterSpec;
@@ -235,7 +236,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signWith(rsaPssSignature(privateKey), data, privateKey);
+        requireSha256Pss(privateKey);
+        return signWith(Signature.getInstance(RSA_ALGORITHM), PSS_SHA256_PARAMS, data, privateKey);
     }
 
     /**
@@ -334,7 +336,7 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signWith(Signature.getInstance(ED25519_ALGORITHM), data, privateKey);
+        return signWith(Signature.getInstance(ED25519_ALGORITHM), null, data, privateKey);
     }
 
     /**
@@ -434,7 +436,54 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signWith(Signature.getInstance(determineEcdsaAlgorithm(privateKey)), data, privateKey);
+        return signWith(Signature.getInstance(determineEcdsaAlgorithm(privateKey)), null, data, privateKey);
+    }
+
+    /**
+     * Signs the given text using ECDSA, with a private key that does not say which curve it is on, such as a key in an
+     * HSM. See {@link #signEcdsa(byte[], PrivateKey, PublicKey)}.
+     *
+     * @param data       the string to sign
+     * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
+     * @param publicKey  the public key that belongs to the private key
+     * @return the signature bytes
+     * @throws GeneralSecurityException if signing fails, for example because the keys are on different curves
+     * @throws IllegalArgumentException if the text is not valid Unicode
+     */
+    public static byte[] signEcdsa(String data, PrivateKey privateKey, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Objects.requireNonNull(data, "data cannot be null");
+
+        return signEcdsa(Utf8.encode(data), privateKey, publicKey);
+    }
+
+    /**
+     * Signs the given byte array using ECDSA, with a private key that does not say which curve it is on, such as a key in
+     * an HSM. The curve decides the hash, and is read from the public key. The signature is of the same kind as from
+     * {@link #signEcdsa(byte[], PrivateKey)}, which is enough for other keys.
+     *
+     * <p>The public key is often in the certificate that is stored with the private key:
+     * {@code keyStore.getCertificate(alias).getPublicKey()}. If the private key does not say its curve, a public key that
+     * belongs to another private key cannot be detected, and the signature will not be valid for that public key.</p>
+     *
+     * @param data       the data to sign
+     * @param privateKey the ECDSA private key (secp256r1, secp384r1, or secp521r1)
+     * @param publicKey  the public key that belongs to the private key
+     * @return the signature bytes
+     * @throws GeneralSecurityException if signing fails, for example because the keys are on different curves
+     */
+    public static byte[] signEcdsa(byte[] data, PrivateKey privateKey, PublicKey publicKey)
+            throws GeneralSecurityException {
+        Objects.requireNonNull(data, "data cannot be null");
+        Objects.requireNonNull(privateKey, "privateKey cannot be null");
+        Objects.requireNonNull(publicKey, "publicKey cannot be null");
+
+        String algorithm = determineEcdsaAlgorithm(publicKey);
+        ECParameterSpec parameters = ecParametersOf(privateKey);
+        if (parameters != null && !isSameCurve(parameters, ecParametersOf(publicKey))) {
+            throw new InvalidKeyException("The private and the public key are on different curves");
+        }
+        return signWith(Signature.getInstance(algorithm), null, data, privateKey);
     }
 
     /**
@@ -538,7 +587,8 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(privateKey, "privateKey cannot be null");
 
-        return signWith(Signature.getInstance(postQuantumAlgorithmOf(privateKey).getAlgorithmName()), data, privateKey);
+        return signWith(
+                Signature.getInstance(postQuantumAlgorithmOf(privateKey).getAlgorithmName()), null, data, privateKey);
     }
 
     /**
@@ -631,15 +681,21 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         Objects.requireNonNull(data, "data cannot be null");
         Objects.requireNonNull(publicKey, "publicKey cannot be null");
 
+        if (algorithm == KeyAlgorithm.RSA) {
+            requireSha256Pss(publicKey);
+        }
         Signature signature =
                 switch (algorithm) {
-                    case RSA -> rsaPssSignature(publicKey);
+                    case RSA -> Signature.getInstance(RSA_ALGORITHM);
                     case EC -> Signature.getInstance(determineEcdsaAlgorithm(publicKey));
                     case ED25519 -> Signature.getInstance(ED25519_ALGORITHM);
                     case ML_DSA_65_ED25519, ML_DSA_87 -> Signature.getInstance(algorithm.getAlgorithmName());
                     case X_WING -> throw notForSignatures(publicKey);
                 };
         signature.initVerify(publicKey);
+        if (algorithm == KeyAlgorithm.RSA) {
+            signature.setParameter(PSS_SHA256_PARAMS); // after the key, which decides the provider
+        }
         signature.update(data);
         try {
             return signature.verify(signatureBytes) ? null : new SignatureException(NOT_VALID);
@@ -681,13 +737,6 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         return new InvalidKeyException("The key cannot be used for signatures: " + key.getAlgorithm());
     }
 
-    private static Signature rsaPssSignature(Key key) throws GeneralSecurityException {
-        requireSha256Pss(key);
-        Signature signature = Signature.getInstance(RSA_ALGORITHM);
-        signature.setParameter(PSS_SHA256_PARAMS);
-        return signature;
-    }
-
     /**
      * An RSASSA-PSS key can say which parameters it must be used with. They are read here, since BouncyCastle ignores
      * them. Ordinary RSA keys have none.
@@ -725,10 +774,14 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
                 && pss.getTrailerField().intValueExact() == PSS_SHA256_PARAMS.getTrailerField();
     }
 
-    private static byte[] signWith(Signature signature, byte[] data, PrivateKey privateKey)
+    private static byte[] signWith(
+            Signature signature, AlgorithmParameterSpec parameters, byte[] data, PrivateKey privateKey)
             throws GeneralSecurityException {
         io.github.avec112.security.internal.Validate.strongKey(privateKey);
         signature.initSign(privateKey, RandomSource.get()); // without it, ML-DSA is deterministic
+        if (parameters != null) {
+            signature.setParameter(parameters); // after the key, which decides the provider, such as the one for an HSM
+        }
         signature.update(data);
         return signature.sign();
     }
@@ -743,11 +796,12 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
      */
     @SuppressWarnings("deprecation") // existing P-256 keys keep working
     private static String determineEcdsaAlgorithm(Key key) throws InvalidKeyException {
-        String algorithm = key.getAlgorithm();
-        if (!"EC".equals(algorithm) || !(key instanceof ECKey)) {
-            throw new InvalidKeyException("Key must be an EC key, but was: " + algorithm);
+        ECParameterSpec parameters = ecParametersOf(key);
+        if (parameters == null) {
+            throw new InvalidKeyException(
+                    "The EC key does not say which curve it is on, such as a private key in an HSM."
+                            + " Sign with SignatureUtil.signEcdsa(data, privateKey, publicKey)");
         }
-        ECParameterSpec parameters = ((ECKey) key).getParams();
         for (EccCurve curve : EccCurve.values()) {
             if (isSameCurve(parameters, CURVES.get(curve))) {
                 return switch (curve) {
@@ -759,6 +813,14 @@ public class SignatureUtil extends BouncyCastleProviderInitializer {
         }
         throw new InvalidKeyException(
                 "The curve of the EC key is not supported. It must be secp256r1, secp384r1 or secp521r1");
+    }
+
+    /** Returns null if the key does not say which curve it is on, such as a private key in an HSM. */
+    private static ECParameterSpec ecParametersOf(Key key) throws InvalidKeyException {
+        if (!"EC".equals(key.getAlgorithm())) {
+            throw new InvalidKeyException("Key must be an EC key, but was: " + key.getAlgorithm());
+        }
+        return key instanceof ECKey ? ((ECKey) key).getParams() : null;
     }
 
     /** The specs are from different providers, and have no {@code equals}. */

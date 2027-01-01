@@ -35,6 +35,9 @@ jobs:
       - name: Test key files with two users
         run: commons-security-demo/src/test/container/two-users.sh
 
+      - name: Test signatures with keys in an HSM
+        run: commons-security-demo/src/test/container/hsm.sh
+
       - name: Upload JaCoCo report
         uses: actions/upload-artifact@v7
         with:

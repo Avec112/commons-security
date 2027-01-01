@@ -1327,6 +1327,24 @@ The hash follows the curve: `SHA-256` for secp256r1, `SHA-384` for secp384r1 and
 
 TIP: ECDSA signatures are probabilistic (include random nonce), meaning signing the same data twice produces different signatures.
 
+[#ecdsa-with-a-key-in-an-hsm]
+==== ECDSA with a Key in an HSM
+
+An HSM (hardware security module) is a device that keeps the private key, and signs with it, so that the key can never be copied. Such a key often does not say which curve it is on, and `sign()` then gives `InvalidKeyException`. Give `signEcdsa()` the public key as well, and the library reads the curve from it. The public key is usually in the certificate that is stored with the private key:
+
+[source,java]
+.ECDSA signature with a key in an HSM
+----
+// keyStore is a java.security.KeyStore from the provider of the HSM
+PrivateKey privateKey = (PrivateKey) keyStore.getKey("my-key", null);
+PublicKey publicKey = keyStore.getCertificate("my-key").getPublicKey();
+
+byte[] signature = SignatureUtil.signEcdsa("My data", privateKey, publicKey);
+boolean valid = SignatureUtil.verify(signature, "My data", publicKey);
+----
+
+Use the public key that belongs to the private key. The library cannot always detect that they do not belong together, and the signature is then not valid. Read <<security-model>> about other uses of keys in hardware.
+
 === RSA Signatures (RSASSA-PSS)
 
 Use RSA signatures when others require RSA keys. Commons Security uses `RSASSA-PSS` (SHA-256 with MGF1)footnote:[https://www.encryptionconsulting.com/overview-of-rsassa-pss] — the modern RSA signature scheme that replaces the legacy `SHA256withRSA`.
@@ -1914,7 +1932,14 @@ Weak keys::
 RSA keys with less than 2048 bits are rejected when encrypting and signing. They are accepted when decrypting and verifying, but only so that old data can be read. Use at least 3072 bits for new RSA keys. EC keys with less than 256 bits are not supported at all, and neither are other curves than secp256r1, secp384r1 and secp521r1. If you verify signatures with keys from others, check that you trust the key, and use `KeyStorageUtil.getKeyMetadata()` to check that it is strong enough.
 
 Keys in hardware::
-ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key. An ML-DSA-87 key in hardware must say `ML-DSA-87` in `getAlgorithm()`, since `ML-DSA` alone does not say which variant it is.
+ECIES, post-quantum encryption and AES streams need the value of the key, so they do not work with keys that cannot leave the hardware, such as in an HSM. The other algorithms let Java choose a provider that supports the key:
++
+* **Register the provider of the HSM last**, with `Security.addProvider()`. Java still finds it for the keys in the HSM. If `SunPKCS11` is first, it also verifies signatures, and it can reject valid ECDSA signatures, about one in four with secp521r1.
+* **RSA signatures** work. The library cannot see the size of the key, so check yourself that it has at least 2048 bits, and preferably 3072.
+* **ECDSA signatures** need the public key as well, see <<ecdsa-with-a-key-in-an-hsm>>.
+* **RSA and hybrid decryption** do not work with `SunPKCS11`, the provider for HSMs in Java, since it does not support OAEP. The provider from the vendor of the HSM may support it.
++
+RSA and ECDSA signatures are tested with SoftHSM and `SunPKCS11`, but not with real hardware. An ML-DSA-87 key in hardware must say `ML-DSA-87` in `getAlgorithm()`, since `ML-DSA` alone does not say which variant it is.
 
 Secrets in memory::
 The library clears the copies it makes of passwords, derived keys, and keys that are saved or loaded, but Java can have other copies. `Password`, `PlainText` and `Secret` hold text that cannot be erased. Someone who can read the memory of the application can find the secrets.
